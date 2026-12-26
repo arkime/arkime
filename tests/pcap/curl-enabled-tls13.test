@@ -393,6 +393,9 @@
       "x25519"
      ],
      "groupCnt" : 1,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "eeadfd2f446a45ded96f804720a0c75b"
      ],

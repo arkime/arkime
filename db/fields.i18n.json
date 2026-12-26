@@ -384,6 +384,9 @@
       "detection.cnt": {
         "name": "Count",
         "help": "Count of rules that raised a detection on this session"
+      },
+      "ntlm.result": {
+        "name": "Result"
       }
     },
     "strings": {
@@ -896,6 +899,10 @@
       "detection.cnt": {
         "name": "Anzahl",
         "help": "Anzahl der Regeln, die in dieser Sitzung eine Erkennung ausgelöst haben"
+      },
+      "ntlm.result": {
+        "name": "Ergebnis",
+        "help": "Ob die NTLM-Anmeldung funktioniert hat, success oder failure, aus der Antwort des Protokolls, das sie übertragen hat"
       }
     },
     "strings": {
@@ -1455,6 +1462,10 @@
       "detection.cnt": {
         "name": "Cantidad",
         "help": "Cantidad de reglas que generaron una detección en esta sesión"
+      },
+      "ntlm.result": {
+        "name": "Resultado",
+        "help": "Si el inicio de sesión NTLM funcionó, success o failure, según la respuesta del protocolo que lo transportó"
       }
     },
     "strings": {
@@ -2014,6 +2025,10 @@
       "detection.cnt": {
         "name": "Arv",
         "help": "Selles seansis tuvastuse tekitanud reeglite arv"
+      },
+      "ntlm.result": {
+        "name": "Tulemus",
+        "help": "Kas NTLM sisselogimine õnnestus, success või failure, seda kandnud protokolli vastuse põhjal"
       }
     },
     "strings": {
@@ -2573,6 +2588,10 @@
       "detection.cnt": {
         "name": "Nombre",
         "help": "Nombre de règles ayant levé une détection dans cette session"
+      },
+      "ntlm.result": {
+        "name": "Résultat",
+        "help": "Si la connexion NTLM a réussi, success ou failure, d'après la réponse du protocole qui l'a transportée"
       }
     },
     "strings": {
@@ -3132,6 +3151,10 @@
       "detection.cnt": {
         "name": "件数",
         "help": "このセッションで検知を発生させたルールの数"
+      },
+      "ntlm.result": {
+        "name": "結果",
+        "help": "NTLM ログインの成否（success または failure）。それを運んだプロトコルの応答から判定"
       }
     },
     "strings": {
@@ -3691,6 +3714,10 @@
       "detection.cnt": {
         "name": "개수",
         "help": "이 세션에서 탐지를 발생시킨 규칙 수"
+      },
+      "ntlm.result": {
+        "name": "결과",
+        "help": "NTLM 로그인 성공 여부, success 또는 failure, 이를 전달한 프로토콜의 응답으로 판단"
       }
     },
     "strings": {
@@ -4250,6 +4277,10 @@
       "detection.cnt": {
         "name": "Quantidade",
         "help": "Quantidade de regras que geraram uma detecção nesta sessão"
+      },
+      "ntlm.result": {
+        "name": "Resultado",
+        "help": "Se o login NTLM funcionou, success ou failure, pela resposta do protocolo que o transportou"
       }
     },
     "strings": {
@@ -4809,6 +4840,10 @@
       "detection.cnt": {
         "name": "数量",
         "help": "在此会话上触发检测的规则数量"
+      },
+      "ntlm.result": {
+        "name": "结果",
+        "help": "NTLM 登录是否成功，success 或 failure，来自承载它的协议的响应"
       }
     },
     "strings": {
@@ -5368,6 +5403,10 @@
       "detection.cnt": {
         "name": "Ountcay",
         "help": "Ountcay ofway ulesray atthay aisedray away etectionday onway isthay essionsay"
+      },
+      "ntlm.result": {
+        "name": "Esultray",
+        "help": "Ifway ethay NTLMay oginlay orkedway, success orway failure, omfray ethay eplyray ofway ethay otocolpray atthay arriedcay itway"
       }
     },
     "strings": {

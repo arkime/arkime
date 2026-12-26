@@ -62,6 +62,19 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4609 A detection raised again on the same session, like one per pipelined HTTP request, or a certificate sent again, no longer grows the session record's size estimate, many of them made capture flush the bulk early and could drop the session record
   - #4629 Capture has room for 1536 fields instead of 1024, including the ones it uses internally, so custom parsers/plugins must be rebuilt
   - #4642 SCTP streams active at the same time are each parsed on their own, and sctp.protoId has every payload protocol id of the session
+  - #4643 New smb.fn.deleted, smb.fn.renamed, smb.status, dcerpc.operation, ldap.filter, ldap.object and krb5.replyEtype fields
+  - #4643 New ntlm.result and ssh.auth fields with whether a login worked, and tls.handshake with whether a TLS session was full or resumed
+  - #4643 New cert.issuer.dn, cert.subject.dn, clientcert.issuer.dn and clientcert.subject.dn fields with the whole distinguished name
+  - #4643 New http.filename and email.url fields, and mail read over POP3 sets the email fields
+  - #4643 New modbus.address, modbus.value, dnp3.object and enip.cipStatus fields
+  - #4643 New httpDecompressBodies setting, off by default since it uses more CPU, adds the hashes and type of gzip, deflate and zstd HTTP bodies after they are decompressed to http.md5, http.sha256 and http.bodymagic, httpMaxDecompressedSize sets the biggest one, default 64MB
+  - #4643 zeeklog fills in more columns from the new fields
+  - #4643 Fix packets captured on a host with segmentation offload being dropped as corrupt, when their IP length is 0
+  - #4643 Fix Wi-Fi QoS data frames, frames between access points and padded headers being ignored
+  - #4643 Fix TLS sessions missing certificates or server fields when the server sends an alert first or splits its handshake across records, and a certificate that wasn't wholly captured no longer has a wrong hash
+  - #4643 Fix AD CS DCE/RPC interfaces having the wrong name or none, searches for icertrequestd, icertadmind or iremunknown2 can match different sessions now
+  - #4643 Fix SMB1 file names losing their first character when the client doesn't use Unicode
+  - #4643 Fix missing MySQL long logins, RADIUS MACs with separators, Kerberos over TCP messages, SSH servers that send text before their version, DTLS after STUN, the SNI of DTLS in host.http, POP3 with an unusual greeting, SMTP BDAT headers, DHCP option 81 host names, and DNS error and version.bind responses
 ## Viewer
   - #4609 A pcapng export waits for a slow client like a pcap export does, instead of reading the next sessions into memory
   - #4609 A periodic query editor needs detectionsCreateRoles to change the name or query of a periodic query that raises detections
@@ -72,6 +85,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4631 With sessions in arkstore, the Stats page has AS Stats, AS Indices and AS Queries tabs: disk, memory and cache hit rates, each index's sessions and size, and the searches running now, a dbAdmin can kill a search or drop an index
   - #4634 uploadCommand=true allows uploads using a default capture command and uploadCommand=false disables them, any other value is still the command to run
   - #4638 With a SQLite dbUrl or usersDbUrl, the Stats page has a SQLite tab: disk, file size, and each table's rows and size
+  - #4643 The packets of a session uncompress deflate and zstd HTTP bodies too, name HTTP bodies by their Content-Disposition header, and show attachments sent with SMTP BDAT
+  - #4644 The Stats page's AS Queries and CH Queries tabs can also show the last 100 and the 25 slowest queries the viewer finished since it started, with who ran them, how long they took and any error
 ## Multies
   - #4627 Fix a request multies doesn't support never being answered, which held the viewer's connection open and kept it from shutting down for 20 seconds, it gets a 404 now
   - #4627 Fix the names of a cluster's OpenSearch/Elasticsearch nodes not being saved through multies, and the viewer logging an unhandled rejection when they can't be

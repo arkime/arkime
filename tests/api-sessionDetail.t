@@ -1,7 +1,8 @@
-use Test::More tests => 114;
+use Test::More tests => 116;
 
 use Cwd;
 use URI::Escape;
+use Digest::MD5 qw(md5_hex);
 use ArkimeTest;
 use JSON;
 use Data::Dumper;
@@ -186,6 +187,14 @@ my $pwd = "*/pcap";
 
     $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/bodyhash/87b94c6c763d2ae6e47cfb9c35e6d54d8a84bf125cbc9430082a")->content;
     is($sd, "No match", "No Match");
+
+    # Both hashes of a gzip body find it, as it was sent and what it decompresses to
+    $sdId = viewerGet("/sessions.json?date=-1&expression=" . uri_escape("file=$pwd/http-content-gzip.pcap && http.md5=859326e557f4d7d1501b9022c9225536"));
+    my $gzipId = $sdId->{data}->[0]->{id};
+    foreach my $hash ("5ff7b2c69c3b22826a717cd5ea4c9f32", "859326e557f4d7d1501b9022c9225536") {
+        $sd = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$gzipId/bodyhash/$hash")->content;
+        is(md5_hex($sd), $hash, "bodyhash of gzip body $hash");
+    }
 
     # Errors aren't forwarded, they can name db exceptions or server paths.
     # Which error this hits depends on the db backend, so check the property.

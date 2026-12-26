@@ -27,12 +27,14 @@ SPDX-License-Identifier: Apache-2.0
         :action-column="true"
         :desc="query.desc"
         :sort-field="query.sortField"
-        :no-results-msg="$t('stats.dbQueries.noResults')"
-        :page="tab"
-        :table-state-name="tab + 'Cols'"
-        :table-widths-state-name="tab + 'ColWidths'"
+        :no-results-msg="$t(show === 'running' ? 'stats.dbQueries.noResults' : 'stats.dbQueries.noFinished')"
+        :page="page"
+        :table-state-name="page + 'Cols'"
+        :table-widths-state-name="page + 'ColWidths'"
         table-classes="text-end small mt-2">
-        <template #actions="item">
+        <template
+          v-if="show === 'running'"
+          #actions="item">
           <v-btn
             v-if="!item.item.cancelled"
             color="error"
@@ -57,7 +59,7 @@ import ArkimeError from '../utils/Error.vue';
 import ArkimeLoading from '../utils/Loading.vue';
 import ArkimePaging from '@common/Pagination.vue';
 import StatsService from './StatsService.js';
-import { roundCommaString, humanReadableBytes } from '@common/vueFilters.js';
+import { roundCommaString, humanReadableBytes, timezoneDateString } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 
 let reqPromise; // promise returned from setInterval for recurring requests
@@ -75,6 +77,11 @@ export default {
     tab: {
       type: String,
       required: true
+    },
+    // running, or the recent or slowest ones this viewer finished
+    show: {
+      type: String,
+      default: 'running'
     },
     // the columns this db's backend fills
     fields: {
@@ -117,12 +124,17 @@ export default {
       recordsFiltered: null,
       query: {
         filter: this.searchTerm || undefined,
-        sortField: 'elapsed',
+        show: this.show,
+        sortField: this.show === 'recent' ? 'time' : 'elapsed',
         desc: true
       }
     };
   },
   computed: {
+    // each show has its own columns and sort
+    page: function () {
+      return { recent: `${this.tab}Recent`, slowest: `${this.tab}Slowest` }[this.show] ?? this.tab;
+    },
     columns: function () {
       const $t = this.$t.bind(this);
       function intl (obj) {
@@ -130,15 +142,21 @@ export default {
         return obj;
       }
 
+      const running = this.show === 'running';
+      const stateText = (item) => running ? item.state : $t('stats.dbQueries.state-' + item.state);
+
       return [
+        intl({ id: 'time', classes: 'text-start', sort: 'time', default: true, width: 180, dataFunction: (item) => timezoneDateString(item.time, this.user.settings?.timezone, true) }),
         intl({ id: 'user', classes: 'text-start', sort: 'user', default: true, width: 120 }),
-        intl({ id: 'elapsed', sort: 'elapsed', default: true, width: 100, dataFunction: (item) => roundCommaString(item.elapsed, 1) }),
+        intl({ id: 'elapsed', sort: 'elapsed', default: true, width: 100, dataFunction: (item) => roundCommaString(item.elapsed, running ? 1 : 3) }),
         intl({ id: 'rowsRead', sort: 'rowsRead', default: true, width: 120, dataFunction: (item) => roundCommaString(item.rowsRead) }),
         intl({ id: 'bytesRead', sort: 'bytesRead', default: true, width: 110, dataFunction: (item) => humanReadableBytes(item.bytesRead) }),
         intl({ id: 'memory', sort: 'memory', default: true, width: 110, dataFunction: (item) => humanReadableBytes(item.memory) }),
         intl({ id: 'indices', sort: 'indices', default: true, width: 90, dataFunction: (item) => roundCommaString(item.indices) }),
-        intl({ id: 'state', classes: 'text-start', sort: 'state', default: true, width: 140 }),
+        intl({ id: 'responseBytes', sort: 'responseBytes', default: true, width: 120, dataFunction: (item) => humanReadableBytes(item.responseBytes ?? 0) }),
+        intl({ id: 'state', classes: 'text-start', sort: 'state', default: true, width: 140, dataFunction: stateText }),
         intl({ id: 'query', classes: 'text-start break-all', default: true, width: 500 }),
+        intl({ id: 'error', classes: 'text-start break-all', sort: 'error', default: true, width: 200 }),
         intl({ id: 'dbUser', classes: 'text-start', sort: 'dbUser', width: 120 }),
         intl({ id: 'app', classes: 'text-start', sort: 'app', width: 120 }),
         intl({ id: 'cancelled', width: 100 }),

@@ -10,6 +10,7 @@
       "issuerCN" : [
        "digicert high assurance ev root ca"
       ],
+      "issuerDN" : "CN=DigiCert High Assurance EV Root CA,OU=www.digicert.com,O=DigiCert Inc,C=US",
       "issuerON" : [
        "DigiCert Inc"
       ],
@@ -29,6 +30,7 @@
       "subjectCN" : [
        "digicert high assurance ev ca-1"
       ],
+      "subjectDN" : "CN=DigiCert High Assurance EV CA-1,OU=www.digicert.com,O=DigiCert Inc,C=US",
       "subjectON" : [
        "DigiCert Inc"
       ],
@@ -50,6 +52,7 @@
       "issuerCN" : [
        "digicert high assurance ev ca-1"
       ],
+      "issuerDN" : "CN=DigiCert High Assurance EV CA-1,OU=www.digicert.com,O=DigiCert Inc,C=US",
       "issuerON" : [
        "DigiCert Inc"
       ],
@@ -68,6 +71,7 @@
       "subjectCN" : [
        "github.com"
       ],
+      "subjectDN" : "CN=github.com,O=GitHub\\, Inc.,L=San Francisco,ST=California,C=US,postalCode=94107,street=548 4th Street,serialNumber=5157550,jurisdictionST=Delaware,jurisdictionC=US,businessCategory=Private Organization",
       "subjectON" : [
        "GitHub, Inc."
       ],
@@ -262,6 +266,9 @@
      "cipherCnt" : 1,
      "dstSessionId" : [
       "dddbfd5162689bb01e3f0ba158a586de9097b26cfc83599391cbb5e128d34b97"
+     ],
+     "handshake" : [
+      "full"
      ],
      "ja3" : [
       "06a92bf69b367389d2feb0d70501ddfe"

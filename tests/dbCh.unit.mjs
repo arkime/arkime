@@ -251,6 +251,28 @@ describe('ClickHouse query ids', () => {
     ch.close();
   });
 
+  test('adminQueryLog has the finished queries but not its own', async () => {
+    const ch = newRecordingCH(() => ({ data: [], statistics: { elapsed: 0.1, rows_read: 7, bytes_read: 70 } }));
+    await ch.query('SELECT 1', { cancelId: 'bob::c1' });
+    ch.requestUser = () => 'amy';
+    await ch.query('INSERT INTO t FORMAT JSONEachRow\n{"secret":1}', { raw: true, text: true });
+    await ch.adminQueries();
+    await ch.adminKillQuery('x');
+    ch.timedQuery = async () => { throw new Error('CH backend: query failed (500): QUERY_WAS_CANCELLED'); };
+    await assert.rejects(ch.query('SELECT 2'));
+    ch.timedQuery = async () => { throw new Error('CH backend: query timed out'); };
+    await assert.rejects(ch.query('SELECT 3'));
+
+    const log = ch.adminQueryLog('recent');
+    assert.deepEqual(log.map(q => [q.user, q.state, q.query, q.rowsRead]), [
+      ['bob', 'finished', 'SELECT 1', 7], ['amy', 'finished', 'INSERT INTO t FORMAT JSONEachRow', undefined],
+      ['amy', 'cancelled', 'SELECT 2', undefined], ['amy', 'failed', 'SELECT 3', undefined]]);
+    assert.equal(log[0].id, ch.requests[0].queryId);
+    assert.equal(log[3].error, 'CH backend: query timed out');
+    for (const field of Object.keys(log[0])) { assert.ok(ch.adminLogFields.includes(field), field); }
+    ch.close();
+  });
+
   test('adminQueries gives the Arkime user of our queries', async () => {
     const ch = newRecordingCH(() => ({
       data: [

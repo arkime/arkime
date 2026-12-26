@@ -1183,7 +1183,7 @@ class Pcap {
       hl: (buffer[0] & 0xf),
       v: ((buffer[0] >> 4) & 0xf),
       tos: buffer[1],
-      len: buffer.readUInt16BE(2),
+      len: buffer.readUInt16BE(2) || buffer.length, // 0 is segmentation offload, like capture all of it
       id: buffer.readUInt16BE(4),
       off: buffer.readUInt16BE(6),
       ttl: buffer[8],
@@ -1270,7 +1270,7 @@ class Pcap {
       v: ((buffer[0] >> 4) & 0xf),
       tc: ((buffer[0] & 0xf) << 4) | ((buffer[1] >> 4) & 0xf),
       flow: ((buffer[1] & 0xf) << 16) | (buffer[2] << 8) | buffer[3],
-      len: buffer.readUInt16BE(4),
+      len: buffer.readUInt16BE(4) || (buffer[6] === 59 ? 0 : buffer.length - 40), // see ip4
       p: buffer[6],
       hopLimit: buffer[7],
       addr1: ipaddr.fromByteArray(buffer.slice(8, 24)).toString(),
@@ -1590,10 +1590,44 @@ class Pcap {
   }
 
   // --------------------------------------------------------------------------
+  // If the radiotap flags field says the 802.11 header is padded to 4 bytes
+  radiotapPadded (buffer, rtLen) {
+    // The flags are the second field, after an 8 byte aligned time. Bit 31 says another word of present bits follows.
+    let offset = 4;
+    while (offset + 4 <= rtLen && (buffer[offset + 3] & 0x80)) { offset += 4; }
+    offset += 4;
+
+    if (!(buffer[4] & 0x02)) { return false; }
+    if (buffer[4] & 0x01) { offset = ((offset + 7) & ~7) + 8; }
+    return offset < rtLen && (buffer[offset] & 0x20) !== 0;
+  }
+
+  // --------------------------------------------------------------------------
   radiotap (buffer, obj, pos) {
     // it_len is a little-endian uint16 at bytes 2-3
-    const l = (buffer[2] | (buffer[3] << 8)) + 24 + 6;
-    if (buffer.length < l + 2) { return; }
+    if (buffer.length < 36 || buffer[0] !== 0) { return; }
+    const rtLen = buffer[2] | (buffer[3] << 8);
+    if (rtLen < 8 || rtLen + 24 + 8 >= buffer.length) { return; }
+
+    // Data frames that carry data, the subtype's 0x40 is the ones that don't and 0x80 is QoS
+    const type = buffer[rtLen];
+    const flags = buffer[rtLen + 1];
+    if ((type & 0x4f) !== 0x08) { return; }
+
+    let macLen = 24;
+    if ((flags & 0x03) === 0x03) { macLen += 6; } // between access points, has a 4th address
+    if (type & 0x80) {
+      if (buffer[rtLen + macLen] & 0x80) { return; } // A-MSDU, several packets in one frame
+      macLen += 2;
+      if (flags & 0x80) { macLen += 4; } // HT control
+    }
+    if (macLen % 4 !== 0 && this.radiotapPadded(buffer, rtLen)) { macLen += 2; }
+
+    // LLC/SNAP header, encrypted frames don't have one
+    const llc = rtLen + macLen;
+    if (llc + 8 >= buffer.length || buffer.readUIntBE(llc, 6) !== 0xaaaa03000000) { return; }
+
+    const l = llc + 6;
     const ethertype = buffer.readUInt16BE(l);
 
     if (this.ethertyperun(ethertype, buffer.slice(l + 2), obj, pos + l + 2)) { return; }

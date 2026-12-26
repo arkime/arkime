@@ -1081,38 +1081,38 @@ class SessionAPIs {
         return cb(null, null);
       }
 
-      const options = {
-        id: sessionID,
-        nodeName,
-        order: [],
-        'ITEM-HTTP': {
-          order: []
-        },
-        'ITEM-SMTP': {
-          order: ['BODY-UNBASE64']
-        },
-        'ITEM-HASH': {
-          hash
-        },
-        'ITEM-CB': {
-        }
+      const findItem = (httpOrder, done) => {
+        const options = {
+          id: sessionID,
+          nodeName,
+          order: ['ITEM-HTTP', 'ITEM-SMTP', 'ITEM-HASH', 'ITEM-CB'],
+          'ITEM-HTTP': {
+            order: httpOrder
+          },
+          'ITEM-SMTP': {
+            order: ['BODY-UNBASE64']
+          },
+          'ITEM-HASH': {
+            hash
+          },
+          'ITEM-CB': {
+            cb: (err, items) => done(err, items?.[0])
+          }
+        };
+
+        decode.createPipeline(options, options.order, new decode.Pcap2ItemStream(options, packets));
       };
 
-      options.order.push('ITEM-HTTP');
-      options.order.push('ITEM-SMTP');
-      options.order.push('ITEM-HASH');
-      options.order.push('ITEM-CB');
-      options['ITEM-CB'].cb = (err, items) => {
-        if (err) {
-          return cb(err, null);
-        }
-        if (items === undefined || items.length === 0) {
-          return cb('No match', null);
-        }
-        return cb(err, items[0]);
-      };
+      // The hash can be of a HTTP body as it was sent, or of what it decompresses to
+      findItem([], (err, item) => {
+        if (err) { return cb(err, null); }
+        if (item) { return cb(null, item); }
 
-      decode.createPipeline(options, options.order, new decode.Pcap2ItemStream(options, packets));
+        findItem(['BODY-UNCOMPRESS'], (uerr, uitem) => {
+          if (uerr) { return cb(uerr, null); }
+          return uitem ? cb(null, uitem) : cb('No match', null);
+        });
+      });
     } catch (err) {
       return cb(err);
     }

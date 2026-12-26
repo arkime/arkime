@@ -299,6 +299,30 @@ SPDX-License-Identifier: Apache-2.0
               </v-btn-toggle>
             </v-col> <!-- /table/dashboard view toggle -->
 
+            <!-- running, recent or slowest queries toggle -->
+            <v-col
+              cols="auto"
+              v-if="dbTab && dbTab.logFields">
+              <v-btn-toggle
+                id="queriesShow"
+                :model-value="queriesShow"
+                @update:model-value="queriesShowChange($event)"
+                density="compact"
+                variant="outlined"
+                color="primary"
+                mandatory
+                class="stats-view-toggle">
+                <v-btn
+                  v-for="show in QUERIES_SHOW"
+                  :key="show"
+                  :value="show"
+                  :title="$t(`stats.dbQueries.show-${show}Tip`)"
+                  size="small">
+                  {{ $t(`stats.dbQueries.show-${show}`) }}
+                </v-btn>
+              </v-btn-toggle>
+            </v-col> <!-- /running, recent or slowest queries toggle -->
+
             <!-- table data interval select -->
             <v-col
               cols="auto"
@@ -723,10 +747,11 @@ SPDX-License-Identifier: Apache-2.0
           @errored="onError" />
         <db-queries
           v-else-if="dbTab"
-          :key="dbTab.tab"
+          :key="dbTab.tab + dbQueriesShow"
           :tab="dbTab.tab"
+          :show="dbQueriesShow"
           :db="dbTab.db"
-          :fields="dbTab.fields"
+          :fields="dbQueriesShow === 'running' ? dbTab.fields : dbTab.logFields"
           :data-interval="dataInterval"
           :refresh-data="refreshData"
           :search-term="searchTerm"
@@ -761,6 +786,8 @@ let searchInputTimeout;
 
 // The tabs by name, before 7.0 statsTab was this list's index, which parliament and old bookmarks still use
 const NUMBERED_TABS = ['captureGraphs', 'captureStats', 'esNodes', 'esIndices', 'esTasks', 'esShards', 'esRecovery'];
+const QUERIES_SHOW = ['running', 'recent', 'slowest'];
+const validQueriesShow = (show) => QUERIES_SHOW.includes(show) ? show : 'running';
 const ES_TABS = new Set(NUMBERED_TABS.slice(2));
 // a tab that isn't shown selects the first one, an old statsTab=7 ES Admin bookmark is one
 function validTab (value) {
@@ -801,6 +828,8 @@ export default {
       dataInterval: parseInt(this.$route.query.refreshInterval, 10) || 15000,
       pageSize: parseInt(this.$route.query.size, 10) || 500,
       statsView: this.$route.query.statsView === 'dashboard' ? 'dashboard' : 'table',
+      QUERIES_SHOW,
+      queriesShow: validQueriesShow(this.$route.query.queriesShow),
       cluster: this.$route.query.cluster || undefined,
       refreshData: false,
       childError: '',
@@ -835,6 +864,10 @@ export default {
     // the non OpenSearch/Elasticsearch db whose queries tab is shown
     dbTab: function () {
       return this.dbAdmins.find(d => d.tab === this.statsTab);
+    },
+    // only a db that keeps its finished queries can show them
+    dbQueriesShow: function () {
+      return this.dbTab?.logFields ? this.queriesShow : 'running';
     },
     // the non OpenSearch/Elasticsearch db whose stats tab is shown
     dbStatsTab: function () {
@@ -898,6 +931,10 @@ export default {
       this.statsView = newView;
       this.$router.push({ query: { ...this.$route.query, statsView: newView } });
     },
+    queriesShowChange: function (show) {
+      this.queriesShow = show;
+      this.$router.push({ query: { ...this.$route.query, queriesShow: show } });
+    },
     statsTabChange: function (newTab) {
       // override the query params for the cluster selected
       // if the user is on any of the ES tabs, they can select only one cluster
@@ -944,6 +981,7 @@ export default {
       if (queryParams.statsView) {
         this.statsView = queryParams.statsView === 'dashboard' ? 'dashboard' : 'table';
       }
+      this.queriesShow = validQueriesShow(queryParams.queriesShow);
       if (queryParams.cluster) {
         this.cluster = queryParams.cluster;
       }

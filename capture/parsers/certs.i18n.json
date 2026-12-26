@@ -32,6 +32,9 @@
       "cert.issuer.cn": {
         "name": "Issuer CN"
       },
+      "cert.issuer.dn": {
+        "name": "Issuer DN"
+      },
       "cert.issuer.on": {
         "name": "Issuer ON"
       },
@@ -70,6 +73,9 @@
       },
       "cert.subject.cn": {
         "name": "Subject CN"
+      },
+      "cert.subject.dn": {
+        "name": "Subject DN"
       },
       "cert.subject.on": {
         "name": "Subject ON"
@@ -113,6 +119,9 @@
       "clientcert.issuer.cn": {
         "name": "Issuer CN"
       },
+      "clientcert.issuer.dn": {
+        "name": "Issuer DN"
+      },
       "clientcert.issuer.on": {
         "name": "Issuer ON"
       },
@@ -151,6 +160,9 @@
       },
       "clientcert.subject.cn": {
         "name": "Subject CN"
+      },
+      "clientcert.subject.dn": {
+        "name": "Subject DN"
       },
       "clientcert.subject.on": {
         "name": "Subject ON"
@@ -211,6 +223,10 @@
         "name": "Aussteller-CN",
         "help": "Allgemeiner Name (CN) des Ausstellers"
       },
+      "cert.issuer.dn": {
+        "name": "Aussteller-DN",
+        "help": "Vollständiger Distinguished Name (DN) des Ausstellers (RFC 2253)"
+      },
       "cert.issuer.on": {
         "name": "Aussteller-ON",
         "help": "Organisationsname des Ausstellers"
@@ -262,6 +278,10 @@
       "cert.subject.cn": {
         "name": "Antragsteller-CN",
         "help": "Allgemeiner Name (CN) des Antragstellers"
+      },
+      "cert.subject.dn": {
+        "name": "Subjekt-DN",
+        "help": "Vollständiger Distinguished Name (DN) des Subjekts (RFC 2253)"
       },
       "cert.subject.on": {
         "name": "Antragsteller-ON",
@@ -319,6 +339,10 @@
         "name": "Aussteller-CN",
         "help": "Allgemeiner Name (CN) des Ausstellers (Client-Zertifikat)"
       },
+      "clientcert.issuer.dn": {
+        "name": "Aussteller-DN",
+        "help": "Vollständiger Distinguished Name (DN) des Ausstellers (RFC 2253) (Client-Zertifikat)"
+      },
       "clientcert.issuer.on": {
         "name": "Aussteller-ON",
         "help": "Organisationsname des Ausstellers (Client-Zertifikat)"
@@ -370,6 +394,10 @@
       "clientcert.subject.cn": {
         "name": "Antragsteller-CN",
         "help": "Allgemeiner Name (CN) des Antragstellers (Client-Zertifikat)"
+      },
+      "clientcert.subject.dn": {
+        "name": "Subjekt-DN",
+        "help": "Vollständiger Distinguished Name (DN) des Subjekts (RFC 2253) (Client-Zertifikat)"
       },
       "clientcert.subject.on": {
         "name": "Antragsteller-ON",
@@ -436,6 +464,10 @@
         "name": "CN del emisor",
         "help": "Nombre común (CN) del emisor"
       },
+      "cert.issuer.dn": {
+        "name": "DN del emisor",
+        "help": "Nombre distinguido (DN) completo del emisor (RFC 2253)"
+      },
       "cert.issuer.on": {
         "name": "ON del emisor",
         "help": "Nombre de la organización del emisor"
@@ -487,6 +519,10 @@
       "cert.subject.cn": {
         "name": "CN del sujeto",
         "help": "Nombre común (CN) del sujeto"
+      },
+      "cert.subject.dn": {
+        "name": "DN del sujeto",
+        "help": "Nombre distinguido (DN) completo del sujeto (RFC 2253)"
       },
       "cert.subject.on": {
         "name": "ON del sujeto",
@@ -545,6 +581,10 @@
         "name": "CN del emisor",
         "help": "Nombre común (CN) del emisor (certificado del cliente)"
       },
+      "clientcert.issuer.dn": {
+        "name": "DN del emisor",
+        "help": "Nombre distinguido (DN) completo del emisor (RFC 2253) (certificado del cliente)"
+      },
       "clientcert.issuer.on": {
         "name": "ON del emisor",
         "help": "Nombre de la organización del emisor (certificado del cliente)"
@@ -596,6 +636,10 @@
       "clientcert.subject.cn": {
         "name": "CN del sujeto",
         "help": "Nombre común (CN) del sujeto (certificado del cliente)"
+      },
+      "clientcert.subject.dn": {
+        "name": "DN del sujeto",
+        "help": "Nombre distinguido (DN) completo del sujeto (RFC 2253) (certificado del cliente)"
       },
       "clientcert.subject.on": {
         "name": "ON del sujeto",
@@ -661,6 +705,10 @@
         "name": "Väljaandja CN",
         "help": "Väljaandja üldnimi (common name)"
       },
+      "cert.issuer.dn": {
+        "name": "Väljaandja DN",
+        "help": "Väljaandja täielik eraldusnimi (distinguished name, RFC 2253)"
+      },
       "cert.issuer.on": {
         "name": "Väljaandja ON",
         "help": "Väljaandja organisatsiooni nimi"
@@ -712,6 +760,10 @@
       "cert.subject.cn": {
         "name": "Subjekti CN",
         "help": "Subjekti üldnimi (common name)"
+      },
+      "cert.subject.dn": {
+        "name": "Subjekti DN",
+        "help": "Subjekti täielik eraldusnimi (distinguished name, RFC 2253)"
       },
       "cert.subject.on": {
         "name": "Subjekti ON",
@@ -769,6 +821,10 @@
         "name": "Väljaandja CN",
         "help": "Väljaandja üldnimi (common name) (kliendi sertifikaat)"
       },
+      "clientcert.issuer.dn": {
+        "name": "Väljaandja DN",
+        "help": "Väljaandja täielik eraldusnimi (distinguished name, RFC 2253) (kliendi sertifikaat)"
+      },
       "clientcert.issuer.on": {
         "name": "Väljaandja ON",
         "help": "Väljaandja organisatsiooni nimi (kliendi sertifikaat)"
@@ -820,6 +876,10 @@
       "clientcert.subject.cn": {
         "name": "Subjekti CN",
         "help": "Subjekti üldnimi (common name) (kliendi sertifikaat)"
+      },
+      "clientcert.subject.dn": {
+        "name": "Subjekti DN",
+        "help": "Subjekti täielik eraldusnimi (distinguished name, RFC 2253) (kliendi sertifikaat)"
       },
       "clientcert.subject.on": {
         "name": "Subjekti ON",
@@ -886,6 +946,10 @@
         "name": "CN de l'émetteur",
         "help": "Nom commun de l'émetteur"
       },
+      "cert.issuer.dn": {
+        "name": "DN de l'émetteur",
+        "help": "Nom distinctif complet de l'émetteur (RFC 2253)"
+      },
       "cert.issuer.on": {
         "name": "ON de l'émetteur",
         "help": "Nom d'organisation de l'émetteur"
@@ -937,6 +1001,10 @@
       "cert.subject.cn": {
         "name": "CN du sujet",
         "help": "Nom commun du sujet"
+      },
+      "cert.subject.dn": {
+        "name": "DN du sujet",
+        "help": "Nom distinctif complet du sujet (RFC 2253)"
       },
       "cert.subject.on": {
         "name": "ON du sujet",
@@ -995,6 +1063,10 @@
         "name": "CN de l'émetteur",
         "help": "Nom commun de l'émetteur (certificat client)"
       },
+      "clientcert.issuer.dn": {
+        "name": "DN de l'émetteur",
+        "help": "Nom distinctif complet de l'émetteur (RFC 2253) (certificat client)"
+      },
       "clientcert.issuer.on": {
         "name": "ON de l'émetteur",
         "help": "Nom d'organisation de l'émetteur (certificat client)"
@@ -1046,6 +1118,10 @@
       "clientcert.subject.cn": {
         "name": "CN du sujet",
         "help": "Nom commun du sujet (certificat client)"
+      },
+      "clientcert.subject.dn": {
+        "name": "DN du sujet",
+        "help": "Nom distinctif complet du sujet (RFC 2253) (certificat client)"
       },
       "clientcert.subject.on": {
         "name": "ON du sujet",
@@ -1111,6 +1187,10 @@
         "name": "発行者 CN",
         "help": "発行者のコモンネーム"
       },
+      "cert.issuer.dn": {
+        "name": "発行者 DN",
+        "help": "発行者の完全な識別名 (RFC 2253)"
+      },
       "cert.issuer.on": {
         "name": "発行者 ON",
         "help": "発行者の組織名"
@@ -1162,6 +1242,10 @@
       "cert.subject.cn": {
         "name": "サブジェクト CN",
         "help": "サブジェクトのコモンネーム"
+      },
+      "cert.subject.dn": {
+        "name": "サブジェクト DN",
+        "help": "サブジェクトの完全な識別名 (RFC 2253)"
       },
       "cert.subject.on": {
         "name": "サブジェクト ON",
@@ -1219,6 +1303,10 @@
         "name": "発行者 CN",
         "help": "発行者のコモンネーム（クライアント証明書）"
       },
+      "clientcert.issuer.dn": {
+        "name": "発行者 DN",
+        "help": "発行者の完全な識別名 (RFC 2253)（クライアント証明書）"
+      },
       "clientcert.issuer.on": {
         "name": "発行者 ON",
         "help": "発行者の組織名（クライアント証明書）"
@@ -1270,6 +1358,10 @@
       "clientcert.subject.cn": {
         "name": "サブジェクト CN",
         "help": "サブジェクトのコモンネーム（クライアント証明書）"
+      },
+      "clientcert.subject.dn": {
+        "name": "サブジェクト DN",
+        "help": "サブジェクトの完全な識別名 (RFC 2253)（クライアント証明書）"
       },
       "clientcert.subject.on": {
         "name": "サブジェクト ON",
@@ -1335,6 +1427,10 @@
         "name": "발급자 CN",
         "help": "발급자의 일반 이름"
       },
+      "cert.issuer.dn": {
+        "name": "발급자 DN",
+        "help": "발급자의 전체 고유 이름 (RFC 2253)"
+      },
       "cert.issuer.on": {
         "name": "발급자 ON",
         "help": "발급자의 조직 이름"
@@ -1386,6 +1482,10 @@
       "cert.subject.cn": {
         "name": "주체 CN",
         "help": "주체의 일반 이름"
+      },
+      "cert.subject.dn": {
+        "name": "주체 DN",
+        "help": "주체의 전체 고유 이름 (RFC 2253)"
       },
       "cert.subject.on": {
         "name": "주체 ON",
@@ -1443,6 +1543,10 @@
         "name": "발급자 CN",
         "help": "발급자의 일반 이름(클라이언트 인증서)"
       },
+      "clientcert.issuer.dn": {
+        "name": "발급자 DN",
+        "help": "발급자의 전체 고유 이름 (RFC 2253)(클라이언트 인증서)"
+      },
       "clientcert.issuer.on": {
         "name": "발급자 ON",
         "help": "발급자의 조직 이름(클라이언트 인증서)"
@@ -1494,6 +1598,10 @@
       "clientcert.subject.cn": {
         "name": "주체 CN",
         "help": "주체의 일반 이름(클라이언트 인증서)"
+      },
+      "clientcert.subject.dn": {
+        "name": "주체 DN",
+        "help": "주체의 전체 고유 이름 (RFC 2253)(클라이언트 인증서)"
       },
       "clientcert.subject.on": {
         "name": "주체 ON",
@@ -1560,6 +1668,10 @@
         "name": "CN do emissor",
         "help": "Nome comum do emissor"
       },
+      "cert.issuer.dn": {
+        "name": "DN do emissor",
+        "help": "Nome distinto completo do emissor (RFC 2253)"
+      },
       "cert.issuer.on": {
         "name": "ON do emissor",
         "help": "Nome da organização do emissor"
@@ -1611,6 +1723,10 @@
       "cert.subject.cn": {
         "name": "CN do titular",
         "help": "Nome comum do titular"
+      },
+      "cert.subject.dn": {
+        "name": "DN do titular",
+        "help": "Nome distinto completo do titular (RFC 2253)"
       },
       "cert.subject.on": {
         "name": "ON do titular",
@@ -1669,6 +1785,10 @@
         "name": "CN do emissor",
         "help": "Nome comum do emissor (certificado do cliente)"
       },
+      "clientcert.issuer.dn": {
+        "name": "DN do emissor",
+        "help": "Nome distinto completo do emissor (RFC 2253) (certificado do cliente)"
+      },
       "clientcert.issuer.on": {
         "name": "ON do emissor",
         "help": "Nome da organização do emissor (certificado do cliente)"
@@ -1720,6 +1840,10 @@
       "clientcert.subject.cn": {
         "name": "CN do titular",
         "help": "Nome comum do titular (certificado do cliente)"
+      },
+      "clientcert.subject.dn": {
+        "name": "DN do titular",
+        "help": "Nome distinto completo do titular (RFC 2253) (certificado do cliente)"
       },
       "clientcert.subject.on": {
         "name": "ON do titular",
@@ -1785,6 +1909,10 @@
         "name": "颁发者 CN",
         "help": "颁发者的通用名称"
       },
+      "cert.issuer.dn": {
+        "name": "颁发者 DN",
+        "help": "颁发者的完整专有名称 (RFC 2253)"
+      },
       "cert.issuer.on": {
         "name": "颁发者 ON",
         "help": "颁发者的组织名称"
@@ -1836,6 +1964,10 @@
       "cert.subject.cn": {
         "name": "主体 CN",
         "help": "主体的通用名称"
+      },
+      "cert.subject.dn": {
+        "name": "主体 DN",
+        "help": "主体的完整专有名称 (RFC 2253)"
       },
       "cert.subject.on": {
         "name": "主体 ON",
@@ -1893,6 +2025,10 @@
         "name": "颁发者 CN",
         "help": "颁发者的通用名称（客户端证书）"
       },
+      "clientcert.issuer.dn": {
+        "name": "颁发者 DN",
+        "help": "颁发者的完整专有名称 (RFC 2253)（客户端证书）"
+      },
       "clientcert.issuer.on": {
         "name": "颁发者 ON",
         "help": "颁发者的组织名称（客户端证书）"
@@ -1944,6 +2080,10 @@
       "clientcert.subject.cn": {
         "name": "主体 CN",
         "help": "主体的通用名称（客户端证书）"
+      },
+      "clientcert.subject.dn": {
+        "name": "主体 DN",
+        "help": "主体的完整专有名称 (RFC 2253)（客户端证书）"
       },
       "clientcert.subject.on": {
         "name": "主体 ON",
@@ -2009,6 +2149,10 @@
         "name": "Issuerway CNay",
         "help": "Issuerway'say ommoncay amenay"
       },
+      "cert.issuer.dn": {
+        "name": "Issuerway DNay",
+        "help": "Issuerway'say ullfay istinguishedday amenay (RFCay 2253)"
+      },
       "cert.issuer.on": {
         "name": "Issuerway ONway",
         "help": "Issuerway'say organizationway amenay"
@@ -2060,6 +2204,10 @@
       "cert.subject.cn": {
         "name": "Ubjectsay CNay",
         "help": "Ubjectsay'say ommoncay amenay"
+      },
+      "cert.subject.dn": {
+        "name": "Ubjectsay DNay",
+        "help": "Ubjectsay'say ullfay istinguishedday amenay (RFCay 2253)"
       },
       "cert.subject.on": {
         "name": "Ubjectsay ONway",
@@ -2117,6 +2265,10 @@
         "name": "Issuerway CNay",
         "help": "Issuerway'say ommoncay amenay (ientclay ertificatecay)"
       },
+      "clientcert.issuer.dn": {
+        "name": "Issuerway DNay",
+        "help": "Ientclay ertificatecay issuerway'say ullfay istinguishedday amenay (RFCay 2253)"
+      },
       "clientcert.issuer.on": {
         "name": "Issuerway ONway",
         "help": "Issuerway'say organizationway amenay (ientclay ertificatecay)"
@@ -2168,6 +2320,10 @@
       "clientcert.subject.cn": {
         "name": "Ubjectsay CNay",
         "help": "Ubjectsay'say ommoncay amenay (ientclay ertificatecay)"
+      },
+      "clientcert.subject.dn": {
+        "name": "Ubjectsay DNay",
+        "help": "Ientclay ertificatecay ubjectsay'say ullfay istinguishedday amenay (RFCay 2253)"
       },
       "clientcert.subject.on": {
         "name": "Ubjectsay ONway",

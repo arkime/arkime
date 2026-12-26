@@ -10,6 +10,7 @@
       "issuerCN" : [
        "digicert high assurance ev root ca"
       ],
+      "issuerDN" : "CN=DigiCert High Assurance EV Root CA,OU=www.digicert.com,O=DigiCert Inc,C=US",
       "issuerON" : [
        "DigiCert Inc"
       ],
@@ -29,6 +30,7 @@
       "subjectCN" : [
        "digicert sha2 high assurance server ca"
       ],
+      "subjectDN" : "CN=DigiCert SHA2 High Assurance Server CA,OU=www.digicert.com,O=DigiCert Inc,C=US",
       "subjectON" : [
        "DigiCert Inc"
       ],
@@ -52,6 +54,7 @@
       "issuerCN" : [
        "digicert sha2 high assurance server ca"
       ],
+      "issuerDN" : "CN=DigiCert SHA2 High Assurance Server CA,OU=www.digicert.com,O=DigiCert Inc,C=US",
       "issuerON" : [
        "DigiCert Inc"
       ],
@@ -70,6 +73,7 @@
       "subjectCN" : [
        "lfoup01-b.cloudsink.net"
       ],
+      "subjectDN" : "CN=lfoup01-b.cloudsink.net,O=CrowdStrike\\, Inc.,L=Irvine,ST=California,C=US",
       "subjectON" : [
        "CrowdStrike, Inc."
       ],
@@ -307,6 +311,9 @@
       "secp256r1"
      ],
      "groupCnt" : 1,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "b288289af2999820648eb3ca4d8304c5"
      ],

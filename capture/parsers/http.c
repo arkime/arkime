@@ -32,7 +32,28 @@ typedef struct {
     uint16_t         part;
     uint8_t          boundaryLen;
     uint8_t          state;
+    uint8_t          noEvents;        // Only looking for file names
 } HTTPMultipart_t;
+
+// Bodies this small when decompressed can be any ratio, after that more than the ratio is a bomb
+#define HTTP_RATIO_FREE 0x10000
+#define HTTP_MAX_RATIO  100
+// All the bodies of a session together can be over the ratio until this much was decompressed
+#define HTTP_SESSION_RATIO_FREE 0x100000
+
+// A compressed body, hashed again as what it decompresses to
+typedef struct {
+    ArkimeDecompress_t *decompress;
+    ArkimeSession_t    *session;
+    MD5_CTX             md5Ctx;
+    GChecksum          *sha256;
+    const char         *magicString;
+    uint64_t            len;
+    uint64_t            inLen;
+    uint64_t           *totals;       // In and out for the session
+    uint8_t             stopped;      // Not valid, or decompresses to too much
+    uint8_t             zstd;
+} HTTPDecode_t;
 
 typedef struct {
     ArkimeSession_t *session;
@@ -46,6 +67,7 @@ typedef struct {
     GString         *valueString[2];
     GString         *evValue[2];      // Header value being collected for a header event
     HTTPMultipart_t *multipart[2];
+    HTTPDecode_t    *decode[2];
 
     char             header[2][40];
     short            pos[2];
@@ -74,8 +96,16 @@ typedef struct {
     uint16_t         websocketUpgrade: 2;
     uint16_t         evWant: 2;       // Sides whose current header has a header event listener
     uint16_t         evContentType: 2; // Sides whose current header is a content-type to check for multipart
+    uint16_t         evEncoding: 2;    // Sides whose current header is a content-encoding
+    uint16_t         evDisposition: 2; // Sides whose current header is a content-disposition
     uint16_t         clientRequest: 1; // The client side sent a request
     uint16_t         requestSides: 2;  // The sides that sent a request
+    uint32_t         reqSeen[2];      // Requests of each side
+    uint32_t         resSeen[2];      // Final responses of each side
+    uint32_t         ntlmReq;         // The request with the NTLM answer
+    uint64_t         decodeTotals[2]; // Compressed body bytes in and out for all of the session
+    uint16_t         ntlmChallenge: 2; // Sides that sent an NTLM challenge
+    uint16_t         ntlmAuth: 2;      // Sides that sent an NTLM answer, the response says if it worked
 } HTTPInfo_t;
 
 extern ArkimeConfig_t        config;
@@ -103,6 +133,7 @@ LOCAL  int pathField;
 LOCAL  int keyField;
 LOCAL  int valueField;
 LOCAL  int magicField;
+LOCAL  int filenameField;
 LOCAL  int statuscodeField;
 LOCAL  int statusMsgField;
 LOCAL  int reqBodyLenField;
@@ -116,6 +147,8 @@ LOCAL  int headerResValue;
 LOCAL  int methodCountFields[HTTP_MAX_METHOD + 1];
 
 LOCAL  int parseHTTPHeaderValueMaxLen;
+LOCAL  gboolean httpDecompressBodies;
+LOCAL  int httpMaxDecompressedSize;
 
 LOCAL  int requestEvent;
 LOCAL  int responseEvent;
@@ -254,7 +287,7 @@ LOCAL int http_percent_decode(char *s, int len)
     int out = 0;
     for (int i = 0; i < len; i++) {
         if (s[i] == '%' && i + 2 < len && g_ascii_isxdigit(s[i + 1]) && g_ascii_isxdigit(s[i + 2])) {
-            s[out++] = (g_ascii_xdigit_value(s[i + 1]) << 4) | g_ascii_xdigit_value(s[i + 2]);
+            s[out++] = (char)((g_ascii_xdigit_value(s[i + 1]) << 4) | g_ascii_xdigit_value(s[i + 2]));
             i += 2;
         } else {
             s[out++] = s[i];
@@ -386,6 +419,185 @@ void http_common_parse_url(ArkimeSession_t *session, char *url, int len)
         }
     }
 }
+/*############################## BODIES ##############################*/
+/******************************************************************************/
+// The file name of a content-disposition header, filename*=charset'lang'percent-encoded
+// is preferred over filename= when there are both, RFC 6266
+void http_common_disposition(ArkimeSession_t *session, const char *value, int len)
+{
+    const char *end = value + len;
+    const char *name = NULL;
+    int         nameLen = 0;
+    gboolean    extended = FALSE;
+
+    // Skip the disposition type
+    const char *p = memchr(value, ';', len);
+    while (p && p < end && !extended) {
+        p++;
+        while (p < end && isspace((uint8_t) * p)) p++;
+        const char *param = p;
+        while (p < end && *p != '=' && *p != ';') p++;
+        if (p == end)
+            break;
+        if (*p == ';')
+            continue;
+        int paramLen = p - param;
+        while (paramLen > 0 && isspace((uint8_t)param[paramLen - 1])) paramLen--;
+
+        p++;
+        while (p < end && isspace((uint8_t) * p)) p++;
+        const char *start = p, *stop;
+        if (p < end && *p == '"') {
+            start = ++p;
+            while (p < end && *p != '"') {
+                if (*p == '\\' && p + 1 < end)
+                    p++;
+                p++;
+            }
+            stop = p;
+        } else {
+            while (p < end && *p != ';') p++;
+            stop = p;
+            while (stop > start && isspace((uint8_t)stop[-1])) stop--;
+        }
+        if (paramLen == 8 && !name && strncasecmp(param, "filename", 8) == 0) {
+            name = start;
+            nameLen = stop - start;
+        } else if (paramLen == 9 && !extended && strncasecmp(param, "filename*", 9) == 0) {
+            // charset'language'value
+            const char *quote = memchr(start, '\'', stop - start);
+            if (quote)
+                quote = memchr(quote + 1, '\'', stop - quote - 1);
+            if (quote) {
+                name = quote + 1;
+                nameLen = stop - name;
+                extended = TRUE;
+            }
+        }
+        while (p < end && *p != ';') p++;
+    }
+
+    if (nameLen <= 0)
+        return;
+
+    char *copy = g_strndup(name, MIN(nameLen, 1024));
+    int   copyLen = strlen(copy);
+    if (extended) {
+        copyLen = http_percent_decode(copy, copyLen);
+    } else {
+        // A \" in a quoted name, browsers send a \ in a path as is
+        int o = 0;
+        for (int i = 0; i < copyLen; i++) {
+            if (copy[i] == '\\' && i + 1 < copyLen && copy[i + 1] == '"')
+                i++;
+            copy[o++] = copy[i];
+        }
+        copyLen = o;
+    }
+    if (copyLen > 0)
+        arkime_field_string_add(filenameField, session, copy, copyLen, TRUE);
+    g_free(copy);
+}
+/******************************************************************************/
+void http_common_decode_free(void *uw)
+{
+    HTTPDecode_t *decode = uw;
+    if (!decode)
+        return;
+    arkime_decompress_free(decode->decompress);
+    if (decode->sha256)
+        g_checksum_free(decode->sha256);
+    ARKIME_TYPE_FREE(HTTPDecode_t, decode);
+}
+/******************************************************************************/
+// A lot of small bodies cost as much as a big one
+LOCAL gboolean http_decode_too_much(const uint64_t *totals)
+{
+    return totals[1] > HTTP_SESSION_RATIO_FREE && totals[1] / HTTP_MAX_RATIO > totals[0];
+}
+/******************************************************************************/
+// encoding is the content-encoding header, NULL when it isn't one that is decompressed
+void *http_common_decode_start(ArkimeSession_t *session, const char *encoding, int len, uint64_t *totals)
+{
+    if (http_decode_too_much(totals))
+        return NULL;
+
+    if (!httpDecompressBodies)
+        return NULL;
+
+    ArkimeDecompress_t *decompress = arkime_decompress_new(encoding, len);
+    if (!decompress)
+        return NULL;
+
+    HTTPDecode_t *decode = ARKIME_TYPE_ALLOC0(HTTPDecode_t);
+    decode->session = session;
+    decode->totals = totals;
+    decode->decompress = decompress;
+    decode->zstd = arkime_memcasestr(encoding, len, "zstd", 4) != NULL;
+    MD5_Init(&decode->md5Ctx);
+    if (config.supportSha256)
+        decode->sha256 = g_checksum_new(G_CHECKSUM_SHA256);
+    return decode;
+}
+/******************************************************************************/
+// Holding on to a zstd window, which can be 8MB
+gboolean http_common_decode_big(const void *uw)
+{
+    const HTTPDecode_t *decode = uw;
+    return decode && decode->decompress && decode->zstd;
+}
+/******************************************************************************/
+LOCAL gboolean http_decode_cb(const uint8_t *data, int len, void *uw)
+{
+    HTTPDecode_t *decode = uw;
+
+    if (decode->len == 0)
+        decode->magicString = arkime_parsers_magic(decode->session, magicField, (const char *)data, len);
+
+    decode->len += len;
+    decode->totals[1] += len;
+    if (http_decode_too_much(decode->totals) || decode->len > (uint64_t)httpMaxDecompressedSize ||
+        (decode->len > HTTP_RATIO_FREE && decode->len / HTTP_MAX_RATIO > decode->inLen))
+        return FALSE;
+
+    MD5_Update(&decode->md5Ctx, data, len);
+    if (decode->sha256)
+        g_checksum_update(decode->sha256, data, len);
+    return TRUE;
+}
+/******************************************************************************/
+void http_common_decode_feed(void *uw, const char *data, int len)
+{
+    HTTPDecode_t *decode = uw;
+
+    if (decode->stopped)
+        return;
+
+    decode->inLen += len;
+    decode->totals[0] += len;
+    if (!arkime_decompress_data(decode->decompress, (const uint8_t *)data, len, http_decode_cb, decode)) {
+        decode->stopped = 1;
+        arkime_decompress_free(decode->decompress);
+        decode->decompress = NULL;
+    }
+}
+/******************************************************************************/
+// The body is over, only a whole one gets the hashes of what it decompressed to, besides those as sent
+void http_common_decode_done(ArkimeSession_t *session, void *uw)
+{
+    HTTPDecode_t *decode = uw;
+
+    if (!decode->stopped && decode->len > 0 && arkime_decompress_finished(decode->decompress)) {
+        uint8_t digest[MD5_DIGEST_LENGTH];
+        char    md5[MD5_DIGEST_LENGTH * 2 + 1];
+        MD5_Final(digest, &decode->md5Ctx);
+        arkime_sprint_hex_string(md5, digest, MD5_DIGEST_LENGTH);
+        arkime_field_string_uw_add(md5Field, session, md5, 32, (gpointer)decode->magicString, TRUE);
+        if (decode->sha256)
+            arkime_field_string_uw_add(sha256Field, session, g_checksum_get_string(decode->sha256), 64, (gpointer)decode->magicString, TRUE);
+    }
+    http_common_decode_free(decode);
+}
 /*############################## EVENTS ##############################*/
 /******************************************************************************/
 // The name as it was sent, the events' name filters ignore case
@@ -397,8 +609,8 @@ LOCAL void http_event_header(ArkimeSession_t *session, int event, const char *na
         ARKIME_EVENT_FIRE(event, session, ARKIME_EVENT_STR(name, nameLen), ARKIME_EVENT_STR(value, valueLen), ARKIME_EVENT_INT(part));
 }
 /******************************************************************************/
-// A multipart content-type with a part header listener starts the body scan
-LOCAL void http_multipart_start(HTTPMultipart_t **mpp, const char *value, int len)
+// A multipart content-type starts the body scan, for its part header events and file names
+LOCAL void http_multipart_start(HTTPMultipart_t **mpp, const char *value, int len, gboolean events)
 {
     if (len < 10 || g_ascii_strncasecmp(value, "multipart/", 10) != 0)
         return;
@@ -436,6 +648,7 @@ LOCAL void http_multipart_start(HTTPMultipart_t **mpp, const char *value, int le
     mp->lineLen = 0;
     mp->part = 0;
     mp->state = 0;
+    mp->noEvents = !events;
 }
 /******************************************************************************/
 // Body bytes of a multipart message, fire a part header event for each header of each part
@@ -513,7 +726,10 @@ LOCAL void http_multipart_feed(ArkimeSession_t *session, HTTPMultipart_t *mp, in
                     value++;
                 while (valueEnd > value && (valueEnd[-1] == ' ' || valueEnd[-1] == '\t'))
                     valueEnd--;
-                http_event_header(session, event, mp->line, colon - mp->line, value, valueEnd - value, mp->part);
+                if (!mp->noEvents)
+                    http_event_header(session, event, mp->line, colon - mp->line, value, valueEnd - value, mp->part);
+                if (colon - mp->line == 19 && strncasecmp(mp->line, "content-disposition", 19) == 0)
+                    http_common_disposition(session, value, valueEnd - value);
             }
             mp->lineLen = 0;
             break;
@@ -521,13 +737,15 @@ LOCAL void http_multipart_feed(ArkimeSession_t *session, HTTPMultipart_t *mp, in
     }
 }
 /******************************************************************************/
-// The multipart scan for http2.c, NULL when nothing listens for the part headers or it isn't multipart
-void *http_common_multipart_start(int isRes, const char *contentType, int len)
+// The multipart scan for http2.c, NULL when it isn't multipart or is a response nothing listens
+// for the part headers of. Requests can upload files. events is if this side can have events.
+void *http_common_multipart_start(int isRes, const char *contentType, int len, int events)
 {
-    if (!ARKIME_EVENT_HAS_LISTENERS(partHeaderEvents[isRes]))
+    events = events && ARKIME_EVENT_HAS_LISTENERS(partHeaderEvents[isRes]);
+    if (isRes && !events)
         return NULL;
     HTTPMultipart_t *mp = NULL;
-    http_multipart_start(&mp, contentType, len);
+    http_multipart_start(&mp, contentType, len, events);
     return mp;
 }
 /******************************************************************************/
@@ -542,12 +760,19 @@ void http_common_multipart_free(void *mp)
         ARKIME_TYPE_FREE(HTTPMultipart_t, mp);
 }
 /******************************************************************************/
+// Request events only from the client side and response events only from the server side
+// once the client sent a request, so neither side can make the other's events
+LOCAL inline gboolean http_event_side_ok(const HTTPInfo_t *http, int isRes)
+{
+    return isRes ? http->which == 1 && http->clientRequest : http->which == 0;
+}
+/******************************************************************************/
 // The header value for this side is complete
 LOCAL void http_event_header_done(ArkimeSession_t *session, HTTPInfo_t *http, int isRes)
 {
     const int bit = 1 << http->which;
 
-    if (((http->evWant | http->evContentType) & bit) == 0)
+    if (((http->evWant | http->evContentType | http->evEncoding | http->evDisposition) & bit) == 0)
         return;
 
     const GString *value = http->evValue[http->which];
@@ -557,18 +782,20 @@ LOCAL void http_event_header_done(ArkimeSession_t *session, HTTPInfo_t *http, in
         http_event_header(session, headerEvents[isRes], header, strlen(header), value->str, value->len, -1);
 
     if (http->evContentType & bit)
-        http_multipart_start(&http->multipart[http->which], value->str, value->len);
+        http_multipart_start(&http->multipart[http->which], value->str, value->len,
+                             http_event_side_ok(http, isRes) && ARKIME_EVENT_HAS_LISTENERS(partHeaderEvents[isRes]));
+
+    if (http->evEncoding & bit && !http->decode[http->which])
+        http->decode[http->which] = http_common_decode_start(session, value->str, value->len, http->decodeTotals);
+
+    if (http->evDisposition & bit)
+        http_common_disposition(session, value->str, value->len);
 
     http->evWant &= ~bit;
     http->evContentType &= ~bit;
+    http->evEncoding &= ~bit;
+    http->evDisposition &= ~bit;
     g_string_truncate(http->evValue[http->which], 0);
-}
-/******************************************************************************/
-// Request events only from the client side and response events only from the server side
-// once the client sent a request, so neither side can make the other's events
-LOCAL inline gboolean http_event_side_ok(const HTTPInfo_t *http, int isRes)
-{
-    return isRes ? http->which == 1 && http->clientRequest : http->which == 0;
 }
 /******************************************************************************/
 // The http events, also fired by http2.c so detections see every http version
@@ -656,6 +883,10 @@ LOCAL int arkime_hp_cb_on_message_begin(http_parser *parser)
     http->inBody   &= ~(1 << http->which);
     http->evWant   &= ~(1 << http->which);
     http->evContentType &= ~(1 << http->which);
+    http->evEncoding &= ~(1 << http->which);
+    http->evDisposition &= ~(1 << http->which);
+    http_common_decode_free(http->decode[http->which]);
+    http->decode[http->which] = NULL;
     if (http->evValue[http->which])
         g_string_truncate(http->evValue[http->which], 0);
     if (http->statusMsgString[http->which])
@@ -742,6 +973,9 @@ LOCAL int arkime_hp_cb_on_body(http_parser *parser, const char *at, size_t lengt
         g_checksum_update(http->sha256[http->which], (guchar *)at, length);
     }
 
+    if (http->decode[http->which])
+        http_common_decode_feed(http->decode[http->which], at, length);
+
     if (http->multipart[http->which])
         http_multipart_feed(session, http->multipart[http->which], partHeaderEvents[parser->status_code != 0], at, length);
 
@@ -752,7 +986,20 @@ LOCAL int arkime_hp_cb_on_body(http_parser *parser, const char *at, size_t lengt
 }
 
 /******************************************************************************/
-LOCAL void arkime_http_parse_authorization(ArkimeSession_t *session, char *str, gboolean isResponse)
+// A server that never sent a challenge, like for a page that needs no login, ignores the answer to it
+LOCAL void http_ntlm(HTTPInfo_t *http, const http_parser *parser, int ntlmType)
+{
+    if (ntlmType == 2 && parser->status_code != 0)
+        http->ntlmChallenge |= 1 << http->which;
+    else if (ntlmType == 3 && parser->status_code == 0 && http->ntlmChallenge & (1 << !http->which)) {
+        http->ntlmAuth = 1 << http->which;
+        http->ntlmReq = http->reqSeen[http->which];
+        http->ntlmChallenge = 0;
+    }
+}
+/******************************************************************************/
+// Returns the NTLM message type if there was one
+LOCAL int arkime_http_parse_authorization(ArkimeSession_t *session, char *str, gboolean isResponse)
 {
     gsize olen;
 
@@ -761,7 +1008,7 @@ LOCAL void arkime_http_parse_authorization(ArkimeSession_t *session, char *str, 
     const char *space = strchr(str, ' ');
 
     if (!space)
-        return;
+        return 0;
 
     // The scheme a server offers in WWW-Authenticate isn't one the client used
     if (!isResponse)
@@ -772,13 +1019,13 @@ LOCAL void arkime_http_parse_authorization(ArkimeSession_t *session, char *str, 
         const char *b64 = scheme_end;
         while (*b64 && isspace((unsigned char) *b64)) b64++;
         if (*b64)
-            arkime_parsers_ntlm_decode_base64(session, b64, strlen(b64));
-        return;
+            return arkime_parsers_ntlm_decode_base64(session, b64, strlen(b64));
+        return 0;
     }
 
     // Server challenges have no user
     if (isResponse)
-        return;
+        return 0;
 
     if (strncasecmp("basic", str, 5) == 0) {
         str += 5;
@@ -786,13 +1033,13 @@ LOCAL void arkime_http_parse_authorization(ArkimeSession_t *session, char *str, 
 
         int len = strlen(str);
         if (len < 2)
-            return;
+            return 0;
 
         // Yahoo reused Basic
         if (len < 6 || memcmp("token=", str, 6) != 0) {
             g_base64_decode_inplace(str, &olen);
             if (olen == 0)
-                return;
+                return 0;
             char *colon = strchr(str, ':');
             if (colon)
                 *colon = 0;
@@ -803,10 +1050,10 @@ LOCAL void arkime_http_parse_authorization(ArkimeSession_t *session, char *str, 
         while (isspace((unsigned char) *str)) str++;
 
         char *username = strstr(str, "username");
-        if (!username) return;
+        if (!username) return 0;
         str = username + 8;
         while (isspace((unsigned char) *str)) str++;
-        if (*str != '=') return;
+        if (*str != '=') return 0;
         str++; // equal
         while (isspace((unsigned char) *str)) str++;
 
@@ -821,6 +1068,7 @@ LOCAL void arkime_http_parse_authorization(ArkimeSession_t *session, char *str, 
         }
         arkime_field_string_add(userField, session, str, end - str, TRUE);
     }
+    return 0;
 }
 /******************************************************************************/
 LOCAL int arkime_hp_cb_on_message_complete(http_parser *parser)
@@ -855,6 +1103,11 @@ LOCAL int arkime_hp_cb_on_message_complete(http_parser *parser)
             const char *sha256 = g_checksum_get_string(http->sha256[http->which]);
             arkime_field_string_uw_add(sha256Field, session, (char *)sha256, 64, (gpointer)http->magicString[http->which], TRUE);
         }
+    }
+
+    if (http->decode[http->which]) {
+        http_common_decode_done(session, http->decode[http->which]);
+        http->decode[http->which] = NULL;
     }
 
     arkime_field_int_add(http->which == http->urlWhich ? reqBodyLenField : resBodyLenField, session, http->bodyLen[http->which]);
@@ -968,13 +1221,21 @@ LOCAL int arkime_hp_cb_on_header_value(http_parser *parser, const char *at, size
         if (http_event_side_ok(http, isRes)) {
             if (ARKIME_EVENT_HAS_LISTENERS(headerEvents[isRes]) && arkime_event_wants_str(headerEvents[isRes], 0, lower, headerLen))
                 http->evWant |= (1 << http->which);
-            if (ARKIME_EVENT_HAS_LISTENERS(partHeaderEvents[isRes]) && strcmp(lower, "content-type") == 0)
+            if (isRes && ARKIME_EVENT_HAS_LISTENERS(partHeaderEvents[isRes]) && strcmp(lower, "content-type") == 0)
                 http->evContentType |= (1 << http->which);
+        }
+        if (strncmp(lower, "content-", 8) == 0) {
+            if (!isRes && strcmp(lower + 8, "type") == 0)
+                http->evContentType |= (1 << http->which);
+            else if (strcmp(lower + 8, "encoding") == 0)
+                http->evEncoding |= (1 << http->which);
+            else if (strcmp(lower + 8, "disposition") == 0)
+                http->evDisposition |= (1 << http->which);
         }
         g_free(lower);
     }
 
-    if ((http->evWant | http->evContentType) & (1 << http->which)) {
+    if ((http->evWant | http->evContentType | http->evEncoding | http->evDisposition) & (1 << http->which)) {
         if (!http->evValue[http->which])
             http->evValue[http->which] = g_string_new_len(at, length);
         else
@@ -1107,14 +1368,27 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
         g_string_truncate(http->cookieString, 0);
     }
 
+    if (parser->status_code == 0)
+        http->reqSeen[http->which]++;
+    else if (parser->status_code >= 200 && http->resSeen[http->which] < http->reqSeen[!http->which])
+        http->resSeen[http->which]++;
+
+    // Requests can be pipelined before the one with the answer
+    if (parser->status_code >= 200 && http->ntlmAuth & (1 << !http->which) && http->resSeen[http->which] >= http->ntlmReq) {
+        // Answered before or without looking at the login
+        if (parser->status_code != 400 && parser->status_code < 500)
+            arkime_parsers_ntlm_result(session, parser->status_code != 401 && parser->status_code != 407);
+        http->ntlmAuth = 0;
+    }
+
     if (http->authString && http->authString->str[0]) {
-        arkime_http_parse_authorization(session, http->authString->str, parser->status_code != 0);
+        http_ntlm(http, parser, arkime_http_parse_authorization(session, http->authString->str, parser->status_code != 0));
         g_string_truncate(http->authString, 0);
     }
 
     /* Adding an additional check for proxy-authorization string*/
     if (http->proxyAuthString && http->proxyAuthString->str[0]) {
-        arkime_http_parse_authorization(session, http->proxyAuthString->str, parser->status_code != 0);
+        http_ntlm(http, parser, arkime_http_parse_authorization(session, http->proxyAuthString->str, parser->status_code != 0));
         g_string_truncate(http->proxyAuthString, 0);
     }
 
@@ -1426,6 +1700,7 @@ LOCAL void http_free(ArkimeSession_t UNUSED(*session), void *uw)
             g_string_free(http->evValue[i], TRUE);
         if (http->multipart[i])
             ARKIME_TYPE_FREE(HTTPMultipart_t, http->multipart[i]);
+        http_common_decode_free(http->decode[i]);
     }
     if (config.supportSha256) {
         g_checksum_free(http->sha256[0]);
@@ -1600,6 +1875,12 @@ void arkime_parser_init()
                                           (char *)NULL);
     }
 
+    filenameField = arkime_field_define("http", "termfield",
+                                        "http.filename", "HTTP Filename", "http.filename",
+                                        "File names of HTTP downloads and uploads, from the Content-Disposition header",
+                                        ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT | ARKIME_FIELD_FLAG_FORCE_UTF8,
+                                        (char *)NULL);
+
     arkime_field_define("http", "termfield",
                         "http.version", "HTTP Version", "httpversion",
                         "HTTP version number",
@@ -1754,4 +2035,6 @@ void arkime_parser_init()
     parserSettings.on_header_value = arkime_hp_cb_on_header_value;
 
     parseHTTPHeaderValueMaxLen = arkime_config_int(NULL, "parseHTTPHeaderValueMaxLen", 1024, 1, 2048);
+    httpDecompressBodies = arkime_config_boolean(NULL, "httpDecompressBodies", FALSE);
+    httpMaxDecompressedSize = arkime_config_int(NULL, "httpMaxDecompressedSize", 64 * 1024 * 1024, 1, 0x7fffffff);
 }

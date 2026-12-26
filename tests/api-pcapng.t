@@ -1,12 +1,12 @@
-use Test::More tests => 53;
+use Test::More tests => 57;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
 use Test::Differences;
 use strict;
 
-# multidlt_synthetic.pcapng is a single pcapng file with 6 interfaces using 3
-# different link types (2x EN10MB, 2x RAW, 2x NULL). It is loaded by the global
+# multidlt_synthetic.pcapng is a single pcapng file with 7 interfaces using 4
+# different link types (2x EN10MB, 2x RAW, 2x NULL, 1x Wi-Fi radiotap). It is loaded by the global
 # "-R pcap" regression load (offlineFilenameRegex now matches .pcapng). These
 # tests verify per-interface/per-packet DLT handling end to end: sessions are
 # keyed by 5-tuple regardless of which interface/DLT carried each packet, and
@@ -14,14 +14,14 @@ use strict;
 
 my $files = "file=*/pcap/multidlt_synthetic.pcapng";
 
-# 8 sessions total in the file
-countTest(8, "date=-1&expression=" . uri_escape("$files"));
+# 10 sessions total in the file
+countTest(10, "date=-1&expression=" . uri_escape("$files"));
 
-# 4 HTTP sessions (one per HTTP flow A,C,E,G) classified across EN10MB/RAW/NULL
-countTest(4, "date=-1&expression=" . uri_escape("$files&&protocols==http"));
+# 5 HTTP sessions (one per HTTP flow A,C,E,G,I) classified across EN10MB/RAW/NULL/Wi-Fi
+countTest(5, "date=-1&expression=" . uri_escape("$files&&protocols==http"));
 
-# 4 DNS sessions (flows B,D,F,H) classified across EN10MB/RAW/NULL
-countTest(4, "date=-1&expression=" . uri_escape("$files&&protocols==dns"));
+# 5 DNS sessions (flows B,D,F,H,J) classified across EN10MB/RAW/NULL/Wi-Fi
+countTest(5, "date=-1&expression=" . uri_escape("$files&&protocols==dns"));
 
 # HTTP hosts are parsed regardless of which DLT carried the packets
 countTest(1, "date=-1&expression=" . uri_escape("$files&&host.http==a.example.com"));
@@ -68,13 +68,23 @@ $content = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/sessio
 ok ($content =~ /GET &#47; HTTP&#47;1.1/, "flow G: NULL HTTP request read back");
 ok ($content =~ /Host: g.example.com/, "flow G: NULL HTTP host read back");
 
+# Flow I: Wi-Fi (linktype 127) HTTP session in plain and QoS data frames with different header lengths.
+$json = viewerGet("/api/sessions?date=-1&expression=" . uri_escape("$files&&host.http==i.example.com") . "&fields=id");
+my $iid = $json->{data}->[0]->{id};
+$content = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$iid/packets?line=false&ts=false&base=ascii")->content;
+ok ($content =~ /GET &#47; HTTP&#47;1.1/, "flow I: Wi-Fi HTTP request read back");
+ok ($content =~ /HTTP&#47;1.1 200 OK/, "flow I: Wi-Fi HTTP response read back");
+
+# Flow J: Wi-Fi DNS session, the frames around it that aren't decoded aren't in a session.
+countTest(1, "date=-1&expression=" . uri_escape("$files&&host.dns==j.example.com&&packets==2"));
+
 # The pcapng's files index doc should carry the cached interfaceOffsets array
 # (one IDB offset per interface) used to speed up read-back. The synthetic file
-# is a fixed SHB (28 bytes) + 6 IDBs (20 bytes each), so the offsets are stable.
+# is a fixed SHB (28 bytes) + 7 IDBs (20 bytes each), so the offsets are stable.
 $json = clusterSearch(8123, "files", {where => {name => {'$wildcard' => "*multidlt_synthetic.pcapng"}}});
 my $file = $json->{hits}->{hits}->[0]->{_source};
 ok (defined $file->{interfaceOffsets}, "files doc has interfaceOffsets");
-eq_or_diff ($file->{interfaceOffsets}, [28, 48, 68, 88, 108, 128], "interfaceOffsets are the 6 IDB offsets");
+eq_or_diff ($file->{interfaceOffsets}, [28, 48, 68, 88, 108, 128, 148], "interfaceOffsets are the 7 IDB offsets");
 
 # Count pcapng block types in a downloaded buffer. Returns a hashref keyed by
 # block_type: 0x0A0D0D0A=SHB, 1=IDB, 6=EPB.
@@ -101,14 +111,14 @@ is ($blocks->{0x0A0D0D0A}, 1, "flow B pcapng has one SHB");
 is ($blocks->{1}, 2, "flow B pcapng has 2 IDBs (EN10MB + RAW)");
 ok ($blocks->{6} >= 2, "flow B pcapng has EPB packet blocks");
 
-# Download ALL 8 sessions merged into one pcapng. The 3 distinct link types
-# across the file (EN10MB, RAW, NULL) must be merged and de-duplicated into
-# exactly 3 IDBs (not one per source interface, not duplicated per session).
+# Download ALL 10 sessions merged into one pcapng. The 4 distinct link types
+# across the file (EN10MB, RAW, NULL, Wi-Fi) must be merged and de-duplicated into
+# exactly 4 IDBs (not one per source interface, not duplicated per session).
 $pcapng = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/sessions.pcapng?date=-1&expression=" . uri_escape("$files"))->content;
 $blocks = countNgBlocks($pcapng);
 is ($blocks->{0x0A0D0D0A}, 1, "merged pcapng has a single SHB");
-is ($blocks->{1}, 3, "merged pcapng de-dups to 3 IDBs (EN10MB, RAW, NULL)");
-ok ($blocks->{6} >= 8, "merged pcapng has EPB packet blocks for all sessions");
+is ($blocks->{1}, 4, "merged pcapng de-dups to 4 IDBs (EN10MB, RAW, NULL, Wi-Fi)");
+ok ($blocks->{6} >= 10, "merged pcapng has EPB packet blocks for all sessions");
 
 # Download a single session directly via the per-node pcapng route
 # (/api/session/:node/:id.pcapng -> getPCAPNGFromNode). This route is distinct

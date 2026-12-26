@@ -54,7 +54,8 @@ host would drop a datagram that was on the wire capture still puts it
 together, so nearly all of these are capture showing more than Linux delivers:
   v4-tcp-ovl-same v4-tcp-ovl-rst v6-tcp-ovl-same v6-tcp-ovl-rst v4-nonmult8
   v6-nonmult8-resent v4-zero-len v6-zero-len v6-upper-in-second
-  v6-nested-fraghdr v4-opt-badlen v4-badsum v4-two-lasts v4-id-reuse
+  v6-nested-fraghdr v6-plen0 v4-opt-badlen v4-badsum v4-two-lasts
+  v4-id-reuse
   v4-ov-d-during v4-ov-d-finishes v4-ov-d-overlappedby v4-ov-d-overlaps
   v4-ov-d-starts v4-ov-s-during v4-ov-s-finishes v4-ov-s-overlappedby
   v4-ov-s-overlaps v4-ov-s-starts v6-ov-d-during v6-ov-d-finishes
@@ -655,6 +656,7 @@ def _(c):
 
 @case('v6-plen0', 'payload length 0 with a datagram after the header, the packet ends at the header')
 def _(c):
+    # Also what segmentation offload leaves in a packet captured on the host sending it
     c.pkts.append(ip6(c.src, c.dst, c.whole(), plen=0))
 
 
@@ -745,6 +747,7 @@ DIVERGES = {
     'v4-zero-len': 'reassembled, the empty fragment is ignored',
     'v6-zero-len': 'reassembled, the empty fragment is ignored',
     'v6-upper-in-second': 'reassembled',
+    'v6-plen0': 'parsed, a length of 0 is taken as segmentation offload and the packet as all there is',
     'v6-nested-fraghdr': 'reassembled',
     'v4-opt-badlen': 'parsed, ip options are not looked at',
     'v4-badsum': 'parsed, the ip checksum is not checked',

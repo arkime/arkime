@@ -4437,6 +4437,9 @@ sub sessions3Update
         "issuerCN" : {
           "type" : "keyword"
         },
+        "issuerDN" : {
+          "type" : "keyword"
+        },
         "issuerON" : {
           "type" : "keyword"
         },
@@ -4480,6 +4483,9 @@ sub sessions3Update
           "type" : "keyword"
         },
         "subjectCN" : {
+          "type" : "keyword"
+        },
+        "subjectDN" : {
           "type" : "keyword"
         },
         "subjectON" : {
@@ -4528,6 +4534,9 @@ sub sessions3Update
         "issuerCN" : {
           "type" : "keyword"
         },
+        "issuerDN" : {
+          "type" : "keyword"
+        },
         "issuerON" : {
           "type" : "keyword"
         },
@@ -4571,6 +4580,9 @@ sub sessions3Update
           "type" : "keyword"
         },
         "subjectCN" : {
+          "type" : "keyword"
+        },
+        "subjectDN" : {
           "type" : "keyword"
         },
         "subjectON" : {
@@ -4710,6 +4722,12 @@ sub sessions3Update
           "type" : "keyword"
         },
         "msgTypeCnt" : {
+          "type" : "long"
+        },
+        "operation" : {
+          "type" : "keyword"
+        },
+        "operationCnt" : {
           "type" : "long"
         },
         "opnum" : {
@@ -5324,6 +5342,12 @@ sub sessions3Update
         "subjectCnt" : {
           "type" : "long"
         },
+        "url" : {
+          "type" : "keyword"
+        },
+        "urlCnt" : {
+          "type" : "long"
+        },
         "useragent" : {
           "type" : "keyword"
         },
@@ -5531,6 +5555,12 @@ sub sessions3Update
           "type" : "keyword"
         },
         "cookieValueCnt" : {
+          "type" : "long"
+        },
+        "filename" : {
+          "type" : "keyword"
+        },
+        "filenameCnt" : {
           "type" : "long"
         },
         "host" : {
@@ -6008,6 +6038,12 @@ sub sessions3Update
         "realmCnt" : {
           "type" : "long"
         },
+        "replyEtype" : {
+          "type" : "keyword"
+        },
+        "replyEtypeCnt" : {
+          "type" : "long"
+        },
         "sname" : {
           "type" : "keyword"
         },
@@ -6040,6 +6076,18 @@ sub sessions3Update
           "type" : "keyword"
         },
         "bindnameCnt" : {
+          "type" : "long"
+        },
+        "filter" : {
+          "type" : "keyword"
+        },
+        "filterCnt" : {
+          "type" : "long"
+        },
+        "object" : {
+          "type" : "keyword"
+        },
+        "objectCnt" : {
           "type" : "long"
         },
         "op" : {
@@ -6089,6 +6137,12 @@ sub sessions3Update
         "funcNameCnt" : {
           "type" : "long"
         },
+        "object" : {
+          "type" : "keyword"
+        },
+        "objectCnt" : {
+          "type" : "long"
+        },
         "src" : {
           "type" : "long"
         },
@@ -6099,6 +6153,12 @@ sub sessions3Update
     },
     "enip" : {
       "properties" : {
+        "cipStatus" : {
+          "type" : "keyword"
+        },
+        "cipStatusCnt" : {
+          "type" : "long"
+        },
         "class" : {
           "type" : "keyword"
         },
@@ -6189,6 +6249,12 @@ sub sessions3Update
     },
     "modbus" : {
       "properties" : {
+        "address" : {
+          "type" : "long"
+        },
+        "addressCnt" : {
+          "type" : "long"
+        },
         "exccode" : {
           "type" : "long"
         },
@@ -6211,6 +6277,12 @@ sub sessions3Update
           "type" : "long"
         },
         "unitid" : {
+          "type" : "long"
+        },
+        "value" : {
+          "type" : "long"
+        },
+        "valueCnt" : {
           "type" : "long"
         }
       }
@@ -6386,6 +6458,12 @@ sub sessions3Update
           "type" : "keyword"
         },
         "nbDomainNameCnt" : {
+          "type" : "long"
+        },
+        "result" : {
+          "type" : "keyword"
+        },
+        "resultCnt" : {
           "type" : "long"
         },
         "targetName" : {
@@ -7102,6 +7180,18 @@ sub sessions3Update
         "filenameCnt" : {
           "type" : "long"
         },
+        "filenameDeleted" : {
+          "type" : "keyword"
+        },
+        "filenameDeletedCnt" : {
+          "type" : "long"
+        },
+        "filenameRenamed" : {
+          "type" : "keyword"
+        },
+        "filenameRenamedCnt" : {
+          "type" : "long"
+        },
         "host" : {
           "type" : "keyword",
           "copy_to" : [
@@ -7126,6 +7216,12 @@ sub sessions3Update
           "type" : "keyword"
         },
         "shareCnt" : {
+          "type" : "long"
+        },
+        "status" : {
+          "type" : "keyword"
+        },
+        "statusCnt" : {
           "type" : "long"
         },
         "user" : {
@@ -7423,6 +7519,9 @@ sub sessions3Update
     },
     "ssh" : {
       "properties" : {
+        "auth" : {
+          "type" : "keyword"
+        },
         "cipher" : {
           "type" : "keyword"
         },
@@ -7726,6 +7825,9 @@ sub sessions3Update
         },
         "groupCnt" : {
           "type" : "long"
+        },
+        "handshake" : {
+          "type" : "keyword"
         },
         "ja3" : {
           "type" : "keyword"

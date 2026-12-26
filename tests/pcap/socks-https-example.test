@@ -162,6 +162,7 @@
       "issuerCN" : [
        "digicert high assurance ca-3"
       ],
+      "issuerDN" : "CN=DigiCert High Assurance CA-3,OU=www.digicert.com,O=DigiCert Inc,C=US",
       "issuerON" : [
        "DigiCert Inc"
       ],
@@ -180,6 +181,7 @@
       "subjectCN" : [
        "gp1.wac.edgecastcdn.net"
       ],
+      "subjectDN" : "CN=gp1.wac.edgecastcdn.net,O=EdgeCast Networks\\, Inc.,L=Santa Monica,ST=California,C=US",
       "subjectON" : [
        "EdgeCast Networks, Inc."
       ],
@@ -193,6 +195,7 @@
       "issuerCN" : [
        "digicert high assurance ev root ca"
       ],
+      "issuerDN" : "CN=DigiCert High Assurance EV Root CA,OU=www.digicert.com,O=DigiCert Inc,C=US",
       "issuerON" : [
        "DigiCert Inc"
       ],
@@ -212,6 +215,7 @@
       "subjectCN" : [
        "digicert high assurance ca-3"
       ],
+      "subjectDN" : "CN=DigiCert High Assurance CA-3,OU=www.digicert.com,O=DigiCert Inc,C=US",
       "subjectON" : [
        "DigiCert Inc"
       ],
@@ -450,6 +454,9 @@
      "dstSessionId" : [
       "85bbc584132410aa03c3d6aac195e2d81e7b8d24e63b314a4a5d214cbcf0080a"
      ],
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "06a92bf69b367389d2feb0d70501ddfe"
      ],
@@ -660,6 +667,7 @@
       "issuerCN" : [
        "digicert high assurance ca-3"
       ],
+      "issuerDN" : "CN=DigiCert High Assurance CA-3,OU=www.digicert.com,O=DigiCert Inc,C=US",
       "issuerON" : [
        "DigiCert Inc"
       ],
@@ -678,6 +686,7 @@
       "subjectCN" : [
        "gp1.wac.edgecastcdn.net"
       ],
+      "subjectDN" : "CN=gp1.wac.edgecastcdn.net,O=EdgeCast Networks\\, Inc.,L=Santa Monica,ST=California,C=US",
       "subjectON" : [
        "EdgeCast Networks, Inc."
       ],
@@ -691,6 +700,7 @@
       "issuerCN" : [
        "digicert high assurance ev root ca"
       ],
+      "issuerDN" : "CN=DigiCert High Assurance EV Root CA,OU=www.digicert.com,O=DigiCert Inc,C=US",
       "issuerON" : [
        "DigiCert Inc"
       ],
@@ -710,6 +720,7 @@
       "subjectCN" : [
        "digicert high assurance ca-3"
       ],
+      "subjectDN" : "CN=DigiCert High Assurance CA-3,OU=www.digicert.com,O=DigiCert Inc,C=US",
       "subjectON" : [
        "DigiCert Inc"
       ],
@@ -945,6 +956,9 @@
      "dstSessionId" : [
       "8142ff7f5af97c1486dc2addaf9cb504fdfb6c26df171cbd15bd29551adacd03"
      ],
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "06a92bf69b367389d2feb0d70501ddfe"
      ],
@@ -1163,6 +1177,7 @@
       "issuerCN" : [
        "digicert high assurance ca-3"
       ],
+      "issuerDN" : "CN=DigiCert High Assurance CA-3,OU=www.digicert.com,O=DigiCert Inc,C=US",
       "issuerON" : [
        "DigiCert Inc"
       ],
@@ -1181,6 +1196,7 @@
       "subjectCN" : [
        "gp1.wac.edgecastcdn.net"
       ],
+      "subjectDN" : "CN=gp1.wac.edgecastcdn.net,O=EdgeCast Networks\\, Inc.,L=Santa Monica,ST=California,C=US",
       "subjectON" : [
        "EdgeCast Networks, Inc."
       ],
@@ -1194,6 +1210,7 @@
       "issuerCN" : [
        "digicert high assurance ev root ca"
       ],
+      "issuerDN" : "CN=DigiCert High Assurance EV Root CA,OU=www.digicert.com,O=DigiCert Inc,C=US",
       "issuerON" : [
        "DigiCert Inc"
       ],
@@ -1213,6 +1230,7 @@
       "subjectCN" : [
        "digicert high assurance ca-3"
       ],
+      "subjectDN" : "CN=DigiCert High Assurance CA-3,OU=www.digicert.com,O=DigiCert Inc,C=US",
       "subjectON" : [
        "DigiCert Inc"
       ],
@@ -1456,6 +1474,9 @@
      "cipherCnt" : 1,
      "dstSessionId" : [
       "f7186f0670e348e24ec9b816eb2a2832c21ce3a14ea81aa1a388f91c3cd014b1"
+     ],
+     "handshake" : [
+      "full"
      ],
      "ja3" : [
       "06a92bf69b367389d2feb0d70501ddfe"

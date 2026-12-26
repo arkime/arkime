@@ -14,6 +14,7 @@
       "issuerCN" : [
        "infigo"
       ],
+      "issuerDN" : "CN=INFIGO,O=INFIGO IS,ST=Zagreb,C=HR",
       "issuerON" : [
        "INFIGO IS"
       ],
@@ -29,6 +30,7 @@
       "subjectCN" : [
        "sans isc dshield test"
       ],
+      "subjectDN" : "CN=SANS ISC DShield Test,O=SANS Internet Storm Center,C=US",
       "subjectON" : [
        "SANS Internet Storm Center"
       ],
@@ -42,6 +44,7 @@
       "issuerCN" : [
        "infigo"
       ],
+      "issuerDN" : "CN=INFIGO,O=INFIGO IS,ST=Zagreb,C=HR",
       "issuerON" : [
        "INFIGO IS"
       ],
@@ -56,6 +59,7 @@
       "subjectCN" : [
        "infigo"
       ],
+      "subjectDN" : "CN=INFIGO,O=INFIGO IS,ST=Zagreb,C=HR",
       "subjectON" : [
        "INFIGO IS"
       ],

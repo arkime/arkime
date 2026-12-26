@@ -201,7 +201,7 @@ SKIP: {
     print $sock "add-file --notify $ngpcap\n";
     read_line($sock, $sel, 10);
     my $ngbytes = 2 * length($ngdata);
-    like(read_line($sock, $sel, 30), qr/^file-done filename=.*two-sections\.pcapng packets=56 bytes=$ngbytes$/, "pcapng file-done has the totals of both sections");
+    like(read_line($sock, $sel, 30), qr/^file-done filename=.*two-sections\.pcapng packets=76 bytes=$ngbytes$/, "pcapng file-done has the totals of both sections");
 
     # --- Test 3: add-dir WITH --notify (file-done for each file) ---
     print $sock "add-dir --notify $pcapdir\n";

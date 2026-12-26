@@ -4,6 +4,9 @@
       "enip": "ENIP"
     },
     "fields": {
+      "enip.cipStatus": {
+        "name": "CIP Status"
+      },
       "enip.class": {
         "name": "CIP Class"
       },
@@ -32,6 +35,10 @@
       "enip": "ENIP"
     },
     "fields": {
+      "enip.cipStatus": {
+        "name": "CIP-Status",
+        "help": "Allgemeiner CIP-Status der Antworten (z. B. Success, Path segment error)"
+      },
       "enip.class": {
         "name": "CIP-Klasse",
         "help": "Name der CIP-Objektklasse (z. B. Identity, Message Router)"
@@ -70,6 +77,10 @@
       "enip": "ENIP"
     },
     "fields": {
+      "enip.cipStatus": {
+        "name": "Estado CIP",
+        "help": "Estado general CIP de las respuestas (p. ej., Success, Path segment error)"
+      },
       "enip.class": {
         "name": "Clase CIP",
         "help": "Nombre de clase de objeto CIP (p. ej. Identity, Message Router)"
@@ -108,6 +119,10 @@
       "enip": "ENIP"
     },
     "fields": {
+      "enip.cipStatus": {
+        "name": "CIP olek",
+        "help": "Vastuste CIP üldolek (nt Success, Path segment error)"
+      },
       "enip.class": {
         "name": "CIP klass",
         "help": "CIP objekti klassi nimi (nt Identity, Message Router)"
@@ -146,6 +161,10 @@
       "enip": "ENIP"
     },
     "fields": {
+      "enip.cipStatus": {
+        "name": "Statut CIP",
+        "help": "Statut général CIP des réponses (p. ex. Success, Path segment error)"
+      },
       "enip.class": {
         "name": "Classe CIP",
         "help": "Nom de classe d'objet CIP (ex. Identity, Message Router)"
@@ -184,6 +203,10 @@
       "enip": "ENIP"
     },
     "fields": {
+      "enip.cipStatus": {
+        "name": "CIP ステータス",
+        "help": "応答の CIP 一般ステータス（例: Success、Path segment error）"
+      },
       "enip.class": {
         "name": "CIP クラス",
         "help": "CIP オブジェクトクラス名（例：Identity、Message Router）"
@@ -222,6 +245,10 @@
       "enip": "ENIP"
     },
     "fields": {
+      "enip.cipStatus": {
+        "name": "CIP 상태",
+        "help": "응답의 CIP 일반 상태(예: Success, Path segment error)"
+      },
       "enip.class": {
         "name": "CIP 클래스",
         "help": "CIP 객체 클래스 이름 (예: Identity, Message Router)"
@@ -260,6 +287,10 @@
       "enip": "ENIP"
     },
     "fields": {
+      "enip.cipStatus": {
+        "name": "Status CIP",
+        "help": "Status geral CIP das respostas (p. ex., Success, Path segment error)"
+      },
       "enip.class": {
         "name": "Classe CIP",
         "help": "Nome da classe de objeto CIP (ex.: Identity, Message Router)"
@@ -298,6 +329,10 @@
       "enip": "ENIP"
     },
     "fields": {
+      "enip.cipStatus": {
+        "name": "CIP 状态",
+        "help": "响应的 CIP 常规状态（例如 Success、Path segment error）"
+      },
       "enip.class": {
         "name": "CIP 类",
         "help": "CIP 对象类名称（例如 Identity、Message Router）"
@@ -336,6 +371,10 @@
       "enip": "ENIPway"
     },
     "fields": {
+      "enip.cipStatus": {
+        "name": "CIPay Atusstay",
+        "help": "CIPay eneralgay atusstay ofway ethay esponsesray (eway.gay. Success, Path segment error)"
+      },
       "enip.class": {
         "name": "IPcay Assclay",
         "help": "IPcay objectway assclay amenay (eway.gay. Identityway, Essagemay Outerray)"

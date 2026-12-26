@@ -10,6 +10,7 @@
       "issuerCN" : [
        "america online root certification authority 1"
       ],
+      "issuerDN" : "CN=America Online Root Certification Authority 1,O=America Online Inc.,C=US",
       "issuerON" : [
        "America Online Inc."
       ],
@@ -25,6 +26,7 @@
       "subjectCN" : [
        "aol member ca"
       ],
+      "subjectDN" : "CN=AOL Member CA,O=America Online Inc.,L=Dulles,ST=Virginia,C=US",
       "subjectON" : [
        "America Online Inc."
       ],
@@ -38,6 +40,7 @@
       "issuerCN" : [
        "america online root certification authority 1"
       ],
+      "issuerDN" : "CN=America Online Root Certification Authority 1,O=America Online Inc.,C=US",
       "issuerON" : [
        "America Online Inc."
       ],
@@ -53,6 +56,7 @@
       "subjectCN" : [
        "america online root certification authority 1"
       ],
+      "subjectDN" : "CN=America Online Root Certification Authority 1,O=America Online Inc.,C=US",
       "subjectON" : [
        "America Online Inc."
       ],
@@ -66,6 +70,7 @@
       "issuerCN" : [
        "aol member ca"
       ],
+      "issuerDN" : "CN=AOL Member CA,O=America Online Inc.,L=Dulles,ST=Virginia,C=US",
       "issuerON" : [
        "America Online Inc."
       ],
@@ -81,6 +86,7 @@
       "subjectCN" : [
        "kdc.uas.aol.com"
       ],
+      "subjectDN" : "emailAddress=corehc@aol.net,CN=kdc.uas.aol.com,OU=Core Services,O=AOL LLC,L=Dulles,ST=Virginia,C=US",
       "subjectON" : [
        "AOL LLC"
       ],
@@ -236,6 +242,9 @@
      "cipherCnt" : 1,
      "dstSessionId" : [
       "dd709157b76b42f05802dfaa6501a55ec5a2a62c2c2ec856f1fcbc1cc8dc5717"
+     ],
+     "handshake" : [
+      "full"
      ],
      "ja3s" : [
       "1f8f5a3d2fd435e36084db890693eafd"

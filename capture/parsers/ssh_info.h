@@ -10,6 +10,12 @@
 #define SSH_KEX_GEX     1 // diffie-hellman-group-exchange-*, 31 is the group and 33 the reply
 #define SSH_KEX_OTHER   2 // dh, ecdh, curve25519, sntrup, mlkem, 31 is the reply
 
+#define SSH_AUTH_CLIENT  0x01 // the client has sent encrypted data
+#define SSH_AUTH_BANNER  0x02 // a login banner was skipped
+#define SSH_AUTH_FAILURE 0x04 // a login attempt failed
+#define SSH_AUTH_DONE    0x08 // the login succeeded, or can't be told
+#define SSH_AUTH_SERVER  0x10 // authServer is from a key exchange reply
+
 typedef struct {
     char       buf[2][MAX_SSH_BUFFER];
     int32_t    len[2];
@@ -23,6 +29,10 @@ typedef struct {
     uint8_t    kexinitSeen;  // bit per direction that has sent its KEXINIT, only the first is used
     uint8_t    kex;          // negotiated kex, SSH_KEX_*
     uint8_t    doneRS;
+    uint8_t    authState;    // SSH_AUTH_*, what the sizes of the encrypted segments say about the login
+    uint8_t    authServer;   // side that sent the key exchange reply, on a reverse connection it is not the TCP server
+    uint16_t   acceptLen;    // size of the server's SSH_MSG_SERVICE_ACCEPT
+    uint16_t   failureLen;   // size of the server's first SSH_MSG_USERAUTH_FAILURE
     int8_t     listsWhich;   // side whose KEXINIT name-lists are held in lists, -1 none
     char      *lists[5];     // kex, host key, cipher, mac, compression (client to server)
 } SSHInfo_t;

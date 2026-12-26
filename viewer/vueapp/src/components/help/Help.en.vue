@@ -1625,6 +1625,10 @@ SPDX-License-Identifier: Apache-2.0
           A <code>dbAdmin</code> can kill a query, optimize or drop (with data removal privileges) a partition, and vacuum a table.
         </p>
         <p>
+          The AS Queries and CH Queries tabs can show the running queries, or the last 100 or 25 slowest queries this viewer finished since it started.
+          Only a <code>dbAdmin</code> sees the text and errors of the queries.
+        </p>
+        <p>
           When the cluster or users database is SQLite, the SQLite tab shows the size of each file, the space left on its disk, and the
           rows and size of each table. The tables are counted at most once a minute, less often for a big database.
         </p>

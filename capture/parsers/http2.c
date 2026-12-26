@@ -30,6 +30,7 @@ typedef struct {
     GChecksum               *sha256[2];
     char                    *blockPath;     // the header block being read, it fires its events once complete
     void                    *multipart[2];  // the part header scan of a multipart body
+    void                    *decode[2];     // a compressed body being decompressed
     uint8_t                  authorityLen;  // lowercased :authority, used to build http.uri
     char                     authority[255];
     // For the http events
@@ -61,6 +62,7 @@ typedef struct {
     uint32_t                 dataStreamId[2];
     int                      which;
     uint32_t                 reqNum;
+    uint64_t                 decodeTotals[2]; // compressed body bytes in and out for all of the session
 
     // Headers seen in the current packet, HPACK lets a few bytes stand for a large header
     uint32_t                 headerCount;
@@ -100,10 +102,26 @@ void http_common_event_header(ArkimeSession_t *session, int isRes, const char *n
 uint32_t http_common_req_num(const void *uw);
 int http_common_req_side(const void *uw);
 void http_common_event_done(ArkimeSession_t *session, int isRes, int status, int bodyLen, int num);
-void *http_common_multipart_start(int isRes, const char *contentType, int len);
+void *http_common_multipart_start(int isRes, const char *contentType, int len, int events);
 void http_common_multipart_feed(ArkimeSession_t *session, void *mp, int isRes, const char *data, int len);
 void http_common_multipart_free(void *mp);
+void http_common_disposition(ArkimeSession_t *session, const char *value, int len);
+void *http_common_decode_start(ArkimeSession_t *session, const char *encoding, int len, uint64_t *totals);
+gboolean http_common_decode_big(const void *uw);
+void http_common_decode_feed(void *uw, const char *data, int len);
+void http_common_decode_done(ArkimeSession_t *session, void *uw);
+void http_common_decode_free(void *uw);
 
+/******************************************************************************/
+// Each zstd body can hold on to a lot of memory until it ends, so only a few at once
+#define MAX_BIG_DECODES 4
+LOCAL gboolean http2_decode_ok(const HTTP2Info_t *http2)
+{
+    int big = 0;
+    for (int i = 0; i < http2->numStreams; i++)
+        big += http_common_decode_big(http2->streams[i].decode[0]) + http_common_decode_big(http2->streams[i].decode[1]);
+    return big < MAX_BIG_DECODES;
+}
 /******************************************************************************/
 LOCAL int http2_spos_get(HTTP2Info_t *http2, uint32_t streamId, int create)
 {
@@ -145,6 +163,8 @@ LOCAL void http2_spos_free(HTTP2Info_t *http2, uint32_t streamId)
             g_free(http2->streams[i].blockPath);
             http_common_multipart_free(http2->streams[i].multipart[0]);
             http_common_multipart_free(http2->streams[i].multipart[1]);
+            http_common_decode_free(http2->streams[i].decode[0]);
+            http_common_decode_free(http2->streams[i].decode[1]);
             if (http2->streams[i].sha256[0])
                 g_checksum_free(http2->streams[i].sha256[0]);
             if (http2->streams[i].sha256[1])
@@ -348,11 +368,17 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
             } else {
                 http_common_add_header(session, 0, which == http2->which, (const char *)nv.name, nv.namelen, (const char *)nv.value, nv.valuelen);
                 const int side = isRes == -1 ? which != http2->which : isRes;
-                if (events && http2_event_side_ok(stream, which, side)) {
+                const gboolean sideEvents = events && http2_event_side_ok(stream, which, side);
+                if (sideEvents)
                     http_common_event_header(session, side, (const char *)nv.name, nv.namelen, (const char *)nv.value, nv.valuelen);
-                    if (stream && !stream->multipart[which] && nv.namelen == 12 && memcmp(nv.name, "content-type", 12) == 0)
-                        stream->multipart[which] = http_common_multipart_start(side, (const char *)nv.value, nv.valuelen);
-                }
+
+                if (stream && !stream->multipart[which] && nv.namelen == 12 && memcmp(nv.name, "content-type", 12) == 0)
+                    stream->multipart[which] = http_common_multipart_start(side, (const char *)nv.value, nv.valuelen, sideEvents);
+                else if (stream && !stream->decode[which] && nv.namelen == 16 && memcmp(nv.name, "content-encoding", 16) == 0 &&
+                         (http2_decode_ok(http2) || !arkime_memcasestr((const char *)nv.value, nv.valuelen, "zstd", 4)))
+                    stream->decode[which] = http_common_decode_start(session, (const char *)nv.value, nv.valuelen, http2->decodeTotals);
+                else if (nv.namelen == 19 && memcmp(nv.name, "content-disposition", 19) == 0)
+                    http_common_disposition(session, (const char *)nv.value, nv.valuelen);
 
                 if (nv.namelen == 6 && memcmp(nv.name, "cookie", 6) == 0) {
                     http_common_parse_cookie(session, (char *)nv.value, nv.valuelen);
@@ -523,6 +549,8 @@ LOCAL void http2_parse_frame_data(ArkimeSession_t *session, HTTP2Info_t *http2, 
     }
 
     http2->streams[spos].bodyLen[which] += inlen;
+    if (http2->streams[spos].decode[which])
+        http_common_decode_feed(http2->streams[spos].decode[which], (const char *)in, inlen);
     if (http2->streams[spos].multipart[which])
         http_common_multipart_feed(session, http2->streams[spos].multipart[which], which + 1 != http2->streams[spos].reqWhich, (const char *)in, inlen);
     MD5_Update(&http2->streams[spos].md5Ctx[which], in, inlen);
@@ -538,6 +566,10 @@ LOCAL void http2_parse_frame_data(ArkimeSession_t *session, HTTP2Info_t *http2, 
         arkime_sprint_hex_string(md5, digest, MD5_DIGEST_LENGTH);
         arkime_field_string_uw_add(md5Field, session, md5, 32, (gpointer)http2->streams[spos].magicString[which], TRUE);
         http2->streams[spos].md5Started &= ~(1 << which);   // re-init on the next body
+        if (http2->streams[spos].decode[which]) {
+            http_common_decode_done(session, http2->streams[spos].decode[which]);
+            http2->streams[spos].decode[which] = NULL;
+        }
         if (config.supportSha256) {
             const char *sha256 = g_checksum_get_string(http2->streams[spos].sha256[which]);
             arkime_field_string_uw_add(sha256Field, session, (char *)sha256, 64, (gpointer)http2->streams[spos].magicString[which], TRUE);
@@ -708,6 +740,8 @@ LOCAL void http2_free(ArkimeSession_t UNUSED(*session), void *uw)
         g_free(http2->streams[i].blockPath);
         http_common_multipart_free(http2->streams[i].multipart[0]);
         http_common_multipart_free(http2->streams[i].multipart[1]);
+        http_common_decode_free(http2->streams[i].decode[0]);
+        http_common_decode_free(http2->streams[i].decode[1]);
         if (http2->streams[i].sha256[0])
             g_checksum_free(http2->streams[i].sha256[0]);
         if (http2->streams[i].sha256[1])

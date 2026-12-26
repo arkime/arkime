@@ -19,10 +19,12 @@ typedef struct {
     uint8_t   serverWhich;
     uint8_t   inFetch;
     uint8_t   inHeaders;
-    uint8_t   inNtlmAuth;
+    uint8_t   inNtlmAuth;   // 1 AUTHENTICATE NTLM seen, 2 the client sent its answer, 3 the server sent its challenge
     uint8_t   startTls;     // 1 client sent STARTTLS, 2 server said OK
     uint8_t   startTlsTagLen;
+    uint8_t   ntlmTagLen;
     char      startTlsTag[32];
+    char      ntlmTag[32];  // of the AUTHENTICATE NTLM, a longer one gets no result
 } IMAPInfo_t;
 
 /******************************************************************************/
@@ -146,6 +148,9 @@ LOCAL void imap_process_line(IMAPInfo_t *imap, ArkimeSession_t *session, const c
         while (cmd < line + len && isspace((uint8_t) *cmd)) cmd++;
         if (line + len - cmd >= 17 && strncasecmp(cmd, "AUTHENTICATE NTLM", 17) == 0) {
             imap->inNtlmAuth = 1;
+            for (tagLen = 0; tagLen < len && !isspace((uint8_t)line[tagLen]); tagLen++);
+            imap->ntlmTagLen = tagLen < (int)sizeof(imap->ntlmTag) ? tagLen : 0;
+            memcpy(imap->ntlmTag, line, imap->ntlmTagLen);
             const char *rest = cmd + 17;
             if (rest < line + len && *rest == ' ')
                 arkime_parsers_ntlm_decode_base64(session, rest + 1, (line + len) - (rest + 1));
@@ -160,8 +165,27 @@ LOCAL void imap_process_line(IMAPInfo_t *imap, ArkimeSession_t *session, const c
             b += 2;
             blen -= 2;
         }
-        if (arkime_parsers_ntlm_decode_base64(session, b, blen))
+        const int type = arkime_parsers_ntlm_decode_base64(session, b, blen);
+        if (type) {
+            if (type == 2 && which == imap->serverWhich)
+                imap->inNtlmAuth = 3;
+            else if (type == 3 && which != imap->serverWhich && imap->inNtlmAuth == 3)
+                imap->inNtlmAuth = 2;
             return;
+        }
+        // Anything but the answer cancels the login
+        if (imap->inNtlmAuth == 3 && which != imap->serverWhich)
+            imap->inNtlmAuth = 1;
+
+        // The tagged reply says if it worked
+        if (imap->inNtlmAuth == 2 && which == imap->serverWhich && imap->ntlmTagLen > 0 && len > imap->ntlmTagLen &&
+            memcmp(line, imap->ntlmTag, imap->ntlmTagLen) == 0 && isspace((uint8_t)line[imap->ntlmTagLen])) {
+            if (imap_tagged_word(line, len, "OK", 2, &tagLen))
+                arkime_parsers_ntlm_result(session, TRUE);
+            else if (imap_tagged_word(line, len, "NO", 2, &tagLen))
+                arkime_parsers_ntlm_result(session, FALSE);
+            imap->inNtlmAuth = 0;
+        }
     }
 
     /* Server responses */

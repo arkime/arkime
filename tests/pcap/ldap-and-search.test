@@ -40,6 +40,14 @@
       "<ROOT>"
      ],
      "bindnameCnt" : 1,
+     "filter" : [
+      "(&(cn=*fred*)(dn=joe))"
+     ],
+     "filterCnt" : 1,
+     "object" : [
+      "<ROOT>"
+     ],
+     "objectCnt" : 1,
      "op" : [
       "bind",
       "bind_response",

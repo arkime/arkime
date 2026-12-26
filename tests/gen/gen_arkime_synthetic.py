@@ -102,6 +102,7 @@ Layout:
   - ntp_odd (1 session, a short payload then odd NTP headers, each 48+ byte one gets a JA4N)
   - ntp_ms_sntp (1 session, a Windows MS-SNTP request and response with ExtendedAuthenticators)
   - ntp_v5 (1 session, a draft NTPv5 request and response with Server Information)
+  - ids_gaps (30 sessions, parser fixes and fields for gaps in what Arkime decoded)
 
 Run from the tests directory:  python3 gen/gen_arkime_synthetic.py
 main() shifts every section after the legacy() blob so file timestamps never run backwards
@@ -109,10 +110,12 @@ main() shifts every section after the legacy() blob so file timestamps never run
 Each section function below documents the session(s) it generates.
 """
 
+import base64
 import socket
 import struct
 import sys
 import uuid
+import zlib
 
 # Packets accumulated before per-session generator code existed
 # (zlib-compressed pcap prefix, including the 24-byte global header)
@@ -5995,7 +5998,7 @@ def _tls_hellos():
     def ext(etype, data):
         return struct.pack('>HH', etype, len(data)) + data
 
-    def client_hello(sni, alpn=b'http/1.1', pad=0, pad_first=False):
+    def client_hello(sni, alpn=b'http/1.1', pad=0, pad_first=False, sid=b''):
         ciphers = [0x1301, 0x1302, 0x1303, 0xc02b, 0xc02f, 0xc02c, 0xc030, 0x009c]
         name = sni.encode()
         exts = ext(0x0015, b'\0' * pad) if pad and pad_first else b''
@@ -6008,7 +6011,7 @@ def _tls_hellos():
         exts += ext(0x0033, struct.pack('>HHH', 36, 0x001d, 32) + bytes(range(32)))
         if pad and not pad_first:
             exts += ext(0x0015, b'\0' * pad)
-        body = b'\x03\x03' + bytes(range(0x20, 0x40)) + b'\x00'
+        body = b'\x03\x03' + bytes(range(0x20, 0x40)) + bytes([len(sid)]) + sid
         body += struct.pack('>H', len(ciphers) * 2) + b''.join(struct.pack('>H', c) for c in ciphers)
         body += b'\x01\x00' + struct.pack('>H', len(exts)) + exts
         return b'\x01' + struct.pack('>I', len(body))[1:] + body
@@ -7595,7 +7598,6 @@ def sec_zeek_fields():
     #   5. SMTP message with Date, Reply-To and In-Reply-To headers
     #   6. NTP client with an extension field and MAC, server reply with all timestamps set
 
-    import base64
     import socket
     TS_START = 1700060000.0
     CLI_MAC = bytes.fromhex('02aa00006001')
@@ -9282,7 +9284,6 @@ def sec_websocket_lengths():
     #   2. 10.9.189.3:50901 -> 10.9.189.4:80 a frame whose 64 bit length is past 2GB,
     #      expect the tag websocket:bad-length
     TS_START = 1700082000.0
-    import base64
     import hashlib
     key = b'dGhlIHNhbXBsZSBub25jZQ=='
     accept = base64.b64encode(hashlib.sha1(key + b'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest())
@@ -9442,7 +9443,6 @@ def sec_smtp_charsets():
     #   ks_c_5601-1987 base64, windows-1251 and windows-1252 quoted-printable, and a charset
     #   iconv doesn't know, which is kept as it was sent. Expect email.subject with the
     #   decoded Korean, Cyrillic and Latin text and the unknown one as sent
-    import base64
     subjects = [
         b'=?ks_c_5601-1987?B?' + base64.b64encode('안녕'.encode('cp949')) + b'?=',
         b'=?windows-1251?Q?' + b''.join(b'=%02X' % c for c in 'Привет'.encode('cp1251')) + b'?=',
@@ -10080,6 +10080,553 @@ def sec_confirm_wrong_side():
     return out
 
 
+def sec_ids_gaps():
+    # Sessions for the parser fixes and fields for gaps in what Arkime decoded
+    # (Ethernet linktype, 10.9.212.x - 10.9.232.x):
+    #   1. 10.9.212.1:50700 -> :443 TLS 1.2 where an unrecognized_name warning comes before the
+    #      ServerHello. Expect tls.cipher and tls.handshake full
+    #   2. 10.9.212.3:50701 -> :443 TLS 1.2, the server goes from its ServerHello straight to
+    #      ChangeCipherSpec. Expect tls.handshake resumed
+    #   3. 10.9.212.5:50702 -> :443 TLS 1.3 whose ServerHello has pre_shared_key. Expect
+    #      tls.handshake resumed
+    #   4. 10.9.213.1:50710 -> :1812 RADIUS Access-Requests with Calling-Station-Id written with
+    #      dashes, colons, Cisco dots, a single dash and one that isn't a MAC. Expect 4 radius.mac
+    #   5. 10.9.214.1:50720 -> :88 Kerberos over TCP, an AS-REP and a TGS-REP for the three part
+    #      ldap/dc1.gaps.example/gaps.example in one segment. Expect krb5.replyEtype rc4-hmac and
+    #      aes256-cts-hmac-sha1-96, the cname, both snames and the realm
+    #   6. 10.9.215.1:50730 -> :3306 a MySQL login over 255 bytes long because of its connection
+    #      attributes. Expect mysql.user longlogin
+    #   7. 10.9.216.1:50740 -> :50741 DTLS on the ports a STUN exchange just used. Expect stun, dtls
+    #      and host.http dtls-gaps.example
+    #   8. 10.9.217.1:50750 -> :22 SSH whose server sends two lines before its version, then a
+    #      password that fails and one that works. Expect ssh.auth failure and success
+    #   9. 10.9.218.1:50760 -> :25 SMTP with a MIME message sent as three BDAT chunks that split a
+    #      header and a base64 line. Expect one email.subject, email.fn gaps.txt, its md5, and
+    #      email.url with the URLs of the quoted-printable and the base64 part
+    #  10. 10.9.219.1:50770 -> :49670 DCE/RPC to the AD CS interfaces. Expect icertpassage,
+    #      icertrequestd, icertadmind and dcerpc.operation CertServerRequest
+    #  11. 10.9.220.1:50780 -> :445 SMB1 DELETE that works, DELETE that is refused, RENAME, NT_RENAME
+    #      and a create with delete on close. Expect smb.fn.deleted gone1.txt and onclose1.txt, not
+    #      kept1.txt, smb.fn.renamed new1.txt and hard1.txt, smb.status STATUS_ACCESS_DENIED
+    #  12. 10.9.221.1:50781 -> :445 SMB2 create, rename and delete by file id, a compound create and
+    #      delete, and a refused delete. Expect smb.fn.deleted old2.txt and compound2.txt, not
+    #      kept2.txt, smb.fn.renamed new2.txt, smb.status STATUS_CANNOT_DELETE. Every file id has
+    #      the same persistent ^ volatile
+    #  13. 10.9.222.1:50790 -> :110 POP3 with a mail for RETR. Expect the email fields and email.url
+    #  14. 10.9.223.1:50800 -> :80 HTTP responses with gzip, zlib deflate and raw deflate bodies, a
+    #      gzip body that is cut short, filename= and filename*=, then a multipart upload. Expect
+    #      http.md5 to have 2 decompressed hashes (both deflates are the same text), and http.filename report.csv,
+    #      naïve.txt and upload.bin. Not zstd, builds don't always have it
+    #  15. 10.9.224.1:50810 -> :80 HTTP/2 with a gzip DATA and a content-disposition. Expect
+    #      http.md5 as sent and decompressed, and http.filename h2.html
+    #      Then a gzip body that is all zeros, over the ratio limit so only its http.md5 as sent
+    #  16. 10.9.225.1:50820 -> 10.9.225.2:53 DNS captured before segmentation offload filled in the
+    #      IPv4 total length. Expect dns.host tso.gaps.example
+    #  17. 10.9.226.1:50830 -> :25 SMTP whose server side sends a STARTTLS after the client started a
+    #      BDAT LAST chunk, then the client carries on. Nothing more than smtp, it must not crash
+    #  18. 10.9.226.3:50831 -> :110 POP3 with a mail that has a dot between bare CRs and one before a
+    #      NUL, both followed by SMTP commands. Expect email.subject Bare CR and email.url, but no
+    #      injected@gaps.example
+    #  19. 10.9.226.5:50832 -> :22 SSH like 8 where every password fails. Expect ssh.auth failure only
+    #  20. 10.9.226.7:50833 -> :25 SMTP with a refused BDAT and then a whole message. Expect
+    #      email.subject After refused
+    #  21. 10.9.228.1:50840 -> :443 TLS 1.2 whose server messages are split over records inside the
+    #      Certificate header, inside each of the 2 certificates and inside the ServerKeyExchange.
+    #      Expect both certificates, tls.group and tls.handshake full
+    #  22. 10.9.228.3:50841 -> :443 the same but the capture ends inside the second certificate.
+    #      Expect the second one without its hashes
+    #  23. 10.9.229.1 DHCP requests with option 81 as dns labels, as dns labels without a domain, as
+    #      ascii with a flag set, and with bad labels. Expect the 3 names in dhcp.host
+    #  24. 10.9.230.1:50842 -> :53 DNS answered with only a header, FORMERR
+    #  25. 10.9.230.1:50843 -> :53 a chaosnet version.bind TXT, its NS and an A, which chaosnet has
+    #      in another form. Expect the TXT and NS answers, and no ip
+    #  26. 10.9.230.1:50844 -> :53 like 24 over TCP
+    #  27. 10.9.231.1:50845 -> :110 POP3 with a greeting that doesn't say pop. Expect user gapuser
+    #  28. 10.9.231.1:50846 -> :110 POP3 with a greeting that is only +OK. Expect user gapuser2
+    #  29. 10.9.231.1:50847 -> :50848 text that starts with +OK on another port. Not pop3
+    #  30. 10.9.232.1:50849 -> :80 WebSocket with a compressed text message, one in two frames, then
+    #      one that isn't compressed. Expect websocket.textSample of only the last one
+    TS_START = 1700100000.0
+    CLI_MAC = bytes.fromhex('02aa00021201')
+    SRV_MAC = bytes.fromhex('02aa00021202')
+
+    def udp(src, dst, sport, dport, payload, fromClient=True):
+        smac, dmac = (CLI_MAC, SRV_MAC) if fromClient else (SRV_MAC, CLI_MAC)
+        return _udp4(src, dst, smac, dmac, sport, dport, payload)
+
+    def fill(n, seed):
+        return bytes((seed * 29 + i * 11) & 0xff for i in range(n))
+
+    out = b''
+
+    # 1 - 3: TLS
+    client_hello, _ = _tls_hellos()
+
+    def record(rtype, body, ver=b'\x03\x03'):
+        return bytes([rtype]) + ver + struct.pack('>H', len(body)) + body
+
+    def handshake(hstype, body):
+        return bytes([hstype]) + struct.pack('>I', len(body))[1:] + body
+
+    def ext(etype, data):
+        return struct.pack('>HH', etype, len(data)) + data
+
+    def server_hello(cipher, sid, exts):
+        return handshake(2, b'\x03\x03' + fill(32, 1) + bytes([len(sid)]) + sid + cipher + b'\x00' +
+                         struct.pack('>H', len(exts)) + exts)
+
+    ccs = record(0x14, b'\x01')
+    out += _tcp_session('10.9.212.1', '10.9.212.2', 50700, 443, TS_START, [
+        ('c', record(0x16, client_hello('alert.gaps.example'), b'\x03\x01')),
+        ('s', record(0x15, b'\x01\x70') + record(0x16, server_hello(b'\xc0\x2f', b'', ext(0xff01, b'\x00'))) +
+              record(0x16, handshake(14, b''))),
+        ('c', record(0x16, handshake(16, b'\x20' + fill(32, 2))) + ccs + record(0x16, fill(40, 3))),
+        ('s', ccs + record(0x16, fill(40, 5))),
+        ('c', record(0x17, fill(60, 6))),
+        ('s', record(0x17, fill(90, 7))),
+    ])
+    out += _tcp_session('10.9.212.3', '10.9.212.4', 50701, 443, TS_START + 10, [
+        ('c', record(0x16, client_hello('resumed12.gaps.example', sid=fill(32, 4)), b'\x03\x01')),
+        ('s', record(0x16, server_hello(b'\xc0\x2f', fill(32, 4), ext(0xff01, b'\x00'))) + ccs + record(0x16, fill(40, 5))),
+        ('c', ccs + record(0x16, fill(40, 3))),
+        ('c', record(0x17, fill(60, 6))),
+        ('s', record(0x17, fill(90, 7))),
+    ])
+    keyShare = ext(0x0033, struct.pack('>HH', 0x001d, 32) + fill(32, 9))
+    out += _tcp_session('10.9.212.5', '10.9.212.6', 50702, 443, TS_START + 20, [
+        ('c', record(0x16, client_hello('resumed13.gaps.example'), b'\x03\x01')),
+        ('s', record(0x16, server_hello(b'\x13\x01', b'', keyShare + ext(0x002b, b'\x03\x04') + ext(0x0029, b'\x00\x00'))) +
+              ccs + record(0x17, fill(80, 5))),
+        ('c', ccs + record(0x17, fill(53, 3))),
+        ('c', record(0x17, fill(60, 6))),
+        ('s', record(0x17, fill(90, 7))),
+    ])
+
+    # 4: RADIUS
+    out += _records([
+        udp('10.9.213.1', '10.9.213.2', 50710, 1812,
+            _radius(1, i, fill(16, i), [_radius_attr(1, b'gapuser'), _radius_attr(31, station)]))
+        for i, station in enumerate([b'00-10-A4-23-19-C0', b'00:10:a4:23:19:c1', b'0010.A423.19C2', b'0010a4-2319c3', b'+15555550100x'])
+    ], TS_START + 30)
+
+    # 5: Kerberos
+    def der(tag, body):
+        size = bytes([len(body)]) if len(body) < 128 else b'\x82' + struct.pack('>H', len(body))
+        return bytes([tag]) + size + body
+
+    def seq(*items):
+        return der(0x30, b''.join(items))
+
+    def ctx(n, body):
+        return der(0xa0 | n, body)
+
+    def integer(v):
+        return der(0x02, bytes([v]))
+
+    def principal(ntype, *names):
+        return seq(ctx(0, integer(ntype)), ctx(1, seq(*[der(0x1b, n) for n in names])))
+
+    def encrypted(etype, seed):
+        return seq(ctx(0, integer(etype)), ctx(1, integer(3)), ctx(2, der(0x04, fill(64, seed))))
+
+    def kdc_rep(msgType, etype, *sname):
+        ticket = der(0x61, seq(ctx(0, integer(5)), ctx(1, der(0x1b, b'GAPS.EXAMPLE')), ctx(2, principal(2, *sname)),
+                                ctx(3, encrypted(18, 1))))
+        return der(0x60 | msgType, seq(ctx(0, integer(5)), ctx(1, integer(msgType)), ctx(3, der(0x1b, b'GAPS.EXAMPLE')),
+                                        ctx(4, principal(1, b'gapuser')), ctx(5, ticket), ctx(6, encrypted(etype, 2))))
+
+    asReq = der(0x6a, seq(ctx(1, integer(5)), ctx(2, integer(10)), ctx(4, seq(
+        ctx(0, der(0x03, b'\x00\x40\x81\x00\x10')), ctx(1, principal(1, b'gapuser')), ctx(2, der(0x1b, b'GAPS.EXAMPLE')),
+        ctx(3, principal(2, b'krbtgt', b'GAPS.EXAMPLE')), ctx(5, der(0x18, b'20370913024805Z')),
+        ctx(7, der(0x02, b'\x23\x45\x67\x89')), ctx(8, seq(integer(23)))))))
+    replies = b''.join(struct.pack('>I', len(m)) + m for m in [
+        kdc_rep(11, 23, b'krbtgt', b'GAPS.EXAMPLE'), kdc_rep(13, 18, b'ldap', b'dc1.gaps.example', b'gaps.example')])
+    out += _tcp_session('10.9.214.1', '10.9.214.2', 50720, 88, TS_START + 40, [
+        ('c', struct.pack('>I', len(asReq)) + asReq),
+        ('s', replies),
+    ])
+
+    # 6: MySQL
+    greeting = (b'\x0a8.0.36\x00' + struct.pack('<I', 42) + b'abcdefgh\x00' + struct.pack('<HBHH', 0xffff, 0xff, 2, 0xdfff) +
+                b'\x15' + bytes(10) + b'ijklmnopqrst\x00' + b'caching_sha2_password\x00')
+
+    def lenenc(s):
+        return bytes([len(s)]) + s
+    attrs = b''.join(lenenc(k) + lenenc(v) for k, v in [
+        (b'_client_name', b'libmysql'), (b'_client_version', b'8.0.36'), (b'_os', b'Linux'), (b'_platform', b'x86_64'),
+        (b'_pid', b'12345'), (b'program_name', b'mysql'), (b'os_user', b'gapuser'), (b'padding', b'x' * 60)])
+    login = (struct.pack('<IIB', 0x01bfa605, 0x40000000, 0xff) + bytes(23) + b'LongLogin\x00' + b'\x20' + fill(32, 3) +
+             b'caching_sha2_password\x00' + lenenc(attrs))
+    assert 256 <= len(login) < 512
+    out += _tcp_session('10.9.215.1', '10.9.215.2', 50730, 3306, TS_START + 50, [
+        ('s', struct.pack('<I', len(greeting))[:3] + b'\x00' + greeting),
+        ('c', struct.pack('<I', len(login))[:3] + b'\x01' + login),
+        ('s', b'\x07\x00\x00\x02\x00\x00\x00\x02\x00\x00\x00'),
+    ])
+
+    # 7: DTLS after STUN
+    name = b'dtls-gaps.example'
+    exts = (ext(0x0000, struct.pack('>HBH', len(name) + 3, 0, len(name)) + name) + ext(0x000a, struct.pack('>HH', 2, 0x001d)) +
+            ext(0x000d, struct.pack('>HHH', 4, 0x0403, 0x0804)) + ext(0x000e, struct.pack('>HH', 2, 1) + b'\x00'))
+    body = (b'\xfe\xfd' + fill(32, 8) + b'\x00\x00' + struct.pack('>HHH', 4, 0xc02b, 0xc02f) + b'\x01\x00' +
+            struct.pack('>H', len(exts)) + exts)
+    size = struct.pack('>I', len(body))[1:]
+    hello = b'\x01' + size + b'\x00\x00' + b'\x00\x00\x00' + size + body
+    dtls = b'\x16\xfe\xff' + bytes(8) + struct.pack('>H', len(hello)) + hello
+    tid = fill(12, 6)
+    out += _records([
+        udp('10.9.216.1', '10.9.216.2', 50740, 50741, _stun(0x0001, tid, [_stun_attr(0x0006, b'gaps:user')])),
+        udp('10.9.216.2', '10.9.216.1', 50741, 50740,
+            _stun(0x0101, tid, [_stun_attr(0x0020, _stun_address('10.9.216.1', 50740, xor=True))]), False),
+        udp('10.9.216.1', '10.9.216.2', 50740, 50741, dtls),
+    ], TS_START + 60)
+
+    # 8: SSH
+    def nl(b):
+        return struct.pack('>I', len(b)) + b
+
+    def ssh_record(code, payload):
+        padlen = 4 + (8 - (6 + len(payload) + 4) % 8) % 8
+        body = bytes([padlen, code]) + payload + b'\0' * padlen
+        return struct.pack('>I', len(body)) + body
+
+    kexinit = ssh_record(20, fill(16, 1) + nl(b'curve25519-sha256') + nl(b'ssh-ed25519') + nl(b'aes128-ctr') * 2 +
+                         nl(b'hmac-sha2-256') * 2 + nl(b'none') * 2 + nl(b'') * 2 + bytes(5))
+    hostkey = nl(b'ssh-ed25519') + nl(fill(32, 7))
+    newkeys = ssh_record(21, b'')
+    out += _tcp_session('10.9.217.1', '10.9.217.2', 50750, 22, TS_START + 70, [
+        ('c', b'SSH-2.0-OpenSSH_10.0\r\n'),
+        ('s', b'Authorized use only\r\nAll logins are recorded\r\nSSH-2.0-OpenSSH_9.9\r\n'),
+        ('c', kexinit),
+        ('s', kexinit),
+        ('c', ssh_record(30, nl(fill(32, 2)))),
+        ('s', ssh_record(31, nl(hostkey) + nl(fill(32, 3)) + nl(nl(b'ssh-ed25519') + nl(fill(64, 4)))) + newkeys),
+        ('c', newkeys),
+        ('c', fill(64, 10)),     # service request
+        ('s', fill(64, 11)),     # service accept
+        ('c', fill(96, 12)),     # "none"
+        ('s', fill(80, 13)),     # failure
+        ('c', fill(144, 14)),    # a password
+        ('s', fill(80, 15)),     # failure
+        ('c', fill(144, 16)),    # another
+        ('s', fill(48, 17)),     # success
+    ])
+
+    # 9: SMTP BDAT
+    message = (b'From: <bdat@gaps.example>\r\nTo: <rcpt@gaps.example>\r\nSubject: Three chunks\r\nMIME-Version: 1.0\r\n'
+               b'Content-Type: multipart/mixed; boundary="gapsboundary"\r\n\r\n'
+               b'--gapsboundary\r\nContent-Type: text/html\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n'
+               b'<a href=3D"http://qp.gaps.example/a?b=3D1&amp;c=\r\n=3D2">see</a>\r\n'
+               b'--gapsboundary\r\nContent-Type: text/plain; charset=us-ascii\r\n'
+               b'Content-Disposition: attachment; filename="gaps.txt"\r\nContent-Transfer-Encoding: base64\r\n\r\n' +
+               base64.encodebytes(b'Please read https://base64.gaps.example/path/to/a/page.\nThanks\n').replace(b'\n', b'\r\n') +
+               b'--gapsboundary--\r\n')
+    cut1 = message.index(b'chunks')
+    cut2 = message.index(b'base64\r\n\r\n') + 30
+    chunks = [message[:cut1], message[cut1:cut2], message[cut2:]]
+    segments = [('s', b'220 mail.gaps.example ESMTP\r\n'), ('c', b'EHLO client.gaps.example\r\n'),
+                ('s', b'250-mail.gaps.example\r\n250 CHUNKING\r\n'),
+                ('c', b'MAIL FROM:<bdat@gaps.example>\r\n'), ('s', b'250 Ok\r\n'),
+                ('c', b'RCPT TO:<rcpt@gaps.example>\r\n'), ('s', b'250 Ok\r\n')]
+    for i, chunk in enumerate(chunks):
+        segments += [('c', b'BDAT %d%s\r\n' % (len(chunk), b' LAST' if i == 2 else b'') + chunk), ('s', b'250 Ok\r\n')]
+    segments += [('c', b'QUIT\r\n'), ('s', b'221 Bye\r\n')]
+    out += _tcp_session('10.9.218.1', '10.9.218.2', 50760, 25, TS_START + 80, segments)
+
+    # 10: AD CS
+    ndr = uuid.UUID('8a885d04-1ceb-11c9-9fe8-08002b104860').bytes_le + struct.pack('<I', 2)
+    interfaces = ['91ae6020-9e3c-11cf-8d7c-00aa00c091be', 'd99e6e70-fc88-11d0-b498-00a0c90312f3',
+                  'd99e6e71-fc88-11d0-b498-00a0c90312f3']
+
+    def rpc(ptype, callId, body):
+        return struct.pack('<BBBB4sHHI', 5, 0, ptype, 0x03, b'\x10\x00\x00\x00', 16 + len(body), 0, callId) + body
+
+    bind = rpc(11, 1, struct.pack('<HHIB3x', 4280, 4280, 0, len(interfaces)) + b''.join(
+        struct.pack('<HBx', i, 1) + uuid.UUID(u).bytes_le + bytes(4) + ndr for i, u in enumerate(interfaces)))
+    bindAck = rpc(12, 1, struct.pack('<HHI', 4280, 4280, 0x4321) + struct.pack('<H', 6) + b'49670\x00' +
+                  struct.pack('<B3x', len(interfaces)) + (struct.pack('<HH', 0, 0) + ndr) * len(interfaces))
+    segments = [('c', bind), ('s', bindAck)]
+    for i, opnum in enumerate([0, 3, 3]):
+        segments += [('c', rpc(0, i + 2, struct.pack('<IHH', 16, i, opnum) + bytes(16))),
+                     ('s', rpc(2, i + 2, struct.pack('<IHBx', 4, i, 0) + bytes(4)))]
+    out += _tcp_session('10.9.219.1', '10.9.219.2', 50770, 49670, TS_START + 90, segments)
+
+    # 11: SMB1
+    def smb1(cmd, mid, body, reply=False, status=0, flags2=0xc803):
+        return _nbss(b'\xffSMB' + struct.pack('<BIBHH8sHHHHH', cmd, status, 0x98 if reply else 0x18, flags2, 0, bytes(8), 0,
+                                              1, 1, 100, mid) + body)
+
+    def words(w, data):
+        return bytes([len(w) // 2]) + w + struct.pack('<H', len(data)) + data
+
+    def u16(name):
+        return (name + '\0').encode('utf-16-le')
+
+    ok = words(b'', b'')
+    createWords = struct.pack('<BBHBHIIIQIIIIIB', 0xff, 0, 0, 0, len(u16('onclose1.txt')), 0, 0, 0x00010000, 0, 0x80, 7, 1, 0x1000, 2, 0)
+    createReply = (struct.pack('<BBHBHI', 0xff, 0, 0, 0, 0x4001, 1) + bytes(32) + struct.pack('<IQQHHB', 0x80, 0, 0, 0, 7, 0))
+    segments = []
+    for mid, (cmd, body, replyBody, status) in enumerate([
+            (0x72, words(b'', b'\x02NT LM 0.12\x00'), words(struct.pack('<H', 0), b''), 0),
+            (0x06, words(b'\x00\x00', b'\x04' + u16('gone1.txt')), ok, 0),
+            (0x06, words(b'\x00\x00', b'\x04' + u16('kept1.txt')), ok, 0xc0000022),
+            (0x07, words(b'\x00\x00', b'\x04' + u16('old1.txt') + b'\x04\x00' + u16('new1.txt')), ok, 0),
+            (0xa5, words(struct.pack('<HHI', 0, 0x103, 0), b'\x04' + u16('source1.txt') + b'\x04\x00' + u16('hard1.txt')), ok, 0),
+            (0xa2, words(createWords, b'\x00' + u16('onclose1.txt')), words(createReply, b''), 0)], 1):
+        segments += [('c', smb1(cmd, mid, body)), ('s', smb1(cmd, mid, replyBody, True, status))]
+    # Without the Unicode flag a name isn't padded
+    asciiWords = createWords[:5] + struct.pack('<H', 10) + createWords[7:]
+    segments += [('c', smb1(0xa2, 7, words(asciiWords, b'ascii1.txt\x00'), flags2=0x4803)),
+                 ('s', smb1(0xa2, 7, words(createReply, b''), True, flags2=0x4803))]
+    out += _tcp_session('10.9.220.1', '10.9.220.2', 50780, 445, TS_START + 100, segments)
+
+    # 12: SMB2
+    def smb2(cmd, mid, body, reply=False, status=0, nextCommand=0, related=False):
+        flags = (1 if reply else 0) | (4 if related else 0)
+        return (b'\xfeSMB' + struct.pack('<HHIHHII', 64, 1, status, cmd, 1, flags, nextCommand) +
+                struct.pack('<QIIQ', mid, 0, 1, 0x1000) + bytes(16) + body)
+
+    def set_info(infoClass, info, fileId):
+        return struct.pack('<HBBIHHI', 33, 1, infoClass, len(info), 96, 0, 0) + fileId + info
+
+    def create_reply(fileId):
+        return struct.pack('<HBBI', 89, 0, 0, 1) + bytes(48) + struct.pack('<II', 0x80, 0) + fileId + bytes(8)
+
+    errorBody = struct.pack('<HBBIB', 9, 0, 0, 0, 0)
+    setReply = struct.pack('<H', 2)
+    fid = [struct.pack('<QQ', 0x10 + i, 0x9000 + i) for i in range(3)]
+    newName = 'new2.txt'.encode('utf-16-le')
+    renameInfo = struct.pack('<IIQI', 0, 0, 0, len(newName)) + newName + bytes(4)
+    _, body = _smb2_create('compound2.txt', False)
+    compound = (smb2(5, 5, body, nextCommand=64 + len(body)) + smb2(17, 6, set_info(13, b'\x01', b'\xff' * 16), related=True))
+    compoundReply = (smb2(5, 5, create_reply(fid[1]), True, nextCommand=64 + 88) +
+                     smb2(17, 6, setReply, True, related=True))
+    out += _tcp_session('10.9.221.1', '10.9.221.2', 50781, 445, TS_START + 110, [
+        ('c', _nbss(smb2(0, 1, struct.pack('<HHHHI', 36, 1, 1, 0, 0) + bytes(24) + struct.pack('<HH', 0x0302, 0)))),
+        ('s', _nbss(smb2(0, 1, struct.pack('<HHHH', 65, 1, 0x0302, 0) + bytes(56), True))),
+        ('c', _nbss(smb2(5, 2, _smb2_create('old2.txt', True)[1]))),
+        ('s', _nbss(smb2(5, 2, create_reply(fid[0]), True))),
+        ('c', _nbss(smb2(17, 3, set_info(10, renameInfo, fid[0])))),
+        ('s', _nbss(smb2(17, 3, setReply, True))),
+        ('c', _nbss(smb2(17, 4, set_info(13, b'\x01', fid[0])))),
+        ('s', _nbss(smb2(17, 4, setReply, True))),
+        ('c', _nbss(compound)),
+        ('s', _nbss(compoundReply)),
+        ('c', _nbss(smb2(5, 7, _smb2_create('kept2.txt', True)[1]))),
+        ('s', _nbss(smb2(5, 7, create_reply(fid[2]), True))),
+        ('c', _nbss(smb2(17, 8, set_info(13, b'\x01', fid[2])))),
+        ('s', _nbss(smb2(17, 8, errorBody, True, 0xc0000121))),
+    ])
+
+    # 13: POP3
+    out += _tcp_session('10.9.222.1', '10.9.222.2', 50790, 110, TS_START + 120, [
+        ('s', b'+OK POP3 ready\r\n'),
+        ('c', b'USER gapuser\r\n'), ('s', b'+OK\r\n'),
+        ('c', b'PASS secret\r\n'), ('s', b'+OK Logged in\r\n'),
+        ('c', b'RETR 1\r\n'),
+        ('s', b'+OK 210 octets\r\nFrom: <sender@gaps.example>\r\nTo: <gapuser@gaps.example>\r\n'
+              b'Subject: Mail over POP3\r\nMessage-ID: <pop3-1@gaps.example>\r\n\r\n'
+              b'Look at (http://pop3.gaps.example/page).\r\n..a dot\r\n.\r\n'),
+        ('c', b'QUIT\r\n'), ('s', b'+OK Bye\r\n'),
+    ])
+
+    # 14: HTTP. Compressed once and kept, zlib versions compress differently
+    html = b'<html><body>Hello decoded gzip body body body body</body></html>\n'
+    csv = b'col1,col2\n' + b'aaaa,bbbb\n' * 20
+    gz = bytes.fromhex('1f8b0800000000000213b3c928c9cdb1b349ca4fa9b4f348cdc9c95748494dce4f494d5148afca2c500089a31136fa60c536'
+                       'fa609d5c0074208f1a41000000')
+    deflate = bytes.fromhex('78da4bcecf31d449cecf31e24a04029d242018e22c002dd7443e')
+    assert zlib.decompress(gz, 31) == html and zlib.decompress(deflate) == csv
+
+    zeros = bytes.fromhex('1f8b08000000000002ffedc13101000000c2a0f54f6d067fa000000000000000000000000000000000000000000000000000'
+                          '0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'
+                          '0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'
+                          '0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'
+                          '00000000000000000000000000000000000080d7007b58e05c400d0300')
+    assert zlib.decompress(zeros, 31) == bytes(200000)
+
+    def request(path):
+        return b'GET ' + path + b' HTTP/1.1\r\nHost: http.gaps.example\r\n\r\n'
+
+    def response(encoding, body, extra=b'', chunked=False):
+        head = b'HTTP/1.1 200 OK\r\nContent-Encoding: ' + encoding + b'\r\n' + extra
+        if chunked:
+            half = len(body) // 2
+            return (head + b'Transfer-Encoding: chunked\r\n\r\n' + b'%x\r\n' % half + body[:half] + b'\r\n' +
+                    b'%x\r\n' % (len(body) - half) + body[half:] + b'\r\n0\r\n\r\n')
+        return head + b'Content-Length: %d\r\n\r\n' % len(body) + body
+
+    upload = (b'--httpgaps\r\nContent-Disposition: form-data; name="f"; filename="upload.bin"\r\n'
+              b'Content-Type: application/octet-stream\r\n\r\nuploaded\r\n--httpgaps--\r\n')
+    out += _tcp_session('10.9.223.1', '10.9.223.2', 50800, 80, TS_START + 130, [
+        ('c', request(b'/gzip')), ('s', response(b'gzip', gz, chunked=True)),
+        ('c', request(b'/zlib')),
+        ('s', response(b'deflate', deflate, b'Content-Disposition: attachment; filename="report.csv"\r\n')),
+        ('c', request(b'/raw')),
+        ('s', response(b'deflate', deflate[2:-4],
+                       b"Content-Disposition: attachment; filename=\"naive.txt\"; filename*=UTF-8''na%C3%AFve.txt\r\n")),
+        ('c', request(b'/cut')), ('s', response(b'gzip', gz[:-12])),
+        ('c', b'POST /upload HTTP/1.1\r\nHost: http.gaps.example\r\nContent-Type: multipart/form-data; boundary=httpgaps\r\n'
+              b'Content-Length: %d\r\n\r\n' % len(upload) + upload),
+        ('s', b'HTTP/1.1 204 No Content\r\n\r\n'),
+        ('c', request(b'/zeros')), ('s', response(b'gzip', zeros)),
+    ])
+
+    # 15: HTTP/2
+    def hdr(name, value):
+        return b'\x00' + bytes([len(name)]) + name + bytes([len(value)]) + value
+
+    def frame(ftype, flags, streamid, body=b''):
+        return struct.pack('>BHBBI', len(body) >> 16, len(body) & 0xffff, ftype, flags, streamid) + body
+
+    out += _tcp_session('10.9.224.1', '10.9.224.2', 50810, 80, TS_START + 140, [
+        ('c', b'PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n' + frame(4, 0, 0)),
+        ('s', frame(4, 0, 0)),
+        ('c', frame(4, 1, 0) + frame(1, 5, 1, hdr(b':method', b'GET') + hdr(b':scheme', b'http') +
+                                     hdr(b':authority', b'h2.gaps.example') + hdr(b':path', b'/page'))),
+        ('s', frame(4, 1, 0) + frame(1, 4, 1, hdr(b':status', b'200') + hdr(b'content-encoding', b'gzip') +
+                                     hdr(b'content-disposition', b'inline; filename=h2.html')) +
+              frame(0, 0, 1, gz[:20]) + frame(0, 1, 1, gz[20:])),
+    ])
+
+    # 16: IPv4 total length 0
+    query = udp('10.9.225.1', '10.9.225.2', 50820, 53, _dns_query(0x7a01, 'tso.gaps.example'))
+    ip = query[14:16] + b'\x00\x00' + query[18:24] + b'\x00\x00' + query[26:34]
+    ip = ip[:10] + struct.pack('>H', _csum(ip)) + ip[12:]
+    out += _records([query[:14] + ip + query[34:]], TS_START + 150)
+
+    # 17: SMTP BDAT and STARTTLS
+    out += _tcp_session('10.9.226.1', '10.9.226.2', 50830, 25, TS_START + 160, [
+        ('c', b'EHLO x\r\n'), ('c', b'BDAT 3 LAST\r\n'), ('s', b'STARTTLS\r\n'), ('c', b'220'), ('c', b'QUIT\r\n'),
+    ])
+
+    # 18: POP3 with a bare CR
+    out += _tcp_session('10.9.226.3', '10.9.226.4', 50831, 110, TS_START + 170, [
+        ('s', b'+OK POP3 ready\r\n'),
+        ('c', b'USER gapuser\r\n'), ('s', b'+OK\r\n'),
+        ('c', b'RETR 1\r\n'),
+        ('s', b'+OK\r\nFrom: <sender@gaps.example>\r\nSubject: Bare CR\r\n\r\n'
+              b'one\r.\rMAIL FROM:<injected@gaps.example>\r\r\n'
+              b'.\x00two\r\nMAIL FROM:<injected@gaps.example>\r\nTo: <injected@gaps.example>\r\n'
+              b'http://barecr.gaps.example/\r\n.\r\n'),
+        ('c', b'QUIT\r\n'), ('s', b'+OK Bye\r\n'),
+    ])
+
+    # 19: SSH that never gets in
+    out += _tcp_session('10.9.226.5', '10.9.226.6', 50832, 22, TS_START + 180, [
+        ('c', b'SSH-2.0-OpenSSH_10.0\r\n'),
+        ('s', b'SSH-2.0-OpenSSH_9.9\r\n'),
+        ('c', kexinit),
+        ('s', kexinit),
+        ('c', ssh_record(30, nl(fill(32, 2)))),
+        ('s', ssh_record(31, nl(hostkey) + nl(fill(32, 3)) + nl(nl(b'ssh-ed25519') + nl(fill(64, 4)))) + newkeys),
+        ('c', newkeys),
+        ('c', fill(64, 20)), ('s', fill(64, 21)),
+        ('c', fill(96, 22)), ('s', fill(80, 23)),
+        ('c', fill(144, 24)), ('s', fill(80, 25)),
+        ('c', fill(144, 26)), ('s', fill(80, 27)),
+    ])
+
+    # 20: SMTP refused BDAT
+    message = b'From: <refused@gaps.example>\r\nSubject: After refused\r\n\r\nHello\r\n'
+    out += _tcp_session('10.9.226.7', '10.9.226.8', 50833, 25, TS_START + 190, [
+        ('s', b'220 mail.gaps.example ESMTP\r\n'),
+        ('c', b'EHLO client.gaps.example\r\n'), ('s', b'250-mail.gaps.example\r\n250 CHUNKING\r\n'),
+        ('c', b'BDAT 2\r\n\r\n'), ('s', b'503 No MAIL\r\n'),
+        ('c', b'MAIL FROM:<refused@gaps.example>\r\n'), ('s', b'250 Ok\r\n'),
+        ('c', b'RCPT TO:<rcpt@gaps.example>\r\n'), ('s', b'250 Ok\r\n'),
+        ('c', b'BDAT %d LAST\r\n' % len(message) + message), ('s', b'250 Ok\r\n'),
+        ('c', b'QUIT\r\n'), ('s', b'221 Bye\r\n'),
+    ])
+
+    # 21 - 22: TLS server messages split over records
+    certs = [_CERT_SAN_THEN_CERTSIGN, _CERT_SAN_THEN_CERTSIGN.replace(b'\x11\x22\x33\x44', b'\x55\x66\x77\x88', 1)]
+
+    def u24(n):
+        return struct.pack('>I', n)[1:]
+
+    chain = b''.join(u24(len(cert)) + cert for cert in certs)
+    hello = server_hello(b'\xc0\x2f', b'', ext(0xff01, b'\x00'))
+    flight = (hello + handshake(11, u24(len(chain)) + chain) +
+              handshake(12, b'\x03\x00\x1d\x20' + fill(32, 7) + b'\x04\x01\x01\x00' + fill(256, 8)) + handshake(14, b''))
+    cuts = [0, len(hello) + 2, len(hello) + 3, len(hello) + 200, len(hello) + 700, len(hello) + 4 + 3 + len(chain) + 6, len(flight)]
+    records = [record(0x16, flight[a:b]) for a, b in zip(cuts, cuts[1:])]
+    out += _tcp_session('10.9.228.1', '10.9.228.2', 50840, 443, TS_START + 210, [
+        ('c', record(0x16, client_hello('split.gaps.example'), b'\x03\x01')),
+        ('s', records[0]),
+        ('s', records[1] + records[2][:50]),
+        ('s', records[2][50:] + records[3] + records[4]),
+        ('s', records[5]),
+        ('c', record(0x16, handshake(16, b'\x20' + fill(32, 2))) + ccs + record(0x16, fill(40, 3))),
+        ('s', ccs + record(0x16, fill(40, 5))),
+    ])
+    out += _tcp_session('10.9.228.3', '10.9.228.4', 50841, 443, TS_START + 220, [
+        ('c', record(0x16, client_hello('cut.gaps.example'), b'\x03\x01')),
+        ('s', b''.join(records[0:4])),
+    ])
+
+    # 23: DHCP
+    def labels(name):
+        return b''.join(bytes([len(label)]) + label for label in name.split(b'.'))
+
+    def fqdn(flags, name):
+        return _bootp(1, 0x81000000, '02aa00021201',
+                      _dhcp_option(53, b'\x03') + _dhcp_option(81, bytes([flags, 0, 0]) + name) + b'\xff', ciaddr='10.9.229.1')
+
+    out += _records([udp('10.9.229.1', '10.9.229.2', 68, 67, fqdn(flags, name)) for flags, name in [
+        (0x05, labels(b'Wire81.gaps.example') + b'\0'), (0x04, labels(b'partial81')), (0x01, b'ascii81.gaps.example'),
+        (0x04, b'\x05bad81\x3fxx'), (0x04, b'\x05bad82\xc0\x0c')]], TS_START + 230)
+
+    # 24 - 26: DNS
+    def dns(txid, flags, qname, qtype, qclass, *answers):
+        return (struct.pack('>HHHHHH', txid, flags, 1, len(answers), 0, 0) + labels(qname) + b'\0' +
+                struct.pack('>HH', qtype, qclass) + b''.join(answers))
+
+    def chaos(rtype, rdata):
+        return b'\xc0\x0c' + struct.pack('>HHIH', rtype, 3, 0, len(rdata)) + rdata
+
+    query = dns(0x2401, 0x0100, b'formerr.gaps.example', 1, 1)
+    formerr = struct.pack('>HHHHHH', 0x2401, 0x8181, 0, 0, 0, 0)
+    out += _records([
+        udp('10.9.230.1', '10.9.230.2', 50842, 53, query),
+        udp('10.9.230.2', '10.9.230.1', 53, 50842, formerr, False),
+        udp('10.9.230.1', '10.9.230.2', 50843, 53, dns(0x2402, 0x0100, b'version.bind', 16, 3)),
+        udp('10.9.230.2', '10.9.230.1', 53, 50843,
+            dns(0x2402, 0x8580, b'version.bind', 16, 3, chaos(16, b'\x079.18.24'), chaos(2, b'\xc0\x0c'), chaos(1, b'\xc0\x0c\x01\x02')), False),
+    ], TS_START + 240)
+    out += _tcp_session('10.9.230.1', '10.9.230.2', 50844, 53, TS_START + 250, [
+        ('c', struct.pack('>H', len(query)) + query),
+        ('s', struct.pack('>H', len(formerr)) + formerr),
+    ])
+
+    # 27 - 29: POP3
+    out += _tcp_session('10.9.231.1', '10.9.231.2', 50845, 110, TS_START + 260, [
+        ('s', b'+OK Mail server ready\r\n'), ('c', b'USER gapuser\r\n'), ('s', b'+OK\r\n'), ('c', b'QUIT\r\n'), ('s', b'+OK\r\n')])
+    out += _tcp_session('10.9.231.1', '10.9.231.2', 50846, 110, TS_START + 270, [
+        ('s', b'+OK\r\n'), ('c', b'USER gapuser2\r\n'), ('s', b'+OK\r\n'), ('c', b'QUIT\r\n'), ('s', b'+OK\r\n')])
+    out += _tcp_session('10.9.231.1', '10.9.231.2', 50847, 50848, TS_START + 280, [
+        ('s', b'+OK Mail server ready\r\n'), ('c', b'USER gapuser\r\n'), ('s', b'+OK\r\n')])
+
+    # 30: WebSocket
+    def deflated(text):
+        c = zlib.compressobj(9, zlib.DEFLATED, -15)
+        return (c.compress(text) + c.flush(zlib.Z_SYNC_FLUSH))[:-4]
+
+    def frame(b0, payload):
+        return bytes([b0, len(payload)]) + payload
+
+    one, two = deflated(b'compressed text one'), deflated(b'compressed text two')
+    out += _tcp_session('10.9.232.1', '10.9.232.2', 50849, 80, TS_START + 290, [
+        ('c', b'GET /gaps HTTP/1.1\r\nHost: ws.gaps.example\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
+              b'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n'
+              b'Sec-WebSocket-Extensions: permessage-deflate\r\n\r\n'),
+        ('s', b'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
+              b'Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\nSec-WebSocket-Extensions: permessage-deflate\r\n\r\n'),
+        ('s', frame(0xc1, one) + frame(0x41, two[:9]) + frame(0x89, b'ping') + frame(0x80, two[9:]) + frame(0x81, b'plain text')),
+    ])
+    return out
+
+
 def _after(blob, tmax):
     # Shift a section's records so they start after tmax, keeping their relative spacing.
     # Sections were written with independent clocks; without this the file runs backwards in
@@ -10204,6 +10751,7 @@ def main():
         sec_ntp_ms_sntp(),
         sec_ntp_v5(),
         sec_confirm_wrong_side(),
+        sec_ids_gaps(),
     ]:
         if isinstance(blob, float):
             # A section moved to another pcap, keep the time it took so the sections after it don't move

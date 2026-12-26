@@ -16,6 +16,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -31,6 +32,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -193,6 +195,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -380,6 +385,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -395,6 +401,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -560,6 +567,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -744,6 +754,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -759,6 +770,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -915,6 +927,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -1095,6 +1110,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -1110,6 +1126,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -1269,6 +1286,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -1442,6 +1462,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -1457,6 +1478,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -1620,6 +1642,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -1812,6 +1837,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -1827,6 +1853,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -1995,6 +2022,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -2217,6 +2247,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -2232,6 +2263,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -2390,6 +2422,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -2443,6 +2478,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -2458,6 +2494,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -2636,6 +2673,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -2840,6 +2880,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -2855,6 +2896,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -3022,6 +3064,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -3207,6 +3252,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -3222,6 +3268,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -3382,6 +3429,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -3573,6 +3623,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -3588,6 +3639,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -3750,6 +3802,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -3927,6 +3982,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -3942,6 +3998,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -4102,6 +4159,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -4277,6 +4337,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -4292,6 +4353,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -4641,6 +4703,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -4656,6 +4719,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -4836,6 +4900,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -5038,6 +5105,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -5053,6 +5121,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -5213,6 +5282,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -5400,6 +5472,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -5415,6 +5488,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -5578,6 +5652,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -5631,6 +5708,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -5646,6 +5724,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -5810,6 +5889,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -5863,6 +5945,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -5878,6 +5961,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -6061,6 +6145,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -6114,6 +6201,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -6129,6 +6217,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -6287,6 +6376,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -6340,6 +6432,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -6355,6 +6448,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -6535,6 +6629,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -6588,6 +6685,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -6603,6 +6701,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -6747,6 +6846,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -6800,6 +6902,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -6815,6 +6918,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -6971,6 +7075,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -7158,6 +7265,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -7173,6 +7281,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -7390,6 +7499,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -7405,6 +7515,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -7622,6 +7733,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -7637,6 +7749,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -7785,6 +7898,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -7838,6 +7954,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -7853,6 +7970,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -8013,6 +8131,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -8066,6 +8187,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -8081,6 +8203,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -8239,6 +8362,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -8292,6 +8418,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -8307,6 +8434,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -8469,6 +8597,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -8522,6 +8653,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -8537,6 +8669,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -8697,6 +8830,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -8750,6 +8886,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -8765,6 +8902,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -8928,6 +9066,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -8981,6 +9122,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -8996,6 +9138,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -9164,6 +9307,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -9237,6 +9383,14 @@
       "cn=refused-then-bind,dc=starttls,dc=test"
      ],
      "bindnameCnt" : 1,
+     "filter" : [
+      "(objectClass=*)"
+     ],
+     "filterCnt" : 1,
+     "object" : [
+      "dc=starttls,dc=test"
+     ],
+     "objectCnt" : 1,
      "op" : [
       "bind",
       "bind_response",
@@ -9366,6 +9520,7 @@
       "issuerCN" : [
        "mail.starttls.test"
       ],
+      "issuerDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "issuerON" : [
        "Arkime StartTLS Test"
       ],
@@ -9381,6 +9536,7 @@
       "subjectCN" : [
        "mail.starttls.test"
       ],
+      "subjectDN" : "CN=mail.starttls.test,O=Arkime StartTLS Test",
       "subjectON" : [
        "Arkime StartTLS Test"
       ],
@@ -9440,6 +9596,14 @@
       "cn=after-big-entry,dc=starttls,dc=test"
      ],
      "bindnameCnt" : 1,
+     "filter" : [
+      "(objectClass=*)"
+     ],
+     "filterCnt" : 1,
+     "object" : [
+      "dc=starttls,dc=test"
+     ],
+     "objectCnt" : 1,
      "op" : [
       "bind",
       "bind_response",
@@ -9673,6 +9837,9 @@
       "x25519"
      ],
      "clientGroupCnt" : 2,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "9bc4782b0ec8f4ecf730ca3847730d96"
      ],
@@ -9747,6 +9914,10 @@
       "cn=before-abandon,dc=starttls,dc=test"
      ],
      "bindnameCnt" : 2,
+     "object" : [
+      "cn=gone,dc=starttls,dc=test"
+     ],
+     "objectCnt" : 1,
      "op" : [
       "abandon",
       "bind",
@@ -9896,6 +10067,14 @@
       "cn=after-big-header,dc=starttls,dc=test"
      ],
      "bindnameCnt" : 1,
+     "filter" : [
+      "(objectClass=*)"
+     ],
+     "filterCnt" : 1,
+     "object" : [
+      "dc=starttls,dc=test"
+     ],
+     "objectCnt" : 1,
      "op" : [
       "bind",
       "bind_response",

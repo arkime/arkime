@@ -32,7 +32,7 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
     const EsQuery = cjsRequire('../common/esQuery.js');
     const { defineSessions } = cjsRequire('../arkstore/arkstore.sessions.js');
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'arkstore-sessions-unit-'));
-    S = defineSessions({ arkstore, openDir, closeDir, ArkimeConfig: { get: (k, d) => k === 'arkstoreRefreshInterval' ? 0 : d } });
+    S = defineSessions({ arkstore, openDir, closeDir, QueryLog: cjsRequire('../common/queryLog.js'), ArkimeConfig: { get: (k, d) => k === 'arkstoreRefreshInterval' ? 0 : d } });
     make = (dir = 'db') => {
       const s = new S({ sessionsDbUrl: `arkstore://${tmp}/${dir}`, prefix: 'u_', fieldsMap: () => fieldsMap, EsQuery });
       opened.push(s);
@@ -519,7 +519,7 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
       return arkstore().search(...args);
     };
     const lib = new Proxy({}, { get: (_, fn) => fn === 'search' ? search : arkstore()[fn] });
-    const Held = defineSessions({ arkstore: () => lib, openDir, closeDir, ArkimeConfig: { get: (k, d) => k === 'arkstoreRefreshInterval' ? 0 : d } });
+    const Held = defineSessions({ arkstore: () => lib, openDir, closeDir, QueryLog: cjsRequire('../common/queryLog.js'), ArkimeConfig: { get: (k, d) => k === 'arkstoreRefreshInterval' ? 0 : d } });
     const s = new Held({ sessionsDbUrl: `arkstore://${tmp}/${dir}`, prefix: 'u_', fieldsMap: () => fieldsMap, EsQuery, requestUser: () => users.shift() });
     opened.push(s);
     return { s, release };
@@ -556,6 +556,16 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
     ({ searches } = await s.adminStats());
     assert.deepEqual([searches.running, searches.queued, searches.finished, searches.failed, searches.cancelled], [0, 0, 2, 0, 2]);
     assert.ok(searches.maxMs >= searches.avgMs && searches.avgMs > 0);
+
+    const log = s.adminQueryLog('recent');
+    assert.deepEqual(log.map(q => [q.user, q.state]).sort(), [['', 'finished'], ['amy', 'finished'], ['bob', 'cancelled'], ['cat', 'cancelled']]);
+    const amy = log.find(q => q.user === 'amy');
+    assert.match(amy.query, /network\.bytes.*100/);
+    assert.ok(amy.responseBytes > 0 && amy.time <= Date.now() && amy.elapsed > 0);
+    for (const q of log) {
+      assert.equal(q.error !== '', q.state !== 'finished');
+      for (const field of Object.keys(q)) { assert.ok(s.adminLogFields.includes(field), field); }
+    }
   });
 
   test('adminTables lists every index, an unreadable one with its error, and drops one', async () => {

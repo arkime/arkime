@@ -982,19 +982,22 @@ class StatsAPIs {
    *
    * Lists the queries running on a non OpenSearch/Elasticsearch db, like ClickHouse for the sessions. For arkstore they are
    * this viewer's searches.
-   * The query text is only returned to dbAdmin users.
+   * With show it is instead the last or slowest queries this viewer finished since it started, for ClickHouse and arkstore sessions.
+   * The query text and error are only returned to dbAdmin users.
    * @name /db/:db/queries
    * @param {string} db - The db, sessions, cluster or users.
-   * @param {string} filter - A regex to filter the user, db user or query by.
+   * @param {string} show=running - Which queries: running, recent (the last 100) or slowest (the slowest 25).
+   * @param {string} filter - A regex to filter the user, db user, query or error by.
    * @param {string} sortField=elapsed - The field to sort by.
    * @param {boolean} desc=true - Sort descending.
-   * @returns {Array} data - The queries: id, user, dbUser, app, state, elapsed, rowsRead, bytesRead, memory, indices, cancelled, query, each backend fills what it can.
-   * @returns {number} recordsTotal - The number of running queries.
+   * @returns {Array} data - The queries: id, user, dbUser, app, state, elapsed, rowsRead, bytesRead, memory, indices, cancelled, query, each backend fills what it can. Finished ones also have time (when it started, ms since epoch), responseBytes and error, and their state is finished, failed or cancelled.
+   * @returns {number} recordsTotal - The number of queries before the filter.
    * @returns {number} recordsFiltered - The number of queries returned.
    */
   static async getDbQueries (req, res) {
     const impl = Db.adminDb(req.params.db);
-    if (typeof impl?.adminQueries !== 'function') { return res.serverError(404, 'Unknown db', 'api.stats.unknownDb'); }
+    const finished = ['recent', 'slowest'].includes(req.query.show);
+    if (typeof impl?.[finished ? 'adminQueryLog' : 'adminQueries'] !== 'function') { return res.serverError(404, 'Unknown db', 'api.stats.unknownDb'); }
 
     let regex;
     if (ArkimeUtil.isString(req.query.filter) && req.query.filter !== '') {
@@ -1006,12 +1009,12 @@ class StatsAPIs {
     }
 
     try {
-      const queries = await impl.adminQueries();
+      const queries = finished ? impl.adminQueryLog(req.query.show) : await impl.adminQueries();
       const isDbAdmin = req.user.hasRole('dbAdmin');
-      let data = queries.filter(q => !regex || regex.test(q.user ?? '') || regex.test(q.dbUser ?? '') || regex.test(q.app ?? '') || (isDbAdmin && regex.test(q.query ?? '')));
-      if (!isDbAdmin) { data.forEach((q) => { delete q.query; }); }
+      let data = queries.filter(q => !regex || regex.test(q.user ?? '') || regex.test(q.dbUser ?? '') || regex.test(q.app ?? '') || (isDbAdmin && (regex.test(q.query ?? '') || regex.test(q.error ?? ''))));
+      if (!isDbAdmin) { data.forEach((q) => { delete q.query; delete q.error; }); }
 
-      const sortField = impl.adminFields?.includes(req.query.sortField) ? req.query.sortField : 'elapsed';
+      const sortField = (finished ? impl.adminLogFields : impl.adminFields)?.includes(req.query.sortField) ? req.query.sortField : 'elapsed';
       const dir = req.query.desc === 'false' ? 1 : -1;
       data.sort((a, b) => dir * (typeof a[sortField] === 'string' ? a[sortField].localeCompare(b[sortField] ?? '') : (a[sortField] ?? 0) - (b[sortField] ?? 0)));
       data = data.slice(0, Math.min(Math.max(parseInt(req.query.size) || 500, 1), 10000));

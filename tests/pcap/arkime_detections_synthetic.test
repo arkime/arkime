@@ -2694,6 +2694,10 @@
       "request"
      ],
      "msgTypeCnt" : 2,
+     "operation" : [
+      "CreateServiceW"
+     ],
+     "operationCnt" : 1,
      "opnum" : [
       12
      ],
@@ -2853,6 +2857,10 @@
       "request"
      ],
      "msgTypeCnt" : 2,
+     "operation" : [
+      "EfsRpcOpenFileRaw"
+     ],
+     "operationCnt" : 1,
      "opnum" : [
       0
      ],
@@ -3009,6 +3017,10 @@
       "request"
      ],
      "msgTypeCnt" : 2,
+     "operation" : [
+      "NetrJobAdd"
+     ],
+     "operationCnt" : 1,
      "opnum" : [
       0
      ],
@@ -3317,6 +3329,11 @@
       "request"
      ],
      "msgTypeCnt" : 2,
+     "operation" : [
+      "LsarOpenPolicy2",
+      "OpenSCManagerW"
+     ],
+     "operationCnt" : 2,
      "opnum" : [
       "15",
       "44"
@@ -3477,6 +3494,10 @@
       "request"
      ],
      "msgTypeCnt" : 2,
+     "operation" : [
+      "CreateServiceW"
+     ],
+     "operationCnt" : 1,
      "opnum" : [
       12
      ],
@@ -3874,6 +3895,10 @@
       "request"
      ],
      "msgTypeCnt" : 2,
+     "operation" : [
+      "CreateServiceW"
+     ],
+     "operationCnt" : 1,
      "opnum" : [
       12
      ],
@@ -4478,6 +4503,7 @@
       "issuerCN" : [
        "major cobalt strike"
       ],
+      "issuerDN" : "CN=Major Cobalt Strike,OU=AdvancedPenTesting,O=cobaltstrike,L=Somewhere,ST=Cyberspace,C=Earth",
       "issuerON" : [
        "cobaltstrike"
       ],
@@ -4496,6 +4522,7 @@
       "subjectCN" : [
        "major cobalt strike"
       ],
+      "subjectDN" : "CN=Major Cobalt Strike,OU=AdvancedPenTesting,O=cobaltstrike,L=Somewhere,ST=Cyberspace,C=Earth",
       "subjectON" : [
        "cobaltstrike"
       ],
@@ -4689,6 +4716,7 @@
       "issuerCN" : [
        "em dv tls ca - g3b"
       ],
+      "issuerDN" : "CN=EM DV TLS CA - G3B,O=eMudhra BV,C=NL",
       "issuerON" : [
        "eMudhra BV"
       ],
@@ -4704,6 +4732,7 @@
       "subjectCN" : [
        "login.example.in"
       ],
+      "subjectDN" : "CN=login.example.in",
       "validDays" : 365,
       "validSeconds" : 31536000,
       "version" : 3
@@ -4883,6 +4912,7 @@
       "issuerCN" : [
        "emsign root tls ca - g3"
       ],
+      "issuerDN" : "CN=emSign Root TLS CA - G3,O=eMudhra Technologies Limited,C=IN",
       "issuerON" : [
        "eMudhra Technologies Limited"
       ],
@@ -4899,6 +4929,7 @@
       "subjectCN" : [
        "em dv tls ca - g3b"
       ],
+      "subjectDN" : "CN=EM DV TLS CA - G3B,O=eMudhra BV,C=NL",
       "subjectON" : [
        "eMudhra BV"
       ],
@@ -4916,6 +4947,7 @@
       "issuerCN" : [
        "em dv tls ca - g3b"
       ],
+      "issuerDN" : "CN=EM DV TLS CA - G3B,O=eMudhra BV,C=NL",
       "issuerON" : [
        "eMudhra BV"
       ],
@@ -4931,6 +4963,7 @@
       "subjectCN" : [
        "login.example.in"
       ],
+      "subjectDN" : "CN=login.example.in",
       "validDays" : 365,
       "validSeconds" : 31536000,
       "version" : 3

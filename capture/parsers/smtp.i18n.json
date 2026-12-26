@@ -47,6 +47,9 @@
       "email.smtp-hello": {
         "name": "Hello"
       },
+      "email.url": {
+        "name": "URL"
+      },
       "email.x-mailer": {
         "name": "X-Mailer Header"
       },
@@ -121,6 +124,10 @@
       "email.smtp-hello": {
         "name": "Hello",
         "help": "SMTP HELO/EHLO"
+      },
+      "email.url": {
+        "name": "URL",
+        "help": "URLs im Text und HTML von E-Mails"
       },
       "email.x-mailer": {
         "name": "X-Mailer-Header",
@@ -201,6 +208,10 @@
         "name": "Hello",
         "help": "HELO/EHLO de SMTP"
       },
+      "email.url": {
+        "name": "URL",
+        "help": "URL en el texto y el HTML de los emails"
+      },
       "email.x-mailer": {
         "name": "Cabecera X-Mailer",
         "help": "Cabecera X-Mailer del email"
@@ -279,6 +290,10 @@
       "email.smtp-hello": {
         "name": "Hello",
         "help": "SMTP HELO/EHLO"
+      },
+      "email.url": {
+        "name": "URL",
+        "help": "URL-id e-kirjade tekstis ja HTML-is"
       },
       "email.x-mailer": {
         "name": "X-Mailer päis",
@@ -359,6 +374,10 @@
         "name": "Hello",
         "help": "HELO/EHLO SMTP"
       },
+      "email.url": {
+        "name": "URL",
+        "help": "URL dans le texte et le HTML des e-mails"
+      },
       "email.x-mailer": {
         "name": "En-tête X-Mailer",
         "help": "En-tête X-Mailer de l'e-mail"
@@ -437,6 +456,10 @@
       "email.smtp-hello": {
         "name": "Hello",
         "help": "SMTP HELO/EHLO"
+      },
+      "email.url": {
+        "name": "URL",
+        "help": "メールのテキストおよび HTML 内の URL"
       },
       "email.x-mailer": {
         "name": "X-Mailer ヘッダー",
@@ -517,6 +540,10 @@
         "name": "Hello",
         "help": "SMTP HELO/EHLO"
       },
+      "email.url": {
+        "name": "URL",
+        "help": "이메일의 텍스트 및 HTML에 있는 URL"
+      },
       "email.x-mailer": {
         "name": "X-Mailer 헤더",
         "help": "이메일 X-Mailer 헤더"
@@ -595,6 +622,10 @@
       "email.smtp-hello": {
         "name": "Hello",
         "help": "HELO/EHLO do SMTP"
+      },
+      "email.url": {
+        "name": "URL",
+        "help": "URLs no texto e no HTML dos e-mails"
       },
       "email.x-mailer": {
         "name": "Cabeçalho X-Mailer",
@@ -675,6 +706,10 @@
         "name": "Hello",
         "help": "SMTP HELO/EHLO"
       },
+      "email.url": {
+        "name": "URL",
+        "help": "邮件文本和 HTML 中的 URL"
+      },
       "email.x-mailer": {
         "name": "X-Mailer 标头",
         "help": "邮件 X-Mailer 标头"
@@ -753,6 +788,10 @@
       "email.smtp-hello": {
         "name": "Ellohay",
         "help": "SMTPay ELOhay/EHLOway"
+      },
+      "email.url": {
+        "name": "URLway",
+        "help": "URLsway inway ethay exttay andway HTMLay ofway emailsway"
       },
       "email.x-mailer": {
         "name": "Xay-Ailermay Eaderhay",

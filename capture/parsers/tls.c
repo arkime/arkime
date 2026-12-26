@@ -36,9 +36,16 @@ LOCAL int groupField;
 LOCAL int clientGroupField;
 #define TLS_MAX_CLIENT_GROUPS 64
 LOCAL int alertField;
+LOCAL int handshakeField;
 LOCAL uint32_t tls_process_server_certificate_func;
 LOCAL uint32_t tls_process_client_certificate_func;
 LOCAL uint32_t tls_process_single_certificate_func;
+
+// ArkimeParserBuf_t version, what the server's side of the handshake had
+#define TLS_HS_HELLO   0x01 // a ServerHello
+#define TLS_HS_13      0x02 // it picked TLS 1.3
+#define TLS_HS_RESUMED 0x04 // it took the client's TLS 1.3 session ticket
+#define TLS_HS_FULL    0x08 // messages only a full handshake has, before TLS 1.3
 
 /******************************************************************************/
 // https://tools.ietf.org/html/draft-davidben-tls-grease-00
@@ -428,8 +435,11 @@ LOCAL const char *tls_alert_name(uint8_t desc)
     }
 }
 /******************************************************************************/
-LOCAL uint32_t tls_process_server_hello(ArkimeSession_t *session, const uint8_t *data, int len, void UNUSED(*uw))
+// uw is the ArkimeParserBuf_t from tls_parser, other callers pass NULL
+LOCAL uint32_t tls_process_server_hello(ArkimeSession_t *session, const uint8_t *data, int len, void *uw)
 {
+    ArkimeParserBuf_t *tls = uw;
+    int                psk = FALSE;
     BSB bsb;
     BSB_INIT(bsb, data, len);
 
@@ -514,6 +524,9 @@ LOCAL uint32_t tls_process_server_hello(ArkimeSession_t *session, const uint8_t 
             if (elen > BSB_REMAINING(ebsb))
                 break;
 
+            if (etype == 0x29) // pre_shared_key, the server took the client's TLS 1.3 session ticket
+                psk = TRUE;
+
             if (etype == 0x2b && elen == 2) { // etype 0x2b is supported version
                 uint16_t supported_version = 0;
                 BSB_IMPORT_u16(ebsb, supported_version);
@@ -564,6 +577,9 @@ LOCAL uint32_t tls_process_server_hello(ArkimeSession_t *session, const uint8_t 
     if (add12Later)
         tls_session_version(session, 0x303);
 
+    if (tls)
+        tls->version |= TLS_HS_HELLO | (is13 ? TLS_HS_13 : 0) | (is13 && psk ? TLS_HS_RESUMED : 0);
+
     // Only TLS 1.3 has post-quantum groups, every earlier key exchange (and the one a resumed
     // session came from) is rsa, dhe or ecdhe. A TLS 1.3 server names its group in key_share
     if (!is13)
@@ -601,8 +617,11 @@ LOCAL uint32_t tls_process_server_hello(ArkimeSession_t *session, const uint8_t 
 /******************************************************************************/
 /* @data the data inside the record layer
  * @len  the length of data inside record layer
+ * @left set to the length of a message at the end that isn't all here, NULL to process what there is
+ *       of it. The first message is always processed, tls_merge_records has already tried to finish it.
+ * Returns 1 after the ServerHelloDone
  */
-LOCAL int tls_process_server_handshake_record(ArkimeSession_t *session, const uint8_t *data, int len)
+LOCAL int tls_process_server_handshake_record(ArkimeSession_t *session, ArkimeParserBuf_t *tls, const uint8_t *data, int len, int *left)
 {
     BSB rbsb;
 
@@ -610,14 +629,23 @@ LOCAL int tls_process_server_handshake_record(ArkimeSession_t *session, const ui
 
     while (BSB_REMAINING(rbsb) >= 4) {
         const uint8_t *hdata = BSB_WORK_PTR(rbsb);
-        int hlen = MIN(BSB_REMAINING(rbsb), (hdata[1] << 16 | hdata[2] << 8 | hdata[3]) + 4);
+        int hlen = (hdata[1] << 16 | hdata[2] << 8 | hdata[3]) + 4;
+        if (hlen > BSB_REMAINING(rbsb)) {
+            if (left && hdata != data)
+                break;
+            hlen = BSB_REMAINING(rbsb);
+        }
+
+        // Certificate, ServerKeyExchange and ServerHelloDone are never in a resumed handshake
+        if (hdata[0] == 11 || hdata[0] == 12 || hdata[0] == 14)
+            tls->version |= TLS_HS_FULL;
 
         switch (hdata[0]) {
         case 2:
             // version(2) random(32)
             if (hlen >= 4 + 34)
                 arkime_session_confirm_protocol(session, "tls");
-            arkime_parsers_call_named_func(tls_process_server_hello_func, session, hdata + 4, hlen - 4, NULL);
+            arkime_parsers_call_named_func(tls_process_server_hello_func, session, hdata + 4, hlen - 4, tls);
             break;
         case 11:
             arkime_parsers_call_named_func(tls_process_server_certificate_func, session, hdata + 4, hlen - 4, NULL);
@@ -638,6 +666,9 @@ LOCAL int tls_process_server_handshake_record(ArkimeSession_t *session, const ui
 
         BSB_IMPORT_skip(rbsb, hlen);
     }
+
+    if (left && BSB_WORK_PTR(rbsb) != data)
+        *left = BSB_REMAINING(rbsb);
     return 0;
 }
 /******************************************************************************/
@@ -1105,28 +1136,41 @@ LOCAL void tls_process_client_sni(ArkimeSession_t *session, const uint8_t *data,
 }
 
 /******************************************************************************/
-// Most records joined into one Client Hello
+// Most records joined into one handshake message
 #define TLS_MAX_MERGE 2048
-// A Client Hello longer than its record continues in the following records. Once they
-// have all arrived join their payloads onto the first record.
+// The first handshake message of a record can be longer than the record and continue in the
+// following records, even its type and length. Once they have all arrived join their payloads
+// onto the first record. With final no more data is coming, join the whole records that arrived.
 // Returns the length of the record to process, 0 if more data is needed
-LOCAL int tls_merge_records(ArkimeSession_t *session, ArkimeParserBuf_t *tls, int which, int need)
+LOCAL int tls_merge_records(ArkimeSession_t *session, ArkimeParserBuf_t *tls, int which, int need, gboolean final)
 {
     uint8_t *buf = tls->buf[which];
 
-    if (need < 9)
+    if (need < 6)
         return need;
 
-    const int hsLen = ((buf[6] << 16) | (buf[7] << 8) | buf[8]) + 4;
-    if (hsLen <= need - 5 || hsLen + 5 > tls->bufMax)
-        return need;
+    uint8_t header[4]; // type and length of the message
+    int     headerLen = MIN(need - 5, 4);
+    memcpy(header, buf + 5, headerLen);
 
+    int hsLen = 4;    // length of the message, only its header until that has all been seen
     int total = need; // length of the joined record
     int end = need;   // end of the records being joined
     int cnt;
-    for (cnt = 0; cnt < TLS_MAX_MERGE && hsLen > total - 5; cnt++) {
-        if (tls->len[which] < end + 5)
+    for (cnt = 0; cnt < TLS_MAX_MERGE; cnt++) {
+        if (headerLen == 4) {
+            hsLen = ((header[1] << 16) | (header[2] << 8) | header[3]) + 4;
+            if (hsLen + 5 > tls->bufMax)
+                return need;
+        }
+        if (headerLen == 4 && hsLen <= total - 5)
+            break;
+
+        if (tls->len[which] < end + 5) {
+            if (final)
+                break;
             return 0;
+        }
 
         if (buf[end] != 0x16 || buf[end + 1] != 0x03 || buf[end + 2] > 0x03)
             break;
@@ -1135,9 +1179,17 @@ LOCAL int tls_merge_records(ArkimeSession_t *session, ArkimeParserBuf_t *tls, in
         if (total + recLen > tls->bufMax)
             break;
 
-        if (tls->len[which] < end + 5 + recLen)
+        if (tls->len[which] < end + 5 + recLen) {
+            if (final)
+                break;
             return 0;
+        }
 
+        if (headerLen < 4) {
+            const int l = MIN(4 - headerLen, recLen);
+            memcpy(header + headerLen, buf + end + 5, l);
+            headerLen += l;
+        }
         total += recLen;
         end += 5 + recLen;
     }
@@ -1145,7 +1197,7 @@ LOCAL int tls_merge_records(ArkimeSession_t *session, ArkimeParserBuf_t *tls, in
     if (cnt == 0)
         return need;
 
-    if (cnt == TLS_MAX_MERGE && hsLen > total - 5)
+    if (cnt == TLS_MAX_MERGE && (headerLen < 4 || hsLen > total - 5))
         arkime_session_add_tag(session, "tls:too-many-records");
 
     // Slide each payload down over the record headers in front of it
@@ -1191,8 +1243,16 @@ LOCAL const uint8_t tlsHrrRandom[32] = {
 LOCAL void tls_side_encrypted(ArkimeSession_t *session, ArkimeParserBuf_t *tls, int which)
 {
     tls->flags |= TLS_FLAG_ENCRYPTED(which);
-    if ((tls->flags & (TLS_FLAG_ENCRYPTED(0) | TLS_FLAG_ENCRYPTED(1))) == (TLS_FLAG_ENCRYPTED(0) | TLS_FLAG_ENCRYPTED(1)))
+    if ((tls->flags & (TLS_FLAG_ENCRYPTED(0) | TLS_FLAG_ENCRYPTED(1))) == (TLS_FLAG_ENCRYPTED(0) | TLS_FLAG_ENCRYPTED(1))) {
         arkime_session_add_encrypted(session, "tls");
+
+        // Before TLS 1.3 a server that resumes goes from its ServerHello straight to ChangeCipherSpec,
+        // whether the client used a session id or a ticket
+        if (tls->version & TLS_HS_HELLO) {
+            const gboolean resumed = (tls->version & TLS_HS_13) ? (tls->version & TLS_HS_RESUMED) != 0 : (tls->version & TLS_HS_FULL) == 0;
+            arkime_field_string_add(handshakeField, session, resumed ? "resumed" : "full", -1, TRUE);
+        }
+    }
 }
 /******************************************************************************/
 // SSLv2 cipher kinds are 3 bytes, named as Wireshark names them
@@ -1428,6 +1488,12 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                     if (which == tls->serverWhich)
                         arkime_session_confirm_protocol(session, "tls");
                 }
+
+                // A warning, like unrecognized_name before the ServerHello, doesn't stop the handshake
+                if (tls->buf[which][5] == 1 && tls->buf[which][6] != 0) {
+                    arkime_parser_buf_del(tls, which, 7);
+                    continue;
+                }
             } else if (tls->buf[which][0] == 0x14 || tls->buf[which][0] == 0x17) {
                 tls_side_encrypted(session, tls, which);
             }
@@ -1464,6 +1530,8 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
             continue;
         }
 
+        int left = 0;
+
         // Confirm sessions that were classified on a short first segment
         if (need >= 6 && (tls->buf[which][5] == 1 || tls->buf[which][5] == 2))
             arkime_session_add_protocol(session, "tls");
@@ -1474,6 +1542,10 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
 
         // Now actually process server or client records
         if (which == tls->serverWhich) {
+            need = tls_merge_records(session, tls, which, need, FALSE);
+            if (need == 0)
+                return 0;
+
             // ServerHello: type(1) length(3) version(2) random(32)
             if (need >= 5 + 38 && tls->buf[which][5] == 2) {
                 if (tls->state[which] == TLS_STATE_RECORDS)
@@ -1486,12 +1558,12 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
 
             // After ServerHelloDone there is nothing more to decode, but the server isn't
             // encrypted until its own ChangeCipherSpec
-            if (tls_process_server_handshake_record(session, tls->buf[which] + 5, need - 5))
+            if (tls_process_server_handshake_record(session, tls, tls->buf[which] + 5, need - 5, &left))
                 tls->flags |= TLS_FLAG_WATCH(which);
         } else {
             // need >= 6 so we don't read byte 5 of a zero length record
             if (need >= 6 && tls->buf[which][5] == 1) {
-                need = tls_merge_records(session, tls, which, need);
+                need = tls_merge_records(session, tls, which, need, FALSE);
                 if (need == 0)
                     return 0;
 
@@ -1508,7 +1580,7 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
             } else if (need >= 9 && tls->buf[which][5] == 11 &&
                        (tls->state[which] == TLS_STATE_CLIENT || tls->state[tls->serverWhich] == TLS_STATE_SERVER)) {
                 // The client's Certificate starts its second flight, a hello has to say this is the client
-                need = tls_merge_records(session, tls, which, need);
+                need = tls_merge_records(session, tls, which, need, FALSE);
                 if (need == 0)
                     return 0;
 
@@ -1517,6 +1589,16 @@ LOCAL int tls_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                 if (msgLen <= need - 9)
                     arkime_parsers_call_named_func(tls_process_client_certificate_func, session, msg + 4, msgLen, NULL);
             }
+        }
+
+        // The last message isn't all here, make what there is of it the start of a record
+        // that tls_merge_records can join the next one to
+        if (left > 0) {
+            uint8_t *record = tls->buf[which] + need - left - 5;
+            memmove(record, tls->buf[which], 3);
+            record[3] = left >> 8;
+            record[4] = left & 0xff;
+            need -= left + 5;
         }
 
         // Remove current frame
@@ -1534,8 +1616,13 @@ LOCAL void tls_save(ArkimeSession_t *session, void *uw, int final)
         return;
 
     int which = tls->serverWhich;
-    if (tls->len[which] > 5 && tls->buf[which][0] == 0x16 && !(tls->flags & TLS_FLAG_WATCH(which))) {
-        tls_process_server_handshake_record(session, tls->buf[which] + 5, tls->len[which] - 5);
+    if (final && tls->len[which] > 5 && tls->buf[which][0] == 0x16 && !(tls->flags & TLS_FLAG_WATCH(which))) {
+        int need = ((tls->buf[which][3] << 8) | tls->buf[which][4]) + 5;
+        if (need > tls->len[which])
+            need = tls->len[which];
+        else
+            need = tls_merge_records(session, tls, which, need, TRUE);
+        tls_process_server_handshake_record(session, tls, tls->buf[which] + 5, need - 5, NULL);
         tls->len[which] = 0;
     }
 
@@ -1701,6 +1788,12 @@ void arkime_parser_init()
                                            "SSL/TLS key exchange groups offered by the client",
                                            ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
                                            (char *)NULL);
+
+    handshakeField = arkime_field_define("tls", "termfield",
+                                         "tls.handshake", "Handshake", "tls.handshake",
+                                         "SSL/TLS handshake, full or resumed, set once both sides have switched to encryption",
+                                         ARKIME_FIELD_TYPE_STR_HASH,  0,
+                                         (char *)NULL);
 
     alertField = arkime_field_define("tls", "termfield",
                                      "tls.alert", "Alert", "tls.alert",

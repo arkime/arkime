@@ -273,6 +273,29 @@ def packets():
     # Trailing bytes with no start bytes in them
     master(49, b'no start bytes here')
 
+    # ---- TCP, objects that carry data -----------------------------------
+    c, s = '10.0.0.11', '10.0.0.12'
+    cport = 33400
+    cseq, sseq = 7000, 8000
+
+    at(50, tcp(cm, sm, c, s, cport, DNP3_PORT, cseq, 0, 0x02))
+    cseq += 1
+    at(51, tcp(sm, cm, s, c, DNP3_PORT, cport, sseq, cseq, 0x12))
+    sseq += 1
+    at(52, tcp(cm, sm, c, s, cport, DNP3_PORT, cseq, sseq, 0x10))
+
+    # Select a control relay output block, one g12v1 with a 16 bit count and index prefix
+    crob = bytes([12, 1, 0x28]) + struct.pack('<HH', 1, 7) + struct.pack('<BBIIB', 0x41, 1, 100, 100, 0)
+    master(53, dnp3_frame(CTRL_MASTER_DATA, 10, 1, app(0xc0, 0x03, crob)))
+    outstation(54, dnp3_frame(CTRL_OUTSTATION_DATA, 1, 10, app(0xc0, FUNC_RESPONSE, IIN_NONE + crob)))
+    # A response whose g30v1 analog inputs carry on in a second segment, then a g1v2 in it
+    analogs = bytes([30, 1, 0x00, 0, 59]) + b''.join(struct.pack('<Bi', 1, i * 100) for i in range(60))
+    whole = bytes([0xc1, FUNC_RESPONSE]) + IIN_NONE + analogs + bytes([1, 2, 0x00, 0, 3, 1, 1, 0x81, 1])
+    outstation(55, dnp3_frame(CTRL_OUTSTATION_DATA, 1, 10, b'\x41' + whole[:249]))
+    outstation(56, dnp3_frame(CTRL_OUTSTATION_DATA, 1, 10, b'\x82' + whole[249:]))
+    # A read only names the time object, the header after it follows right away
+    master(57, dnp3_frame(CTRL_MASTER_DATA, 10, 1, app(0xc2, FUNC_READ, bytes([50, 1, 0x07, 1]) + CLASS_0)))
+
     return out
 
 

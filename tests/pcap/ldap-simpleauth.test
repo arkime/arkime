@@ -59,6 +59,14 @@
       "xxxxxxxxxxx@xx.xxx.xxxxx.net"
      ],
      "bindnameCnt" : 2,
+     "filter" : [
+      "(&(objectclass=*)(sAMAccountName=xxxxxxxx))"
+     ],
+     "filterCnt" : 1,
+     "object" : [
+      "DC=xx,DC=xxx,DC=xxxxx,DC=net"
+     ],
+     "objectCnt" : 1,
      "op" : [
       "bind",
       "bind_response",

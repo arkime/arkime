@@ -146,6 +146,7 @@
       "issuerCN" : [
        "opcua-synthetic-client"
       ],
+      "issuerDN" : "CN=opcua-synthetic-client",
       "keyLength" : 1024,
       "notAfter" : 2019686400000,
       "notBefore" : 1704067200000,
@@ -158,6 +159,7 @@
       "subjectCN" : [
        "opcua-synthetic-client"
       ],
+      "subjectDN" : "CN=opcua-synthetic-client",
       "validDays" : 3653,
       "validSeconds" : 315619200,
       "version" : 3
@@ -443,6 +445,7 @@
       "issuerCN" : [
        "opcua-synthetic-a"
       ],
+      "issuerDN" : "CN=opcua-synthetic-A",
       "keyLength" : 1024,
       "notAfter" : 2019686400000,
       "notBefore" : 1704067200000,
@@ -455,6 +458,7 @@
       "subjectCN" : [
        "opcua-synthetic-a"
       ],
+      "subjectDN" : "CN=opcua-synthetic-A",
       "validDays" : 3653,
       "validSeconds" : 315619200,
       "version" : 3

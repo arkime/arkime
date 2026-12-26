@@ -15,9 +15,80 @@ LOCAL  int transactionIdField;
 LOCAL  int protocolIdField;
 LOCAL  int functionCodeField;
 LOCAL  int exceptionCodeField;
+LOCAL  int addressField;
+LOCAL  int valueField;
 
 #define MODBUS_TCP_HEADER_LEN 7
 
+// A session that writes measurements can have a lot of different values
+#define MODBUS_MAX_VALUES 1000
+
+/******************************************************************************/
+LOCAL void modbus_add_int(ArkimeSession_t *session, int field, int value)
+{
+    if (arkime_field_count(field, session) < MODBUS_MAX_VALUES)
+        arkime_field_int_add(field, session, value);
+}
+/******************************************************************************/
+// What a request reads or writes, bsb is what follows the function code
+LOCAL void modbus_request(ArkimeSession_t *session, uint8_t functionCode, BSB *bsb)
+{
+    uint16_t address = 0, value = 0;
+
+    BSB_IMPORT_u16(*bsb, address);
+    BSB_IMPORT_u16(*bsb, value);  // a quantity for the read and write multiple functions
+
+    switch (functionCode) {
+    case 1:  // Read Coils
+    case 2:  // Read Discrete Inputs
+    case 3:  // Read Holding Registers
+    case 4:  // Read Input Registers
+    case 22: // Mask Write Register, what is written depends on the current value
+        if (BSB_NOT_ERROR(*bsb))
+            modbus_add_int(session, addressField, address);
+        return;
+    case 5:  // Write Single Coil
+    case 6:  // Write Single Register
+        if (BSB_NOT_ERROR(*bsb)) {
+            modbus_add_int(session, addressField, address);
+            modbus_add_int(session, valueField, functionCode == 5 ? value == 0xff00 : value);
+        }
+        return;
+    case 15: // Write Multiple Coils
+    case 16: // Write Multiple Registers
+        break;
+    case 23: // Read/Write Multiple Registers, the read address and quantity are first
+        if (BSB_NOT_ERROR(*bsb))
+            modbus_add_int(session, addressField, address);
+        BSB_IMPORT_u16(*bsb, address);
+        BSB_IMPORT_u16(*bsb, value);
+        break;
+    default:
+        return;
+    }
+
+    uint8_t byteCount = 0;
+    BSB_IMPORT_u08(*bsb, byteCount);
+    if (BSB_IS_ERROR(*bsb))
+        return;
+
+    modbus_add_int(session, addressField, address);
+    const uint8_t *values = BSB_WORK_PTR(*bsb);
+    const int      bytes = MIN(byteCount, BSB_REMAINING(*bsb));
+
+    if (functionCode == 15) {
+        int seen = 0;
+        for (int i = 0; i < value && i < bytes * 8 && seen != 3; i++)
+            seen |= 1 << ((values[i / 8] >> (i % 8)) & 1);
+        for (int v = 0; v < 2; v++) {
+            if (seen & (1 << v))
+                modbus_add_int(session, valueField, v);
+        }
+    } else {
+        for (int i = 0; i < value && i * 2 + 1 < bytes; i++)
+            modbus_add_int(session, valueField, values[i * 2] << 8 | values[i * 2 + 1]);
+    }
+}
 /******************************************************************************/
 LOCAL int modbus_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int len, int which)
 {
@@ -76,6 +147,10 @@ LOCAL int modbus_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *d
         if (which != modbus->serverWhich) {
             arkime_field_int_add(transactionIdField, session, transactionId);
             arkime_field_int_add(functionCodeField, session, functionCode);
+
+            BSB rbsb;
+            BSB_INIT(rbsb, BSB_WORK_PTR(bsb), modbusLen - 2);
+            modbus_request(session, functionCode, &rbsb);
         }
 
         if (modbus->state[which] == 1) {
@@ -162,4 +237,16 @@ void arkime_parser_init()
                                              "Modbus Exception Codes",
                                              ARKIME_FIELD_TYPE_INT_GHASH, ARKIME_FIELD_FLAG_CNT,
                                              (char *)NULL);
+
+    addressField = arkime_field_define("modbus", "integer",
+                                       "modbus.address", "Modbus Address", "modbus.address",
+                                       "First coil or register address of each Modbus read and write request",
+                                       ARKIME_FIELD_TYPE_INT_GHASH, ARKIME_FIELD_FLAG_CNT,
+                                       (char *)NULL);
+
+    valueField = arkime_field_define("modbus", "integer",
+                                     "modbus.value", "Modbus Value", "modbus.value",
+                                     "Values written to Modbus coils and registers",
+                                     ARKIME_FIELD_TYPE_INT_GHASH, ARKIME_FIELD_FLAG_CNT,
+                                     (char *)NULL);
 }

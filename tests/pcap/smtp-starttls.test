@@ -10,6 +10,7 @@
       "issuerCN" : [
        "geotrust global ca"
       ],
+      "issuerDN" : "CN=GeoTrust Global CA,O=GeoTrust Inc.,C=US",
       "issuerON" : [
        "GeoTrust Inc."
       ],
@@ -26,6 +27,7 @@
       "subjectCN" : [
        "google internet authority g2"
       ],
+      "subjectDN" : "CN=Google Internet Authority G2,O=Google Inc,C=US",
       "subjectON" : [
        "Google Inc"
       ],
@@ -62,6 +64,7 @@
       "issuerCN" : [
        "google internet authority g2"
       ],
+      "issuerDN" : "CN=Google Internet Authority G2,O=Google Inc,C=US",
       "issuerON" : [
        "Google Inc"
       ],
@@ -77,6 +80,7 @@
       "subjectCN" : [
        "mx.google.com"
       ],
+      "subjectDN" : "CN=mx.google.com,O=Google Inc,L=Mountain View,ST=California,C=US",
       "subjectON" : [
        "Google Inc"
       ],
@@ -87,6 +91,7 @@
      {
       "exponent" : 65537,
       "hash" : "73:59:75:5c:6d:f9:a0:ab:c3:06:0b:ce:36:95:64:c8:ec:45:42:a3",
+      "issuerDN" : "OU=Equifax Secure Certificate Authority,O=Equifax,C=US",
       "issuerON" : [
        "Equifax"
       ],
@@ -105,6 +110,7 @@
       "subjectCN" : [
        "geotrust global ca"
       ],
+      "subjectDN" : "CN=GeoTrust Global CA,O=GeoTrust Inc.,C=US",
       "subjectON" : [
        "GeoTrust Inc."
       ],
@@ -355,6 +361,9 @@
       "TLS_RSA_WITH_RC4_128_SHA"
      ],
      "cipherCnt" : 1,
+     "handshake" : [
+      "full"
+     ],
      "ja3" : [
       "fab507fe132c544e8a0eb7c394affeae"
      ],
