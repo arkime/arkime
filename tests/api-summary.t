@@ -372,8 +372,8 @@ ok($sorted, "bottom-N metric data is ranked ascending");
 
 # Bottom-N by distinct values (the dashboards' rarest): each value's whole
 # count, as every value's widget (all of them, so exact) has it, and none
-# lower left out
-$chunks = postSummary("/api/sessions/summary?date=-1", {
+# lower left out. TCP only, all of the test data has about 1000 sources
+$chunks = postSummary("/api/sessions/summary?date=-1&expression=" . uri_escape("ip.protocol == tcp"), {
     widgets => [ { id => 'wRarest', field => 'ip.src', length => 5, order => 'asc', metrics => ['sessions', 'ip.dst'], sortMetric => 'ip.dst', metricType => 'ip.dst', metricAgg => 'cardinality' },
                  { id => 'wRareAll', field => 'ip.src', length => 1000, order => 'desc', metrics => ['sessions', 'ip.dst'], sortMetric => 'ip.dst', metricType => 'ip.dst', metricAgg => 'cardinality' } ]
 });
@@ -466,7 +466,8 @@ my $pctBody = to_json({
         { id => 'wPTotal', total => JSON::true, metricType => 'bytes', metricAgg => 'p50' }
     ]
 });
-$chunks = viewerPost("/api/sessions/summary?date=-1", $pctBody);
+# TCP only, all of the test data has about 1000 sources
+$chunks = viewerPost("/api/sessions/summary?date=-1&expression=" . uri_escape("ip.protocol == tcp"), $pctBody);
 my $p50Chunk = getChunk($chunks, 'wP50');
 my $p95Chunk = getChunk($chunks, 'wP95');
 my %maxByIp = map { $_->{item} => $_->{value} } @{getChunk($chunks, 'wPMax')->{data}};

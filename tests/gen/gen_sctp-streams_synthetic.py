@@ -100,6 +100,7 @@ class Assoc:
         self.n, self.port = n, port
         self.tsn = {True: 100, False: 200}
         self.ssn = {}
+        self.waits = {}
         self.pkts = [
             packet(True, 0, chunk(1, 0, struct.pack('>IIHHI', CLI_TAG, 65535, 2000, 2000, 100)), n, port),
             packet(False, CLI_TAG, chunk(2, 0, struct.pack('>IIHHI', SRV_TAG, 65535, 2000, 2000, 200)), n, port),
@@ -117,6 +118,10 @@ class Assoc:
 
     def packet(self, fromClient, *chunks):
         self.pkts.append(packet(fromClient, SRV_TAG if fromClient else CLI_TAG, b''.join(chunks), self.n, self.port))
+
+    def wait(self, seconds):
+        """The next packet is this much later"""
+        self.waits[len(self.pkts)] = seconds
 
     def send(self, fromClient, stream, ppid, msg, flags=3):
         self.packet(fromClient, self.data(fromClient, stream, ppid, msg, flags))
@@ -140,8 +145,8 @@ def interleaved():
 
 def too_many_streams():
     """1: 1024 streams get parsers. The one after is tagged sctp:too-many-streams and its
-    /hidden isn't parsed, but /still on the first is, method-GET 1024. The M3UA parser is
-    the session's, so it sees the streams over the limit, camel.calling 999999999"""
+    /hidden and the M3UA of another aren't parsed, but /still on the first is,
+    method-GET 1024, protocol m3ua but no camel"""
     a = Assoc(1)
     a.send(True, 0, 0, get(b'/first'))
     a.send(True, 1, 3, ASP_UP)
@@ -196,9 +201,9 @@ def delivery():
 
 
 def junk_first():
-    """6: a stream's first message is junk, 1 byte or empty. The M3UA after each is parsed,
-    camel.calling 111111111 222222222 333333333. HTTP is after the last two, uris
-    /after-byte and /after-empty, a stream that starts with junk isn't classified again"""
+    """6: a stream's first message is junk, 1 byte or empty. What comes after the last
+    two is parsed, camel.calling 222222222 333333333 and uris /after-byte /after-empty, a
+    stream that starts with junk isn't classified again"""
     a = Assoc(6)
     a.send(True, 0, 3, ASP_UP)
     a.send(False, 0, 3, ASP_UP_ACK)
@@ -223,7 +228,7 @@ def diameter_streams():
 
 def other_ppid():
     """8: after an M3UA handshake with ppid 3 the M3UA of another stream has ppid 0,
-    and a stream's ppid changes from 0 to 3. camel.calling 111111111 222222222"""
+    and a stream's ppid changes from 0 to 3. Neither is parsed, protocol m3ua but no camel"""
     a = Assoc(8)
     a.send(True, 0, 3, ASP_UP)
     a.send(False, 0, 3, ASP_UP_ACK)
@@ -268,16 +273,61 @@ def flipped():
     return a
 
 
+def error_chunk():
+    """12: an ERROR chunk doesn't close the session. One session, uris /before /open
+    /later /after-error"""
+    a = Assoc(12)
+    a.send(True, 1, 0, get(b'/before'))
+    a.packet(False, chunk(9, 0, struct.pack('>HHHH', 1, 8, 99, 0)))
+    a.wait(3)
+    a.send(True, 2, 0, get(b'/open'))
+    a.wait(5)
+    a.send(True, 3, 0, get(b'/later'))
+    a.send(True, 1, 0, get(b'/after-error'))
+    return a
+
+
+def shutdown_complete():
+    """13: SHUTDOWN COMPLETE does. Two sessions, uri /first and /second"""
+    a = Assoc(13)
+    a.send(True, 1, 0, get(b'/first'))
+    a.packet(True, chunk(7, 0, struct.pack('>I', 199)))
+    a.packet(False, chunk(8, 0, b''))
+    a.packet(True, chunk(14, 0, b''))
+    a.wait(7)
+    a.packet(True, chunk(4, 0, struct.pack('>HHI', 1, 8, 0)))  # a session closes after a packet is added
+    b = Assoc(13)
+    b.send(True, 1, 0, get(b'/second'))
+    a.pkts += b.pkts
+    return a
+
+
+def repeated_init():
+    """14: the INIT and INIT ACK are sent again with another TSN, which is ignored.
+    uris /one /two, statuscode 200 404"""
+    a = Assoc(14)
+    a.send(True, 1, 0, get(b'/one'))
+    a.send(False, 1, 0, response(b'200 OK'))
+    a.pkts.append(packet(True, 0, chunk(1, 0, struct.pack('>IIHHI', CLI_TAG, 65535, 2000, 2000, 50000)), a.n, a.port))
+    a.pkts.append(packet(False, CLI_TAG, chunk(2, 0, struct.pack('>IIHHI', SRV_TAG, 65535, 2000, 2000, 50000)), a.n, a.port))
+    a.send(True, 1, 0, get(b'/two'))
+    a.send(False, 1, 0, response(b'404 Not Found'))
+    return a
+
+
 def main():
     outpath = sys.argv[1] if len(sys.argv) > 1 else 'pcap/sctp-streams_synthetic.pcap'
 
     with open(outpath, 'wb') as f:
         f.write(struct.pack('<IHHiIII', 0xa1b2c3d4, 2, 4, 0, 0, 65535, 1))
         for assoc in (interleaved, too_many_streams, mid_saves, answer_on_other_stream, one_id_two_protocols,
-                      delivery, junk_first, diameter_streams, other_ppid, m2ua_and_m3ua, websockets, flipped):
+                      delivery, junk_first, diameter_streams, other_ppid, m2ua_and_m3ua, websockets, flipped,
+                      error_chunk, shutdown_complete, repeated_init):
             a = assoc()
+            waited = 0
             for i, p in enumerate(a.pkts):
-                usec = i * 50000
+                waited += a.waits.get(i, 0)
+                usec = i * 50000 + waited * 1000000
                 f.write(struct.pack('<IIII', 1781050000 + a.n * 10 + usec // 1000000, usec % 1000000, len(p), len(p)) + p)
     print('Created ' + outpath)
 

@@ -948,19 +948,6 @@ void arkime_session_swap_sctp_parsers(ArkimeSession_t *session, ArkimeSctpStream
     FLIP_SWAP(uint8_t, session->parserNum, stream->parserNum);
 }
 /******************************************************************************/
-// Only for SCTP classifiers. The parser sees the messages of every stream, not just the
-// one being classified, so it can't keep state between messages.
-void arkime_session_register_sctp_parser(ArkimeSession_t *session, ArkimeParserFunc func, void *uw)
-{
-    ArkimeSctpStream_t *stream = session->sctpData.classifying;
-
-    if (stream)
-        arkime_session_swap_sctp_parsers(session, stream);
-    arkime_parsers_register(session, func, uw, NULL);
-    if (stream)
-        arkime_session_swap_sctp_parsers(session, stream);
-}
-/******************************************************************************/
 LOCAL void arkime_session_save_parsers(ArkimeSession_t *session, int final)
 {
     for (int i = 0; i < session->parserNum; i++) {

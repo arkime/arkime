@@ -190,13 +190,11 @@ LOCAL void sctp_send_data(ArkimeSession_t *const session, const uint8_t *data, i
 
     ArkimeSctpStream_t *stream = sctp_get_stream(session, streamId);
 
-    // Classifiers need 2 bytes. They run first since they can add to the session's parsers too
+    // Classifiers need 2 bytes
     if (stream && len >= 2 && (stream->classified & (1 << which)) == 0) {
         stream->classified |= (1 << which);
         arkime_session_swap_sctp_parsers(session, stream);
-        session->sctpData.classifying = stream;
         arkime_parsers_classify_sctp(session, protoId, data, len, which);
-        session->sctpData.classifying = NULL;
         arkime_session_swap_sctp_parsers(session, stream);
     }
 
@@ -428,6 +426,10 @@ LOCAL int sctp_packet_process(ArkimeSession_t *const session, ArkimePacket_t *co
             if (BSB_IS_ERROR(cbsb))
                 return 1;
 
+            // The same INIT again, its TSN can't change
+            if (initTag == session->sctpData.initTag[packet->direction] && (session->synSet & (1 << packet->direction)))
+                return 1;
+
             // Anyone can send an INIT, it carries no tag. Once both tags are known a new one is
             // a restart. The other side answers any INIT with an INIT ACK, even a spoofed one,
             // so the new tags are only used once the restarting side sends a COOKIE ECHO with
@@ -472,6 +474,10 @@ LOCAL int sctp_packet_process(ArkimeSession_t *const session, ArkimePacket_t *co
                 break;
             }
 
+            // The same INIT ACK again
+            if (initTag == session->sctpData.initTag[packet->direction] && (session->synSet & (1 << packet->direction)))
+                break;
+
             session->sctpData.initTag[packet->direction] = initTag;
             session->sctpData.tsn[packet->direction] = tsn;
             session->synSet |= (1 << packet->direction);
@@ -487,8 +493,7 @@ LOCAL int sctp_packet_process(ArkimeSession_t *const session, ArkimePacket_t *co
         case 8: { // SHUTDOWN ACK
             break;
         }
-        case 9: { // SHUTDOWN COMPLETE
-            arkime_session_mark_for_close(session);
+        case 9: { // ERROR
             break;
         }
         case 10: { // COOKIE ECHO
@@ -508,6 +513,10 @@ LOCAL int sctp_packet_process(ArkimeSession_t *const session, ArkimePacket_t *co
             break;
         }
         case 11: { // COOKIE ACK
+            break;
+        }
+        case 14: { // SHUTDOWN COMPLETE
+            arkime_session_mark_for_close(session);
             break;
         }
         } /* switch */

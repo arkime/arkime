@@ -410,7 +410,7 @@ LOCAL void diameter_sctp_classify(ArkimeSession_t *session, const uint8_t *data,
         return;
 
     arkime_session_add_protocol(session, "diameter");
-    arkime_session_register_sctp_parser(session, diameter_sctp_parser, NULL);
+    arkime_parsers_register(session, diameter_sctp_parser, NULL, NULL);
 }
 
 /******************************************************************************/
