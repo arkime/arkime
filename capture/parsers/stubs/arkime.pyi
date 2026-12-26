@@ -145,8 +145,8 @@ def on(event: str, **filters: Any) -> Callable[[EventCb], EventCb]:
     from its server once the client sent a request, so neither side can make the other's events.
     For HTTP/2 version is "2" and :authority is a host request header. A header name is as it
     was sent, HTTP/2 sends them lowercase, and a filter on it ignores case. target is the
-    request target as sent, path and query. num counts the requests of the session, a response has
-    the num of its request.
+    request target as sent, path and query. num counts the requests of the session,
+    or of the stream on SCTP, a response has the num of its request.
     dns.answer fires for each record of the answer section, value is the address, name or
     first text, and answers counts them. notbefore and notafter are ms like the fields.
     tls.certificate fires for each certificate of the server's chain in order, hash is its
@@ -277,24 +277,24 @@ def register_udp_classifier(name: str, matchOffset: int, matchBytes: bytes, clas
     ...
 def register_sctp_classifier(name: str, matchOffset: int, matchBytes: bytes, classifyCb: ClassifyCb) -> None:
     """
-    Register a SCTP classifier that will call the classifyCb callback for the first packet
-    of a session in each direction that matches the matchBytes starting at the matchOffset.
+    Register a SCTP classifier that will call the classifyCb callback for the first message
+    in each direction of each stream that matches the matchBytes starting at the matchOffset.
 
     Args:
         name: The short name of the classifier, used internally to identify the classifier.
         matchOffset: The byte offset in the packet where the matchBytes should be found, 0 to 65535.
         matchBytes: The bytes to match in the packet, b"" matches every session.
-        classifyCb: The callback to call when the classifier matches. The which field will contain the direction AND sctp stream id. Arkime will send full messages to the callback.
+        classifyCb: The callback to call when the classifier matches. Arkime will send full messages to the callback.
     """
     ...
 def register_sctp_protocol_classifier(name: str, protocol: int, classifyCb: ClassifyCb) -> None:
     """
-    Register a SCTP protocol classifier that will call the classifyCb callback for the first packet
-    of a session in each direction that matches the protocolId in the SCTP header.
+    Register a SCTP protocol classifier that will call the classifyCb callback for the first message
+    in each direction of each stream that matches the protocolId in the SCTP header.
 
     Args:
         name: The short name of the classifier, used internally to identify the classifier.
         protocol: The protocol id in the SCTP header to match.
-        classifyCb: The callback to call when the classifier matches. The which field will contain the direction AND sctp stream id. Arkime will send full messages to the callback.
+        classifyCb: The callback to call when the classifier matches. Arkime will send full messages to the callback.
     """
     ...

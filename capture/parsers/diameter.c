@@ -224,7 +224,7 @@ LOCAL uint32_t diameter_decode_message(ArkimeSession_t *session, const uint8_t *
     uint32_t cmdCode = (msg[5] << 16) | (msg[6] << 8) | msg[7];
 
     // Application-ID (4 bytes)
-    uint32_t appId = (msg[8] << 24) | (msg[9] << 16) | (msg[10] << 8) | msg[11];
+    uint32_t appId = ((uint32_t)msg[8] << 24) | (msg[9] << 16) | (msg[10] << 8) | msg[11];
 
     // Skip Hop-by-Hop (msg[12..15]) and End-to-End (msg[16..19])
 
@@ -406,11 +406,11 @@ LOCAL void diameter_tcp_classify(ArkimeSession_t *session, const uint8_t *data, 
 /******************************************************************************/
 LOCAL void diameter_sctp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
-    if (!diameter_validate(data, len) || arkime_session_has_protocol(session, "diameter"))
+    if (!diameter_validate(data, len))
         return;
 
     arkime_session_add_protocol(session, "diameter");
-    arkime_parsers_register(session, diameter_sctp_parser, NULL, NULL);
+    arkime_session_register_sctp_parser(session, diameter_sctp_parser, NULL);
 }
 
 /******************************************************************************/

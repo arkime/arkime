@@ -56,20 +56,23 @@ typedef struct {
 } WebSocketInfo_t;
 
 /******************************************************************************/
+// The counts since the last save, like the http method counts
 LOCAL void websocket_save(ArkimeSession_t *session, void *uw, int UNUSED(final))
 {
-    const WebSocketInfo_t *ws = uw;
+    WebSocketInfo_t *ws = uw;
     if (!ws)
         return;
     if (ws->frameCnt) {
-        arkime_field_int_add(frameCntField, session, (int)ws->frameCnt);
+        arkime_field_int_sum(frameCntField, session, ws->frameCnt);
+        ws->frameCnt = 0;
     }
     if (ws->payloadBytes) {
-        int v = (ws->payloadBytes > 0x7fffffff) ? 0x7fffffff : (int)ws->payloadBytes;
-        arkime_field_int_add(payloadBytesField, session, v);
+        arkime_field_int_sum(payloadBytesField, session, ws->payloadBytes);
+        ws->payloadBytes = 0;
     }
     if (ws->maskedFrames) {
-        arkime_field_int_add(maskedFromClientField, session, (int)ws->maskedFrames);
+        arkime_field_int_sum(maskedFromClientField, session, ws->maskedFrames);
+        ws->maskedFrames = 0;
     }
 }
 /******************************************************************************/
@@ -173,9 +176,9 @@ LOCAL int websocket_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t
             // Control frames may interleave a fragmented message (RFC 6455
             // 5.4); only data opcodes carry over to continuation frames
             if (opcode == 1 || opcode == 2) {
-                ws->curOpcode[which & 1] = opcode;
+                ws->curOpcode[which] = opcode;
                 // permessage-deflate sets RSV1 on the first frame of a compressed message (RFC 7692)
-                ws->compressed[which & 1] = (hdr[0] & 0x40) != 0;
+                ws->compressed[which] = (hdr[0] & 0x40) != 0;
             }
             if (opcode < (int)ARRAY_LEN(opcodeNames))
                 arkime_field_string_add(opcodeField, session, opcodeNames[opcode], -1, TRUE);
@@ -185,7 +188,7 @@ LOCAL int websocket_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t
         ws->payloadBytes += payLen;
         if (masked) ws->maskedFrames++;
 
-        const int effOpcode = (opcode == 0) ? ws->curOpcode[which & 1] : opcode;
+        const int effOpcode = (opcode == 0) ? ws->curOpcode[which] : opcode;
 
         // If this is a text frame and full payload fits in buf, extract a sample
         // (after unmasking).  Same handling for close frames.
@@ -193,7 +196,7 @@ LOCAL int websocket_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t
         if (needFull && complete) {
             const uint8_t *pay = buf->buf[which] + hdrLen;
 
-            if (effOpcode == 1 && !ws->compressed[which & 1] && ws->textSampleCnt < websocketTextSampleCnt && payLen > 0) {
+            if (effOpcode == 1 && !ws->compressed[which] && ws->textSampleCnt < websocketTextSampleCnt && payLen > 0) {
                 int sampleLen = (payLen > WEBSOCKET_TEXT_SAMPLE_MAX) ?
                                 WEBSOCKET_TEXT_SAMPLE_MAX : (int)payLen;
                 char sample[WEBSOCKET_TEXT_SAMPLE_MAX];

@@ -18,16 +18,16 @@ memoryview = Any      # Read-only packet bytes, only valid during callback
 ClassifyCb = Callable[[ArkimeSession, memoryview, int, int], None]
 """
 Classifier callback for identifying protocols. Called for the first packet in each direction
-that matches a registered tcp/udp/sctp/port classifier. The callback should look at the bytes
-and see if it understands the protocol. If it does it will usually call arkime_session.add_protocol()
+that matches a registered tcp/udp/sctp/port classifier, for SCTP the first message in each
+direction of each stream. A parser registered for SCTP only sees that stream. The callback
+should look at the bytes and see if it understands the protocol. If it does it will usually call arkime_session.add_protocol()
 and/or arkime_session.register_parser().
 
 Args:
     session: Opaque session handle, use with arkime_session module methods.
     packetBytes: Read-only memoryview of packet bytes; only valid during callback.
     packetLen: Length of the packet in bytes.
-    which: For TCP/UDP: 0 = client to server, 1 = server to client.
-           For SCTP: direction in bit 0, stream ID in upper bits (use which & 1 for direction).
+    which: 0 = client to server, 1 = server to client.
 """
 
 ParserCb = Callable[[ArkimeSession, memoryview, int, int], int]
@@ -39,8 +39,7 @@ Args:
     session: Opaque session handle, use with arkime_session module methods.
     packetBytes: Read-only memoryview of packet bytes; only valid during callback.
     packetLen: Length of the packet in bytes.
-    which: For TCP/UDP: 0 = client to server, 1 = server to client.
-           For SCTP: direction in bit 0, stream ID in upper bits (use which & 1 for direction).
+    which: 0 = client to server, 1 = server to client.
 
 Returns:
     -1: Unregister parser (no more callbacks for this session)

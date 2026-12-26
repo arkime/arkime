@@ -260,7 +260,7 @@ LOCAL int m3ua_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, i
 /******************************************************************************/
 LOCAL void m3ua_classify_m2ua(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void UNUSED(*uw))
 {
-    if (len < 8 || arkime_session_has_protocol(session, "m2ua"))
+    if (len < 8)
         return;
 
     if (data[0] != 0x01)
@@ -269,13 +269,13 @@ LOCAL void m3ua_classify_m2ua(ArkimeSession_t *session, const uint8_t *data, int
     // The SCTP PPID already identifies M2UA; classify on any valid v1
     // message so associations starting with the ASP handshake are tagged
     arkime_session_add_protocol(session, "m2ua");
-    arkime_parsers_register(session, m3ua_parser, GINT_TO_POINTER(2), NULL);
+    arkime_session_register_sctp_parser(session, m3ua_parser, GINT_TO_POINTER(2));
 }
 
 /******************************************************************************/
 LOCAL void m3ua_classify_m3ua(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void UNUSED(*uw))
 {
-    if (len < 8 || arkime_session_has_protocol(session, "m3ua"))
+    if (len < 8)
         return;
 
     if (data[0] != 0x01)
@@ -284,7 +284,7 @@ LOCAL void m3ua_classify_m3ua(ArkimeSession_t *session, const uint8_t *data, int
     // The SCTP PPID already identifies M3UA; classify on any valid v1
     // message so associations starting with the ASP handshake are tagged
     arkime_session_add_protocol(session, "m3ua");
-    arkime_parsers_register(session, m3ua_parser, GINT_TO_POINTER(3), NULL);
+    arkime_session_register_sctp_parser(session, m3ua_parser, GINT_TO_POINTER(3));
 }
 
 /******************************************************************************/

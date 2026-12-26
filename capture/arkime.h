@@ -55,7 +55,7 @@
 #endif
 #define ARKIME_CACHE_ALIGN __attribute__((aligned(ARKIME_CACHE_LINE_SIZE)))
 
-#define ARKIME_API_VERSION 705
+#define ARKIME_API_VERSION 706
 
 #define ARKIME_SESSIONID_LEN  40
 #define ARKIME_SESSIONID6_LEN 40
@@ -532,11 +532,8 @@ typedef struct {
  * Parser
  */
 
-#define ARKIME_WHICH_GET_DIR(_w) (_w & 1)
-#define ARKIME_WHICH_IS_CLIENT(_w) ((_w & 1) == 0)
-#define ARKIME_WHICH_IS_SERVER(_w) ((_w & 1) == 1)
-#define ARKIME_WHICH_GET_ID(_w) ((_w >> 8) & 0xffff)
-#define ARKIME_WHICH_SET_ID(_w, _id) ((_w & 0x1) | (_id << 8))
+#define ARKIME_WHICH_IS_CLIENT(_w) ((_w) == 0)
+#define ARKIME_WHICH_IS_SERVER(_w) ((_w) == 1)
 
 #define ARKIME_PARSER_UNREGISTER -1
 // Deprecated: byte-based UDP classifiers are automatically skipped on UDP/53 in arkime_parsers_classify_udp.
@@ -782,12 +779,24 @@ typedef struct arkime_sctp_data {
     int                      which;
     uint32_t                 tsn;
     uint32_t                 protoId;
+    uint16_t                 streamId;
     uint8_t                  flags;
 } ArkimeSctpData_t;
+/******************************************************************************/
+// The parsers of one stream id. SCTP numbers the streams of each direction on its own, but
+// protocols usually answer on the id they were asked on, so both directions of an id share them.
+typedef struct arkime_sctp_stream {
+    ArkimeParserInfo_t      *parserInfo;
+    uint16_t                 id;
+    uint8_t                  parserLen;
+    uint8_t                  parserNum;
+    uint8_t                  classified : 2; // per direction
+} ArkimeSctpStream_t;
 /******************************************************************************/
 typedef struct arkime_sctp {
     struct arkime_sctp_data *sd_next, *sd_prev;
     GPtrArray               *streams;
+    ArkimeSctpStream_t      *classifying;    // stream whose parsers are swapped in for the classifiers
     int                      sd_count;
     uint32_t                 tsn[2];
     uint32_t                 initTag[2];
@@ -1721,6 +1730,9 @@ gboolean arkime_session_decr_outstanding(ArkimeSession_t *session);
 
 void     arkime_session_mark_for_close(ArkimeSession_t *session);
 void     arkime_session_flip_src_dst(ArkimeSession_t *session);
+void     arkime_session_register_sctp_parser(ArkimeSession_t *session, ArkimeParserFunc func, void *uw);
+void     arkime_session_swap_sctp_parsers(ArkimeSession_t *session, ArkimeSctpStream_t *stream);
+void     arkime_session_save_sctp_streams(ArkimeSession_t *session, int final);
 
 void     arkime_session_mid_save(ArkimeSession_t *session, uint32_t tv_sec);
 
@@ -2025,6 +2037,7 @@ gboolean arkime_field_string_add_lower(int pos, ArkimeSession_t *session, const 
 gboolean arkime_field_string_add_host(int pos, ArkimeSession_t *session, char *string, int len);
 const char *arkime_field_string_uw_add(int pos, ArkimeSession_t *session, const char *string, int len, gpointer uw, gboolean copy);
 gboolean arkime_field_int_add(int pos, ArkimeSession_t *session, int i);
+gboolean arkime_field_int_sum(int pos, ArkimeSession_t *session, uint64_t i);
 gboolean arkime_field_ip4_add(int pos, ArkimeSession_t *session, uint32_t i);
 gboolean arkime_field_ip6_add(int pos, ArkimeSession_t *session, const uint8_t *val);
 gboolean arkime_field_ip_add_str(int pos, ArkimeSession_t *session, const char *str);

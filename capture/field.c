@@ -1161,6 +1161,17 @@ added:
     return TRUE;
 }
 /******************************************************************************/
+// Add to the total in an ARKIME_FIELD_TYPE_INT field, for counts several parsers of a session can have
+gboolean arkime_field_int_sum(int pos, ArkimeSession_t *session, uint64_t i)
+{
+    if (pos < 0 || pos >= session->maxFields)
+        return FALSE;
+
+    if (session->fields[pos])
+        i += session->fields[pos]->i;
+    return arkime_field_int_add(pos, session, (int)MIN(i, 0x7fffffff));
+}
+/******************************************************************************/
 gboolean arkime_field_float_add(int pos, ArkimeSession_t *session, float f)
 {
     ArkimeField_t                    *field;

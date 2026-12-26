@@ -503,9 +503,34 @@ void arkime_session_flip_src_dst(ArkimeSession_t *session)
         DLL_FOREACH(sd_, &session->sctpData, fsd) {
             fsd->which ^= 1;
         }
+
+        for (guint i = 0; session->sctpData.streams && i < session->sctpData.streams->len; i++) {
+            ArkimeSctpStream_t *stream = g_ptr_array_index(session->sctpData.streams, i);
+            FLIP_BITS(stream->classified);
+        }
     }
 
     arkime_packet_flip_src_dst(session);
+}
+/******************************************************************************/
+LOCAL void arkime_session_free_sctp_streams(ArkimeSession_t *session)
+{
+    GPtrArray *streams = session->sctpData.streams;
+    if (!streams)
+        return;
+
+    for (guint s = 0; s < streams->len; s++) {
+        ArkimeSctpStream_t *stream = g_ptr_array_index(streams, s);
+        for (int i = 0; i < stream->parserNum; i++) {
+            if (stream->parserInfo[i].parserFreeFunc)
+                stream->parserInfo[i].parserFreeFunc(session, stream->parserInfo[i].uw);
+        }
+        if (stream->parserInfo)
+            ARKIME_SIZE_FREE("parserInfo", stream->parserInfo);
+        ARKIME_TYPE_FREE(ArkimeSctpStream_t, stream);
+    }
+    g_ptr_array_free(streams, TRUE);
+    session->sctpData.streams = NULL;
 }
 /******************************************************************************/
 LOCAL void arkime_session_free(ArkimeSession_t *session)
@@ -530,6 +555,8 @@ LOCAL void arkime_session_free(ArkimeSession_t *session)
         }
         ARKIME_SIZE_FREE("parserInfo", session->parserInfo);
     }
+    if (session->mProtocol == mProtocolSctp)
+        arkime_session_free_sctp_streams(session);
 
     if (session->pluginData)
         ARKIME_SIZE_FREE("pluginData", session->pluginData);
@@ -913,6 +940,47 @@ LOCAL void arkime_session_close_event(ArkimeSession_t *session)
                       ARKIME_EVENT_INT(((int64_t)session->lastPacket.tv_sec - session->firstPacket.tv_sec) * 1000 + (session->lastPacket.tv_usec - session->firstPacket.tv_usec) / 1000));
 }
 /******************************************************************************/
+/* Exchange the session's parsers with an SCTP stream's, call again to put them back */
+void arkime_session_swap_sctp_parsers(ArkimeSession_t *session, ArkimeSctpStream_t *stream)
+{
+    FLIP_SWAP(ArkimeParserInfo_t *, session->parserInfo, stream->parserInfo);
+    FLIP_SWAP(uint8_t, session->parserLen, stream->parserLen);
+    FLIP_SWAP(uint8_t, session->parserNum, stream->parserNum);
+}
+/******************************************************************************/
+// Only for SCTP classifiers. The parser sees the messages of every stream, not just the
+// one being classified, so it can't keep state between messages.
+void arkime_session_register_sctp_parser(ArkimeSession_t *session, ArkimeParserFunc func, void *uw)
+{
+    ArkimeSctpStream_t *stream = session->sctpData.classifying;
+
+    if (stream)
+        arkime_session_swap_sctp_parsers(session, stream);
+    arkime_parsers_register(session, func, uw, NULL);
+    if (stream)
+        arkime_session_swap_sctp_parsers(session, stream);
+}
+/******************************************************************************/
+LOCAL void arkime_session_save_parsers(ArkimeSession_t *session, int final)
+{
+    for (int i = 0; i < session->parserNum; i++) {
+        if (session->parserInfo[i].parserSaveFunc)
+            session->parserInfo[i].parserSaveFunc(session, session->parserInfo[i].uw, final);
+    }
+}
+/******************************************************************************/
+void arkime_session_save_sctp_streams(ArkimeSession_t *session, int final)
+{
+    GPtrArray *streams = session->sctpData.streams;
+
+    for (guint s = 0; streams && s < streams->len; s++) {
+        ArkimeSctpStream_t *stream = g_ptr_array_index(streams, s);
+        arkime_session_swap_sctp_parsers(session, stream);
+        arkime_session_save_parsers(session, final);
+        arkime_session_swap_sctp_parsers(session, stream);
+    }
+}
+/******************************************************************************/
 void arkime_session_save(ArkimeSession_t *session)
 {
     if (IN_SESSION_TABLE(session)) {
@@ -927,12 +995,7 @@ void arkime_session_save(ArkimeSession_t *session)
     if (mProtocols[session->mProtocol].sFree)
         mProtocols[session->mProtocol].sFree(session);
 
-    if (session->parserInfo) {
-        for (int i = 0; i < session->parserNum; i++) {
-            if (session->parserInfo[i].parserSaveFunc)
-                session->parserInfo[i].parserSaveFunc(session, session->parserInfo[i].uw, TRUE);
-        }
-    }
+    arkime_session_save_parsers(session, TRUE);
 
     arkime_session_close_event(session);
 
@@ -958,12 +1021,9 @@ void arkime_session_save(ArkimeSession_t *session)
 /******************************************************************************/
 void arkime_session_mid_save(ArkimeSession_t *session, uint32_t tv_sec)
 {
-    if (session->parserInfo) {
-        for (int i = 0; i < session->parserNum; i++) {
-            if (session->parserInfo[i].parserSaveFunc)
-                session->parserInfo[i].parserSaveFunc(session, session->parserInfo[i].uw, FALSE);
-        }
-    }
+    if (session->mProtocol == mProtocolSctp)
+        arkime_session_save_sctp_streams(session, FALSE);
+    arkime_session_save_parsers(session, FALSE);
 
     if (pluginsCbs & ARKIME_PLUGIN_PRE_SAVE)
         arkime_plugins_cb_pre_save(session, FALSE);

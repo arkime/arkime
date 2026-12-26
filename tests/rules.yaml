@@ -169,6 +169,19 @@ rules:
     ops:
       _maxPackets: 40
 
+  - name: "sctp streams mid saves"
+    when: "sessionSetup"
+    bpf: "host 10.80.2.1 and sctp"
+    ops:
+      _maxPackets: 10
+
+  - name: "sctp streams flip"
+    when: "afterClassify"
+    fields:
+      ip.src: 10.80.11.1
+    ops:
+      _flipSrcDst: 1
+
   - name: "encrypted test"
     when: "fieldSet"
     expression: "encrypted == ssh && ip.dst == 10.9.51.2 && port.dst == 22"

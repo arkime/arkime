@@ -176,14 +176,12 @@ LOCAL int molua_parsers_buf_cb(ArkimeSession_t *session, void *uw, const uint8_t
     MoluaParserBuf_t *info = uw;
     lua_State *L = Ls[session->thread];
 
-    // which can carry more than the direction, the buffer only has the two directions
-    const int dir = which & 1;
-    arkime_parser_buf_add(info->pb, dir, data, len);
+    arkime_parser_buf_add(info->pb, which, data, len);
 
     lua_rawgeti(L, LUA_REGISTRYINDEX, info->ref);
     molua_pushArkimeSession(L, session);
     lua_rawgeti(L, LUA_REGISTRYINDEX, info->pbRef);
-    lua_pushlstring(L, (char *)info->pb->buf[dir], info->pb->len[dir]);
+    lua_pushlstring(L, (char *)info->pb->buf[which], info->pb->len[which]);
     lua_pushinteger(L, which);
 
     if (lua_pcall(L, 4, 1, 0) != 0) {

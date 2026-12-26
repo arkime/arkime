@@ -103,7 +103,7 @@ typedef struct {
     uint32_t         reqSeen[2];      // Requests of each side
     uint32_t         resSeen[2];      // Final responses of each side
     uint32_t         ntlmReq;         // The request with the NTLM answer
-    uint64_t         decodeTotals[2]; // Compressed body bytes in and out for all of the session
+    uint64_t         decodeTotals[2]; // Compressed body bytes in and out for all of the connection, or SCTP stream
     uint16_t         ntlmChallenge: 2; // Sides that sent an NTLM challenge
     uint16_t         ntlmAuth: 2;      // Sides that sent an NTLM answer, the response says if it worked
 } HTTPInfo_t;
@@ -1579,17 +1579,15 @@ LOCAL int http_parse(ArkimeSession_t *session, void *uw, const uint8_t *data, in
     if (http_handoff(session, http, data, remaining, which))
         return 0;
 
-    int dir = ARKIME_WHICH_GET_DIR(which);
-
-    http->which = dir;
+    http->which = which;
 #ifdef HTTPDEBUG
-    LOG("HTTPDEBUG: enter %d - %d %.*s", dir, remaining, remaining, data);
+    LOG("HTTPDEBUG: enter %d - %d %.*s", which, remaining, remaining, data);
 #endif
 
     if (http->isConnect) {
         // Check if either side needs to be classified
-        if (http->reclassify & (1 << dir)) {
-            http->reclassify &= ~(1 << dir);
+        if (http->reclassify & (1 << which)) {
+            http->reclassify &= ~(1 << which);
 
             // Plain http through the tunnel, keep parsing it here
             if (http_is_message_start(data, remaining)) {
@@ -1609,28 +1607,28 @@ LOCAL int http_parse(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         }
     }
 
-    if ((http->wParsers & (1 << dir)) == 0) {
+    if ((http->wParsers & (1 << which)) == 0) {
         return 0;
     }
 
     while (remaining > 0) {
-        int len = http_parser_execute(&http->parsers[dir], &parserSettings, (char *)data, remaining);
+        int len = http_parser_execute(&http->parsers[which], &parserSettings, (char *)data, remaining);
 #ifdef HTTPDEBUG
-        LOG("HTTPDEBUG: parse result: %d input: %d errno: %d", len, remaining, http->parsers[dir].http_errno);
+        LOG("HTTPDEBUG: parse result: %d input: %d errno: %d", len, remaining, http->parsers[which].http_errno);
 #endif
         if (len <= 0) {
             // Tunnel bytes after a CONNECT whose reply hasn't been seen, or that only looked
             // like http, let the classifiers have them
-            if (((http->isConnect & (1 << dir)) && http->isConnect != 0x3) || http->tunnelHttp) {
+            if (((http->isConnect & (1 << which)) && http->isConnect != 0x3) || http->tunnelHttp) {
                 arkime_parsers_classify_tcp(session, data, remaining, which);
-                http->classified |= (1 << dir);
-            } else if (http->inHeader & (1 << dir)) {
+                http->classified |= (1 << which);
+            } else if (http->inHeader & (1 << which)) {
                 // A message broke after its first header, in the headers or the body framing.
                 // Where it ends isn't known so the rest of this direction isn't parsed, tag
                 // the gap. Errors before a header are other protocols, HTTP/2 or junk
                 arkime_session_add_tag(session, "http:parse-error");
             }
-            http->wParsers &= ~(1 << dir);
+            http->wParsers &= ~(1 << which);
             if (!http->wParsers) {
                 arkime_parsers_unregister(session, uw);
             }
@@ -1654,7 +1652,8 @@ LOCAL void http_save(ArkimeSession_t *session, void *uw, int final)
         if (!http->methodCounts[i])
             continue;
 
-        arkime_field_int_add(methodCountFields[i], session, http->methodCounts[i]);
+        // Each SCTP stream has its own count, the field has the total
+        arkime_field_int_sum(methodCountFields[i], session, http->methodCounts[i]);
         http->methodCounts[i] = 0;
     }
     if (!final)
@@ -1712,7 +1711,8 @@ LOCAL void http_free(ArkimeSession_t UNUSED(*session), void *uw)
 /******************************************************************************/
 LOCAL void http_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
-    if (arkime_session_has_protocol(session, "http"))
+    // Each SCTP stream has its own parsers, so the session having http isn't enough
+    if (session->mProtocol == mProtocolSctp ? arkime_parsers_has_registered(session, http_parse) : arkime_session_has_protocol(session, "http"))
         return;
 
     // SIP shares the method names, its request line ends in SIP/2.0
@@ -1744,7 +1744,7 @@ void arkime_parser_init()
 {
     httpSubParsers = arkime_parsers_get_sub("http");
 
-    // num is the request's number in the session, a response has the num of the request it answers
+    // num is the request's number in the session, or in the stream on SCTP, a response has the num of the request it answers
     requestEvent        = arkime_event_define("http.request", "method:s,target:s,uri_path:s,host_http:s,version:s,num:i");
     responseEvent       = arkime_event_define("http.response", "statuscode:i,version:s,num:i,statusmsg:s");
     headerEvents[0]     = arkime_event_define("http.request.header", "name:s,value:s");
@@ -2022,6 +2022,7 @@ void arkime_parser_init()
     }
 
     arkime_parsers_classifier_register_tcp("http", NULL, 0, (uint8_t *)"HTTP", 4, http_classify);
+    arkime_parsers_classifier_register_sctp("http", NULL, 0, (uint8_t *)"HTTP", 4, http_classify);
 
     memset(&parserSettings, 0, sizeof(parserSettings));
     parserSettings.on_message_begin = arkime_hp_cb_on_message_begin;

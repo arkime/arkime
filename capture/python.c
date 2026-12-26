@@ -1838,16 +1838,13 @@ LOCAL int arkime_python_session_parsers_buf_cb(ArkimeSession_t *session, void *u
 {
     ArkimePyParserBufInfo_t *info = (ArkimePyParserBufInfo_t *)uw;
 
-    // which can carry more than the direction, the buffer only has the two directions
-    const int dir = which & 1;
-
     // Add incoming data to the parser buffer
-    arkime_parser_buf_add(info->pb, dir, data, len);
+    arkime_parser_buf_add(info->pb, which, data, len);
 
     PyEval_RestoreThread(packetThreadState[arkimePacketThread]);
 
     // Create memoryview of the buffered data
-    PyObject *py_buf_memview = PyMemoryView_FromMemory((char *)info->pb->buf[dir], info->pb->len[dir], PyBUF_READ);
+    PyObject *py_buf_memview = PyMemoryView_FromMemory((char *)info->pb->buf[which], info->pb->len[which], PyBUF_READ);
     PyObject *py_session_opaque_ptr = PyLong_FromVoidPtr(session);
     PyObject *py_pb_opaque_ptr = PyLong_FromVoidPtr(info->pb);
 
