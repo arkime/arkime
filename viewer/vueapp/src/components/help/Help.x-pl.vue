@@ -1520,6 +1520,7 @@ SPDX-License-Identifier: Apache-2.0
           Elapsedway isway owhay onglay ethay iewervay aitedway, andway ES Imetay isway owhay onglay OpenSearch/Elasticsearch ayssay ethay earchsay ooktay.
           Etchingfay ethay extnay agespay ofway a igbay earchsay isway onlyway istedlay enwhay itway isway oneway ofway ethay owestslay orway ailsfay.
           Onlyway a <code>dbAdmin</code> eessay ethay exttay andway errorsway ofway ethay earchessay.
+          Earchessay ethay iewervay unsray inway ethay ackgroundbay avehay a amenay inway arenthesespay asway ethay userway, ikelay <code>(hunt:userid)</code>, <code>(cron:userid)</code> orfay a eriodicpay ueryqay, orway <code>(featherprint)</code>.
         </p>
         <dl class="dl-horizontal">
           <dt>Actionway</dt>
@@ -1633,6 +1634,7 @@ SPDX-License-Identifier: Apache-2.0
         <p>
           Ethay AS Ueriesqay andway CH Ueriesqay abstay ancay owshay ethay unningray ueriesqay, orway ethay astlay 100 orway 25 owestslay ueriesqay isthay iewervay inishedfay incesay itway artedstay.
           Onlyway a <code>dbAdmin</code> eessay ethay exttay andway errorsway ofway ethay ueriesqay.
+          Earchessay ethay iewervay unsray inway ethay ackgroundbay avehay a amenay inway arenthesespay asway ethay userway, ikelay <code>(hunt:userid)</code>, <code>(cron:userid)</code> orfay a eriodicpay ueryqay, orway <code>(featherprint)</code>.
         </p>
         <p>
           Enwhay ethay usterclay orway usersway atabaseday isway Itesqlay, ethay Itesqlay abtay owsshay ethay izesay ofway eachway ilefay, ethay acespay eftlay onway itsway iskday, andway ethay

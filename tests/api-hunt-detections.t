@@ -49,6 +49,8 @@ is($json->{success}, 1, "hunt: they can make one with detections off");
 my $offId = $json->{hunt}->{id};
 viewerGet("/regressionTests/processHuntJobs"); # a running hunt can't be deleted
 viewerDeleteToken("/api/hunt/$offId?arkimeRegressionUser=sac-raiseuser", $uToken);
+$json = viewerGet("/api/db/sessions/queries?show=recent&filter=" . uri_escape('^\(hunt:sac-raiseuser\)$'));
+cmp_ok($json->{recordsFiltered}, ">", 0, "hunt: the recent queries say whose hunt it is");
 
 $json = viewerPostToken("/api/hunt", qq({"totalSessions":1,$hunt,$query,"detection":{"enabled":true,"severity":"urgent"}}), $token);
 like($json->{text}, qr/detection severity must be one of/, "hunt: a bad severity is refused");
@@ -152,6 +154,8 @@ $json = viewerPostToken("/api/cron", qq({"name":"raise query","since":-1,"query"
 is($json->{success}, 1, "query: can raise detections without tags");
 my $key = $json->{query}->{key};
 viewerGet("/regressionTests/processCronQueries");
+$json = viewerGet("/api/db/sessions/queries?show=recent&filter=" . uri_escape('^\(cron:.+\)$'));
+cmp_ok($json->{recordsFiltered}, ">", 0, "query: the recent queries say whose periodic query it is");
 
 $json = detections("query.$key");
 is($json->{recordsFiltered}, 1, "query: one detection for the matched session");

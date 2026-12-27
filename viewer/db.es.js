@@ -140,7 +140,7 @@ class DbESImpl {
   async logSearch (request, cancelId, text, page = false) {
     if (this.#internals.multiES) { return request(); }
 
-    const user = ArkimeDb.currentUser() ?? (cancelId ? ArkimeUtil.splitRemain(String(cancelId), '::', 1)[0] : '');
+    const user = ArkimeDb.queryUser() ?? (cancelId ? ArkimeUtil.splitRemain(String(cancelId), '::', 1)[0] : '');
     const entry = { id: ++this.#queryLogId, user, time: Date.now(), state: 'finished' };
     const t0 = performance.now();
     try {

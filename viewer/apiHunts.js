@@ -969,12 +969,12 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&startTime=${hunt.q
           if (!HuntAPIs.#processHuntJobsInitialized) {
             HuntAPIs.#processHuntJobsInitialized = true;
             // restart the abandoned or incomplete hunt
-            HuntAPIs.#processHuntJob(hunt);
+            Db.asJob('hunt', hunt.userId, () => HuntAPIs.#processHuntJob(hunt));
           }
           return;
         } else if (hunt.status === 'queued') { // get the first queued hunt
           hunt.status = 'running'; // update the hunt job
-          HuntAPIs.#processHuntJob(hunt);
+          Db.asJob('hunt', hunt.userId, () => HuntAPIs.#processHuntJob(hunt));
           return;
         }
       }

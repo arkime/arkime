@@ -1520,6 +1520,7 @@ SPDX-License-Identifier: Apache-2.0
           経過時間はビューアーが待った時間、ES 時間は OpenSearch/Elasticsearch が報告した検索の所要時間です。
           大きな検索の次のページの取得は、最も遅いものに入るか失敗した場合にのみ表示されます。
           検索のテキストとエラーは <code>dbAdmin</code> にのみ表示されます。
+          ビューアーがバックグラウンドで実行する検索では、ユーザーが括弧付きの名前になります。例: <code>(hunt:userid)</code>、定期クエリの <code>(cron:userid)</code>、<code>(featherprint)</code>。
         </p>
         <dl class="dl-horizontal">
           <dt>アクション</dt>
@@ -1633,6 +1634,7 @@ SPDX-License-Identifier: Apache-2.0
         <p>
           AS クエリタブと CH クエリタブには、実行中のクエリ、またはこのビューアーが起動してから完了した直近 100 件か最も遅い 25 件のクエリを表示できます。
           クエリのテキストとエラーは <code>dbAdmin</code> にのみ表示されます。
+          ビューアーがバックグラウンドで実行する検索では、ユーザーが括弧付きの名前になります。例: <code>(hunt:userid)</code>、定期クエリの <code>(cron:userid)</code>、<code>(featherprint)</code>。
         </p>
         <p>
           クラスターまたはユーザーのデータベースが SQLite の場合、SQLite タブに、各ファイルのサイズ、ディスクの空き容量、

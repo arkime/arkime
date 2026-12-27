@@ -1520,6 +1520,7 @@ SPDX-License-Identifier: Apache-2.0
           Transcurrido es cuánto esperó el visor, y Tiempo de ES es cuánto tardó la búsqueda según OpenSearch/Elasticsearch.
           La obtención de las páginas siguientes de una búsqueda grande solo aparece si es de las más lentas o falla.
           Solo un <code>dbAdmin</code> ve el texto y los errores de las búsquedas.
+          Las búsquedas que el visor ejecuta en segundo plano tienen como usuario un nombre entre paréntesis, como <code>(hunt:userid)</code>, <code>(cron:userid)</code> para una consulta periódica o <code>(featherprint)</code>.
         </p>
         <dl class="dl-horizontal">
           <dt>Acción</dt>
@@ -1633,6 +1634,7 @@ SPDX-License-Identifier: Apache-2.0
         <p>
           Las pestañas Consultas de AS y Consultas de CH pueden mostrar las consultas en ejecución, o las últimas 100 o las 25 más lentas que este visor ha terminado desde que se inició.
           Solo un <code>dbAdmin</code> ve el texto y los errores de las consultas.
+          Las búsquedas que el visor ejecuta en segundo plano tienen como usuario un nombre entre paréntesis, como <code>(hunt:userid)</code>, <code>(cron:userid)</code> para una consulta periódica o <code>(featherprint)</code>.
         </p>
         <p>
           Cuando la base de datos del clúster o la de usuarios es SQLite, la pestaña SQLite muestra el tamaño de cada archivo, el espacio libre en su disco y

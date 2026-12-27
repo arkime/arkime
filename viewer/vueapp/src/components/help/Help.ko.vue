@@ -1520,6 +1520,7 @@ SPDX-License-Identifier: Apache-2.0
           경과 시간은 뷰어가 기다린 시간이고, ES 시간은 OpenSearch/Elasticsearch가 보고한 검색 소요 시간입니다.
           큰 검색의 다음 페이지를 가져오는 요청은 가장 느린 축에 들거나 실패한 경우에만 표시됩니다.
           검색의 텍스트와 오류는 <code>dbAdmin</code>만 볼 수 있습니다.
+          뷰어가 백그라운드에서 실행하는 검색은 사용자가 괄호로 묶인 이름으로 표시됩니다. 예: <code>(hunt:userid)</code>, 주기적 쿼리의 <code>(cron:userid)</code>, <code>(featherprint)</code>.
         </p>
         <dl class="dl-horizontal">
           <dt>작업</dt>
@@ -1633,6 +1634,7 @@ SPDX-License-Identifier: Apache-2.0
         <p>
           AS 쿼리 및 CH 쿼리 탭은 실행 중인 쿼리 또는 이 뷰어가 시작된 후 완료한 최근 쿼리 100개나 가장 느린 쿼리 25개를 보여줄 수 있습니다.
           쿼리의 텍스트와 오류는 <code>dbAdmin</code>만 볼 수 있습니다.
+          뷰어가 백그라운드에서 실행하는 검색은 사용자가 괄호로 묶인 이름으로 표시됩니다. 예: <code>(hunt:userid)</code>, 주기적 쿼리의 <code>(cron:userid)</code>, <code>(featherprint)</code>.
         </p>
         <p>
           클러스터 또는 사용자 데이터베이스가 SQLite인 경우 SQLite 탭은 각 파일의 크기, 디스크의 남은 공간,

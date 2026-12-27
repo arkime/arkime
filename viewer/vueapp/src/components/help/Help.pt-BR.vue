@@ -1520,6 +1520,7 @@ SPDX-License-Identifier: Apache-2.0
           Decorrido é quanto tempo o viewer esperou, e Tempo do ES é quanto a busca levou segundo o OpenSearch/Elasticsearch.
           A obtenção das próximas páginas de uma busca grande só é listada quando está entre as mais lentas ou falha.
           Somente um <code>dbAdmin</code> vê o texto e os erros das buscas.
+          As buscas que o viewer executa em segundo plano têm como usuário um nome entre parênteses, como <code>(hunt:userid)</code>, <code>(cron:userid)</code> para uma consulta periódica ou <code>(featherprint)</code>.
         </p>
         <dl class="dl-horizontal">
           <dt>Ação</dt>
@@ -1633,6 +1634,7 @@ SPDX-License-Identifier: Apache-2.0
         <p>
           As abas Consultas AS e Consultas CH podem mostrar as consultas em execução, ou as últimas 100 ou as 25 mais lentas que este viewer concluiu desde que iniciou.
           Somente um <code>dbAdmin</code> vê o texto e os erros das consultas.
+          As buscas que o viewer executa em segundo plano têm como usuário um nome entre parênteses, como <code>(hunt:userid)</code>, <code>(cron:userid)</code> para uma consulta periódica ou <code>(featherprint)</code>.
         </p>
         <p>
           Quando o banco de dados do cluster ou o de usuários é SQLite, a aba SQLite mostra o tamanho de cada arquivo, o espaço livre no disco dele e

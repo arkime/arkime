@@ -540,7 +540,7 @@ class DbCHImpl {
     // Typed paths from the DDL are real typed subcolumns; learn them so
     // columnForField can read them directly instead of via Dynamic dispatch.
     try {
-      const colRes = await this.query(`SELECT type FROM system.columns WHERE database = ${sqlLiteral(this.database)} AND table = ${sqlLiteral(this.prefix + this.table)} AND name = 'fields'`);
+      const colRes = await this.query(`SELECT type FROM system.columns WHERE database = ${sqlLiteral(this.database)} AND table = ${sqlLiteral(this.prefix + this.table)} AND name = 'fields'`, { user: '(fields)' });
       const typed = parseTypedPaths(colRes?.data?.[0]?.type);
       if (typed.size) { this.typedPaths = typed; }
     } catch (err) {
@@ -550,7 +550,7 @@ class DbCHImpl {
     // Only the newest sessions, a whole table scan is far too slow on a big cluster. The sets
     // only grow, so paths seen by earlier refreshes stay known.
     const sql = `SELECT distinctJSONPathsAndTypes(fields) AS p FROM ${this.tableName()} WHERE lastPacket >= (SELECT min(lp) FROM (SELECT lastPacket AS lp FROM ${this.tableName()} ORDER BY lastPacket DESC LIMIT ${SCHEMA_SAMPLE_ROWS}))`;
-    const res = await this.query(sql);
+    const res = await this.query(sql, { user: '(fields)' });
     const map = res?.data?.[0]?.p;
     if (!map || typeof map !== 'object') { return; }
     const objects = new Set(Object.keys(map).filter(p => p.includes('.')).map(p => p.substring(0, p.indexOf('.'))));
@@ -569,14 +569,16 @@ class DbCHImpl {
     }
   }
 
+  // user is who to show it is for when that isn't the request's
   // log: false keeps the Stats page's own queries out of the ones it shows
   async query (sql, opts = {}) {
-    const tag = opts.cancelId ?? queryTag.getStore();
+    const requestUser = opts.user ?? this.requestUser();
+    const tag = opts.cancelId ?? queryTag.getStore() ?? requestUser;
     const id = `${QUERY_ID_PREFIX}${tag ? encodeURIComponent(tag) : ''}::${cryptoLib.randomUUID()}`;
     opts = { ...opts, queryId: id };
     if (opts.log === false) { return this.timedQuery(sql, opts); }
 
-    const user = this.requestUser() ?? (tag ? ArkimeUtil.splitRemain(String(tag), '::', 1)[0] : '');
+    const user = requestUser ?? (tag ? ArkimeUtil.splitRemain(String(tag), '::', 1)[0] : '');
     const entry = { id, user, time: Date.now(), state: 'finished' };
     const t0 = performance.now();
     try {

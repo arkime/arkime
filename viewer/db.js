@@ -192,7 +192,7 @@ Db.initialize = async (info) => {
   }
   if (SessionsImpl) {
     internals.sessionsImpl = new SessionsImpl({
-      ...info, sessionsDbUrl, prefix: internals.prefix, caTrustFile: internals.info.caTrustFile, insecure: insecure(sessionsDbUrl), fieldsMap: () => Config.getDBFieldsMap(), EsQuery, requestSignal: Db.requestSignal, requestUser: ArkimeDb.currentUser
+      ...info, sessionsDbUrl, prefix: internals.prefix, caTrustFile: internals.info.caTrustFile, insecure: insecure(sessionsDbUrl), fieldsMap: () => Config.getDBFieldsMap(), EsQuery, requestSignal: Db.requestSignal, requestUser: ArkimeDb.queryUser
     });
   } else {
     internals.sessionsImpl = internals.esImpl;
@@ -908,6 +908,9 @@ Db.outsideRequest = (fn) => requestSignals.exit(fn);
 
 // The same for the app's own work (hunts, periodic queries), which isn't the user's whose request started it
 Db.asApp = (fn) => Db.outsideRequest(() => ArkimeDb.asUser(undefined, fn));
+
+// asApp with a name, and maybe whose it is, for the Stats page's query logs
+Db.asJob = (job, owner, fn) => Db.outsideRequest(() => ArkimeDb.asJob(job, owner, fn));
 
 Db.searchSessions = function (index, query, options, cb) {
   if (cb === undefined) {

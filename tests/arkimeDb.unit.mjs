@@ -774,6 +774,16 @@ describe('who a search is for', () => {
     assert.equal(await ArkimeDb.asUser('bob', () => Db.outsideRequest(later)), 'bob');
     assert.equal(await ArkimeDb.asUser('bob', () => Db.asApp(later)), undefined);
   });
+
+  test('a job has a name for the query logs but is still the app\'s', async () => {
+    const Db = cjsRequire('../viewer/db.js');
+    const later = async () => { await new Promise(resolve => setImmediate(resolve)); return [ArkimeDb.currentUser(), ArkimeDb.queryUser()]; };
+    assert.deepEqual(await ArkimeDb.asUser('bob', later), ['bob', 'bob']);
+    assert.deepEqual(await ArkimeDb.asUser('bob', () => Db.asJob('hunt', 'amy', later)), [undefined, '(hunt:amy)']);
+    assert.deepEqual(await Db.asJob('hunt', 'amy', () => Db.asJob('featherprint', undefined, later)), [undefined, '(featherprint)']);
+    assert.deepEqual(await Db.asJob('hunt', 'amy', () => Db.asApp(later)), [undefined, undefined]);
+    assert.deepEqual(await ArkimeDb.asUser('anonymous', later), [undefined, undefined]);
+  });
 });
 
 describe('detections searches', () => {

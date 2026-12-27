@@ -1520,6 +1520,7 @@ SPDX-License-Identifier: Apache-2.0
           Elapsed is how long the viewer waited, and ES Time is how long OpenSearch/Elasticsearch says the search took.
           Fetching the next pages of a big search is only listed when it is one of the slowest or fails.
           Only a <code>dbAdmin</code> sees the text and errors of the searches.
+          Searches the viewer runs in the background have a name in parentheses as the user, like <code>(hunt:userid)</code>, <code>(cron:userid)</code> for a periodic query, or <code>(featherprint)</code>.
         </p>
         <dl class="dl-horizontal">
           <dt>Action</dt>
@@ -1633,6 +1634,7 @@ SPDX-License-Identifier: Apache-2.0
         <p>
           The AS Queries and CH Queries tabs can show the running queries, or the last 100 or 25 slowest queries this viewer finished since it started.
           Only a <code>dbAdmin</code> sees the text and errors of the queries.
+          Searches the viewer runs in the background have a name in parentheses as the user, like <code>(hunt:userid)</code>, <code>(cron:userid)</code> for a periodic query, or <code>(featherprint)</code>.
         </p>
         <p>
           When the cluster or users database is SQLite, the SQLite tab shows the size of each file, the space left on its disk, and the

@@ -245,6 +245,13 @@ describe('adminQueryLog', () => {
     for (const field of Object.keys(log[0])) { assert.ok(field === 'id' || db.adminLogFields.includes(field), field); }
   });
 
+  test('a hunt\'s searches say whose it is', async () => {
+    const ArkimeDb = cjsRequire('../common/arkimeDb.js');
+    const db = impl({});
+    await ArkimeDb.asJob('hunt', 'amy', () => db.logSearch(async () => ({ body: { took: 1, hits: { total: 1 } } }), undefined, () => 'q'));
+    assert.equal(db.adminQueryLog('recent')[0].user, '(hunt:amy)');
+  });
+
   test('a scroll page is only recent when it fails, and a multi viewer logs nothing', async () => {
     const db = impl({});
     const page = async () => ({ body: { took: 1, hits: { total: 1 } } });

@@ -1520,6 +1520,7 @@ SPDX-License-Identifier: Apache-2.0
           Durée indique combien de temps le viewer a attendu, et Temps ES combien de temps la recherche a pris selon OpenSearch/Elasticsearch.
           La récupération des pages suivantes d'une grande recherche n'est listée que si elle est parmi les plus lentes ou échoue.
           Seul un <code>dbAdmin</code> voit le texte et les erreurs des recherches.
+          Les recherches que le viewer exécute en arrière-plan ont comme utilisateur un nom entre parenthèses, comme <code>(hunt:userid)</code>, <code>(cron:userid)</code> pour une requête périodique ou <code>(featherprint)</code>.
         </p>
         <dl class="dl-horizontal">
           <dt>Action</dt>
@@ -1633,6 +1634,7 @@ SPDX-License-Identifier: Apache-2.0
         <p>
           Les onglets Requêtes AS et Requêtes CH peuvent afficher les requêtes en cours, ou les 100 dernières ou les 25 plus lentes terminées par ce viewer depuis son démarrage.
           Seul un <code>dbAdmin</code> voit le texte et les erreurs des requêtes.
+          Les recherches que le viewer exécute en arrière-plan ont comme utilisateur un nom entre parenthèses, comme <code>(hunt:userid)</code>, <code>(cron:userid)</code> pour une requête périodique ou <code>(featherprint)</code>.
         </p>
         <p>
           Lorsque la base de données du cluster ou des utilisateurs est SQLite, l'onglet SQLite affiche la taille de chaque fichier, l'espace restant sur son disque ainsi que

@@ -273,6 +273,19 @@ describe('ClickHouse query ids', () => {
     ch.close();
   });
 
+  test('a job\'s queries say whose it is, finished and running', async () => {
+    const ch = newRecordingCH(() => ({ data: [] }));
+    ch.requestUser = () => '(hunt:amy)';
+    await ch.query('SELECT 1');
+    await ch.query('SELECT 2', { user: '(fields)' });
+    assert.deepEqual(ch.adminQueryLog('recent').map(q => q.user), ['(hunt:amy)', '(fields)']);
+    const ids = ch.requests.map(r => r.queryId);
+    const running = newRecordingCH(() => ({ data: ids.map(id => ({ query_id: id, user: 'arkime', query: 'q' })) }));
+    assert.deepEqual((await running.adminQueries()).map(q => q.user), ['(hunt:amy)', '(fields)']);
+    ch.close();
+    running.close();
+  });
+
   test('adminQueries gives the Arkime user of our queries', async () => {
     const ch = newRecordingCH(() => ({
       data: [

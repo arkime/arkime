@@ -1,4 +1,4 @@
-use Test::More tests => 103;
+use Test::More tests => 104;
 use ArkimeTest;
 use JSON;
 use URI::Escape;
@@ -21,6 +21,8 @@ my $token = getTokenCookie();
 # Drain the monitor over everything ingested so far.
 my $proc = viewerGet("/regressionTests/processFeatherprints");
 ok(defined $proc->{lpValue}, "processFeatherprints ran and returned a cursor");
+my $log = viewerGet("/api/db/sessions/queries?show=recent&filter=" . uri_escape('^\(featherprint\)$'));
+cmp_ok($log->{recordsFiltered}, ">", 0, "the recent queries say which are featherprint's");
 
 # ---------------------------------------------------------------------------
 # Classifications: every rule family gets exercised.

@@ -713,11 +713,27 @@ class ArkimeDb {
    * user, without auth everyone is anonymous so there is nobody to tell apart.
    */
   static asUser (userId, fn) {
-    return ArkimeDb.#users.run(userId === 'anonymous' ? undefined : userId, fn);
+    return ArkimeDb.#users.run({ user: userId === 'anonymous' ? undefined : userId }, fn);
+  }
+
+  /**
+   * Run fn, and everything it starts, as the app's own work, the query logs show (job) or (job:owner). A userId
+   * can't have parentheses or a colon. currentUser stays undefined so it never takes the owner's search turn.
+   */
+  static asJob (job, owner, fn) {
+    return ArkimeDb.#users.run({ job: owner ? `(${job}:${owner})` : `(${job})` }, fn);
   }
 
   static currentUser () {
-    return ArkimeDb.#users.getStore();
+    return ArkimeDb.#users.getStore()?.user;
+  }
+
+  /**
+   * Who to show a query is for, the user or the app's job
+   */
+  static queryUser () {
+    const store = ArkimeDb.#users.getStore();
+    return store?.user ?? store?.job;
   }
 
   /**

@@ -1520,6 +1520,7 @@ SPDX-License-Identifier: Apache-2.0
           „Laufzeit“ gibt an, wie lange der Viewer gewartet hat, und „ES-Zeit“, wie lange die Suche laut OpenSearch/Elasticsearch gedauert hat.
           Das Abrufen weiterer Seiten einer großen Suche wird nur aufgeführt, wenn es zu den langsamsten gehört oder fehlschlägt.
           Nur ein <code>dbAdmin</code> sieht den Text und die Fehler der Suchen.
+          Suchen, die der Viewer im Hintergrund ausführt, haben als Benutzer einen Namen in Klammern, etwa <code>(hunt:userid)</code>, <code>(cron:userid)</code> für eine periodische Abfrage oder <code>(featherprint)</code>.
         </p>
         <dl class="dl-horizontal">
           <dt>Aktion</dt>
@@ -1633,6 +1634,7 @@ SPDX-License-Identifier: Apache-2.0
         <p>
           Die Registerkarten „AS-Abfragen“ und „CH-Abfragen“ können die laufenden Abfragen zeigen oder die letzten 100 bzw. die 25 langsamsten Abfragen, die dieser Viewer seit seinem Start abgeschlossen hat.
           Nur ein <code>dbAdmin</code> sieht den Text und die Fehler der Abfragen.
+          Suchen, die der Viewer im Hintergrund ausführt, haben als Benutzer einen Namen in Klammern, etwa <code>(hunt:userid)</code>, <code>(cron:userid)</code> für eine periodische Abfrage oder <code>(featherprint)</code>.
         </p>
         <p>
           Wenn die Cluster- oder Benutzerdatenbank SQLite ist, zeigt die Registerkarte „SQLite“ die Größe jeder Datei, den freien Platz auf ihrer Festplatte sowie

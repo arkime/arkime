@@ -1211,7 +1211,11 @@ class FeatherprintAPIs {
   // One scheduled poll. Idempotent and safe to re-run; only the cron-leader
   // actually queries ES. Walks in chunks (chunkSec) up to maxChunksPerTick so
   // long backfills are bounded and progress is persisted after each chunk.
-  static async tick () {
+  static tick () {
+    return Db.asJob('featherprint', undefined, FeatherprintAPIs.#tick);
+  }
+
+  static async #tick () {
     const i = FeatherprintAPIs.#internals;
     if (!i) return;
     const isP = !!i.isPrimaryViewer();

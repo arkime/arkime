@@ -883,7 +883,7 @@ class CronAPIs {
           }
 
           await BuildQuery.lookupQueryItems(query.query.bool.filter);
-          const { count, lpValue } = await CronAPIs.#processCronQuery(cq, options, query, endTime);
+          const { count, lpValue } = await Db.asJob('cron', cq.creator, () => CronAPIs.#processCronQuery(cq, options, query, endTime));
 
           if (Config.debug > 1) {
             console.log('CRON - setting lpValue', new Date(lpValue * 1000));

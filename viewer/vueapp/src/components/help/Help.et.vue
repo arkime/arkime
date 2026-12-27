@@ -1520,6 +1520,7 @@ SPDX-License-Identifier: Apache-2.0
           Kestus näitab, kui kaua vaatur ootas, ja ES aeg seda, kui kaua otsing OpenSearchi/Elasticsearchi andmetel kestis.
           Suure otsingu järgmiste lehtede toomine on loendis ainult siis, kui see on üks aeglaseimatest või ebaõnnestub.
           Ainult <code>dbAdmin</code> näeb otsingute teksti ja vigu.
+          Vaaturi taustal tehtavatel otsingutel on kasutajaks sulgudes nimi, näiteks <code>(hunt:userid)</code>, <code>(cron:userid)</code> perioodilise päringu puhul või <code>(featherprint)</code>.
         </p>
         <dl class="dl-horizontal">
           <dt>Tegevus</dt>
@@ -1633,6 +1634,7 @@ SPDX-License-Identifier: Apache-2.0
         <p>
           Vahekaardid „AS päringud“ ja „CH päringud“ saavad näidata töötavaid päringuid või viimast 100 või 25 aeglaseimat päringut, mille see vaatur on pärast käivitumist lõpetanud.
           Ainult <code>dbAdmin</code> näeb päringute teksti ja vigu.
+          Vaaturi taustal tehtavatel otsingutel on kasutajaks sulgudes nimi, näiteks <code>(hunt:userid)</code>, <code>(cron:userid)</code> perioodilise päringu puhul või <code>(featherprint)</code>.
         </p>
         <p>
           Kui klastri või kasutajate andmebaas on SQLite, näitab vahekaart „SQLite“ iga faili suurust, selle ketta vaba ruumi ning

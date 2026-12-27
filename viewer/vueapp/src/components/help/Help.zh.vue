@@ -1520,6 +1520,7 @@ SPDX-License-Identifier: Apache-2.0
           “已用时间”是查看器等待的时间，“ES 时间”是 OpenSearch/Elasticsearch 报告的搜索耗时。
           获取大型搜索后续页面的请求只有在属于最慢之列或失败时才会列出。
           只有 <code>dbAdmin</code> 能看到搜索的文本和错误。
+          查看器在后台运行的搜索会以括号中的名称作为用户，例如 <code>(hunt:userid)</code>、定期查询的 <code>(cron:userid)</code> 或 <code>(featherprint)</code>。
         </p>
         <dl class="dl-horizontal">
           <dt>操作</dt>
@@ -1633,6 +1634,7 @@ SPDX-License-Identifier: Apache-2.0
         <p>
           “AS 查询”和“CH 查询”选项卡可以显示正在运行的查询，或此查看器启动以来完成的最近 100 个或最慢的 25 个查询。
           只有 <code>dbAdmin</code> 能看到查询的文本和错误。
+          查看器在后台运行的搜索会以括号中的名称作为用户，例如 <code>(hunt:userid)</code>、定期查询的 <code>(cron:userid)</code> 或 <code>(featherprint)</code>。
         </p>
         <p>
           当集群数据库或用户数据库是 SQLite 时，“SQLite”选项卡会显示每个文件的大小、其磁盘的剩余空间，
