@@ -100,6 +100,10 @@ LOCAL  int                    inprogress;
 // Longest part ETag accepted, S3 uses 32 hex characters
 #define S3_MAX_ETAG_LEN 128
 
+// Buffers S3 hasn't taken yet and how many there can be, 0 is no limit
+LOCAL  uint32_t               s3QueuedBuffers;
+LOCAL  uint32_t               s3MaxQueuedBuffers;
+
 // Times a complete request is sent when S3 says to try again
 #define S3_COMPLETE_TRIES 5
 
@@ -271,6 +275,7 @@ LOCAL void writer_s3_part_cb(int code, uint8_t *data, int len, gpointer uw)
     SavepcapS3File_t  *file = uw;
 
     ARKIME_THREAD_DECR(inprogress);
+    ARKIME_THREAD_DECR(s3QueuedBuffers);
 
     if (code != 200) {
         LOG("Bad Response: %d %s %.*s", code, file->outputFileName, len, data);
@@ -339,6 +344,7 @@ LOCAL void writer_s3_init_failed_locked(SavepcapS3File_t *file)
     SavepcapS3Output_t *output;
     while (DLL_POP_HEAD(os3_, &file->outputQ, output)) {
         arkime_http_free_buffer(output->buf);
+        ARKIME_THREAD_DECR(s3QueuedBuffers);
         ARKIME_TYPE_FREE(SavepcapS3Output_t, output);
     }
 }
@@ -881,6 +887,7 @@ LOCAL void writer_s3_flush(SavepcapS3File_t *s3file, gboolean end)
         char qs[1000];
 
         snprintf(qs, sizeof(qs), "partNumber=%d&uploadId=%s", s3file->partNumber, s3file->uploadId);
+        ARKIME_THREAD_INCR(s3QueuedBuffers);
         writer_s3_request("PUT", s3file->outputPath, qs, (uint8_t *)s3file->outputBuffer, s3file->outputPos, FALSE, writer_s3_part_cb, s3file);
         if (config.debug)
             LOG("Part-Request: %s %s", s3file->outputFileName, qs);
@@ -893,6 +900,7 @@ LOCAL void writer_s3_flush(SavepcapS3File_t *s3file, gboolean end)
         output->buf = (uint8_t *)s3file->outputBuffer;
         output->len = s3file->outputPos;
         DLL_PUSH_TAIL(os3_, &s3file->outputQ, output);
+        ARKIME_THREAD_INCR(s3QueuedBuffers);
     }
 
     if (end) {
@@ -1030,6 +1038,14 @@ LOCAL void writer_s3_write(const ArkimeSession_t *const session, ArkimePacket_t 
 {
     struct pcap_sf_pkthdr hdr;
 
+    // S3 isn't keeping up, or can't be reached
+    if (s3MaxQueuedBuffers && s3QueuedBuffers >= s3MaxQueuedBuffers) {
+        LOCAL uint32_t notSaved;
+        ARKIME_THREAD_INCR(notSaved);
+        LOG_RATE(60, "WARNING - %u buffers waiting for S3 exceeds the s3MaxQueuedBuffers setting so not saving %u packets", s3QueuedBuffers, notSaved);
+        return;
+    }
+
     hdr.ts.tv_sec  = packet->ts.tv_sec;
     hdr.ts.tv_usec = packet->ts.tv_usec;
     hdr.caplen     = packet->pktlen;
@@ -1087,6 +1103,7 @@ LOCAL void writer_s3_init(const char *UNUSED(name))
     s3StorageClass        = arkime_config_str(NULL, "s3StorageClass", "STANDARD");
     s3MaxConns            = arkime_config_int(NULL, "s3MaxConns", 20, 5, 1000);
     s3MaxRequests         = arkime_config_int(NULL, "s3MaxRequests", 500, 10, 5000);
+    s3MaxQueuedBuffers    = arkime_config_int(NULL, "s3MaxQueuedBuffers", 200, 0, 100000);
     s3UseHttp             = arkime_config_boolean(NULL, "s3UseHttp", FALSE);
 
     config.gapPacketPos = arkime_config_boolean(NULL, "s3GapPacketPos", TRUE);

@@ -2401,9 +2401,14 @@ LOCAL gboolean rv2_strset_match(const RV2StrSet_t *set, const char *str)
         if (rv2_glob_match(set->globs[i], str))
             return TRUE;
     }
-    for (int i = 0; i < set->nregexes; i++) {
-        if (g_regex_match(set->regexes[i], str, 0, NULL))
-            return TRUE;
+    if (set->nregexes) {
+        // GLib needs valid utf-8 and packets may not have it, each bad byte becomes U+FFFD
+        char    *valid = g_utf8_validate(str, -1, NULL) ? NULL : g_utf8_make_valid(str, -1);
+        gboolean match = FALSE;
+        for (int i = 0; i < set->nregexes && !match; i++)
+            match = g_regex_match(set->regexes[i], valid ? valid : str, 0, NULL);
+        g_free(valid);
+        return match;
     }
     return FALSE;
 }

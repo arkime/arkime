@@ -306,15 +306,11 @@ LOCAL void scheme_s3_done(int code, uint8_t *data, int data_len, gpointer uw)
         char *encKey = g_uri_escape_string(rawKey, "/", FALSE);
         g_free(rawKey);
 
-        char uri[2000];
-        if (req->isS3) {
-            snprintf(uri, sizeof(uri), "s3://%s/%s", req->url, encKey);
-        } else {
-            snprintf(uri, sizeof(uri), "s3%s/%s", req->url, encKey);
-        }
+        char *uri = g_strdup_printf("%s%s/%s", req->isS3 ? "s3://" : "s3", req->url, encKey);
         g_free(encKey);
 
         s3_enqueue(s3Items, uri);
+        g_free(uri);
     }
 
     ARKIME_LOCK(s3Items->lock);
@@ -400,6 +396,15 @@ LOCAL gboolean scheme_s3_request(void *server, const char *path, const char *buc
     if (cb)
         return arkime_http_schedule2(server, "GET", objectkey, -1, NULL, 0, headers, ARKIME_HTTP_PRIORITY_NORMAL, scheme_s3_done, cb, req);
     return arkime_http_schedule(server, "GET", objectkey, -1, NULL, 0, headers, ARKIME_HTTP_PRIORITY_NORMAL, scheme_s3_done, req);
+}
+/******************************************************************************/
+// A listing that couldn't be requested is finished, nothing else will say so
+LOCAL void scheme_s3_list_failed()
+{
+    ARKIME_LOCK(s3Items->lock);
+    s3Items->done = 1;
+    ARKIME_COND_BROADCAST(s3Items->lock);
+    ARKIME_UNLOCK(s3Items->lock);
 }
 /******************************************************************************/
 LOCAL void *scheme_s3_make_server(const char *schemehostport, const char *region)
@@ -562,9 +567,10 @@ LOCAL int scheme_s3_load_dir(const char *dir, ArkimeSchemeFlags flags, ArkimeSch
         // nothing and leave the second lock waiting forever
         ARKIME_LOCK(waitingdir);
         if (scheme_s3_request(server, uri + 5 + strlen(uris[2]), uris[2], &req, s3PathAccessStyle, NULL)) {
-            // Nothing was scheduled, so no callback will unlock waitingdir
+            // Nothing was scheduled, so no callback will unlock waitingdir or set done
             ARKIME_UNLOCK(waitingdir);
             LOG("ERROR - Failed to request %s", dir);
+            scheme_s3_list_failed();
             g_free(prefix);
             g_strfreev(uris);
             return 1;
@@ -678,6 +684,7 @@ LOCAL int scheme_s3_load_full_dir(const char *dir, ArkimeSchemeFlags flags, Arki
         // Nothing was scheduled, so no callback will unlock waitingdir or set done
         ARKIME_UNLOCK(waitingdir);
         LOG("ERROR - Failed to request %s", dir);
+        scheme_s3_list_failed();
     }
 
     curl_free(scheme);

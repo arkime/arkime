@@ -36,6 +36,7 @@ typedef struct {
     uint8_t        serverDone;   // ServerHello decoded or given up on
     uint8_t        haveCid;      // cid and clientWhich are set
     uint8_t        clientWhich;
+    uint8_t        serverOk;     // an Initial from the server decrypted, so it does speak QUIC
     uint8_t        shortSeen;    // bit per direction that has sent a short header (1-RTT) packet
 } QUICIetfInfo_t;
 
@@ -688,7 +689,8 @@ LOCAL int quic_ietf_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t
     // the handshake, once both sides have the session is encrypted. The fixed bit is
     // required so other traffic on the same ports isn't counted
     if (len > 0 && (data[0] & 0xc0) == 0x40) {
-        if ((info->shortSeen & (1 << which)) == 0) {
+        // Until the server has shown it speaks QUIC this can be any other protocol
+        if (info->serverOk && (info->shortSeen & (1 << which)) == 0) {
             info->shortSeen |= 1 << which;
             if (info->shortSeen == 3) {
                 arkime_session_add_encrypted(session, "quic");
@@ -804,6 +806,7 @@ LOCAL int quic_ietf_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t
         outLen = quic_ietf_decrypt_initial(data, &bsb, packet_len, flags, version, info->cid, info->cidLen, TRUE, out, sizeof(out));
         if (outLen < 0)
             return 0;
+        info->serverOk = 1;
 
         quic_crypto_frames(session, out, outLen, info->crypto, which, info->map[which], quic_ietf_gquic(version));
 

@@ -153,8 +153,10 @@ jobs:
 
       - name: thirdparty
         run: |
-          (cd / ; curl https://raw.githubusercontent.com/arkime/arkime-test-data/main/snfmin.tar.gz | tar -zxvf -)
-          (cd / ; curl https://raw.githubusercontent.com/arkime/arkime-test-data/main/napatech.tar.gz | tar -zxvf -)
+          for f in snfmin napatech; do
+            curl -sSfL --retry 5 --retry-all-errors -o /tmp/$f.tar.gz https://raw.githubusercontent.com/arkime/arkime-test-data/main/$f.tar.gz
+            tar -zxf /tmp/$f.tar.gz -C /
+          done
           if [ -d "/thirdparty" ]; then
             ln -s /thirdparty .
           fi

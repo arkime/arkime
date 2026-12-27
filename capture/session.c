@@ -480,12 +480,15 @@ void arkime_session_flip_src_dst(ArkimeSession_t *session)
         FLIP_SWAP2(uint32_t, session->tcpData.tcpSeq);
         FLIP_SWAP2(uint32_t, session->tcpData.synAckSeq);
         FLIP_SWAP2(uint32_t, session->tcpData.synISN);
+        FLIP_SWAP2(uint32_t, session->tcpData.wndEnd);
+        FLIP_SWAP2(uint8_t, session->tcpData.wscale);
         FLIP_SWAP2(char, session->tcpData.tcpState);
         FLIP_SWAP(uint16_t, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_SRC_ZERO], session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_DST_ZERO]);
         FLIP_BITS(session->tcpData.synSeen);
         FLIP_BITS(session->tcpData.synAckSeen);
         FLIP_BITS(session->tcpData.synValidated);
         FLIP_BITS(session->tcpData.synAckValidated);
+        FLIP_BITS(session->tcpData.wndSeen);
 
         // Queued out of order packets cached their direction
         ArkimeTcpData_t *ftd;
@@ -1036,7 +1039,7 @@ void arkime_session_mid_save(ArkimeSession_t *session, uint32_t tv_sec)
 
     // Don't change saveTime if already closing
     if (!session->closingQ) {
-        session->saveTime = tv_sec + mProtocols[session->mProtocol].saveTimeout;
+        session->saveTime = (uint64_t)tv_sec + mProtocols[session->mProtocol].saveTimeout;
     }
 
     // The packet counts restart at 0, so take the packets already counted off the save limit

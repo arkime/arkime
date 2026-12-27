@@ -13,7 +13,7 @@
  * We size the hashtable assuming DEDUP_SLOT_FACTOR elements per
  * slot, but actually allow DEDUP_SIZE_FACTOR elements.
  *
- * Hash ip + tcp/udp hdr using keyed SipHash-1-3, or MD5 with -DDEDUP_USE_MD5.
+ * Hash ip + tcp/udp hdr + the start of the payload using keyed SipHash-1-3, or MD5 with -DDEDUP_USE_MD5.
  *
  * When dedup is enabled, arkime_dedup_should_drop is one of the
  * top CPU consumers at high packet rates. The ctrl array acts as
@@ -41,6 +41,8 @@ extern uint64_t                hashKey[2];
 #define DEDUP_SLOT_FACTOR   15
 // How many items in each hashtable we actually allow, must be less than 256 and more than DEDUP_SLOT_FACTOR
 #define DEDUP_SIZE_FACTOR   20
+// The most of a packet that is hashed, a packet with longer headers is never a duplicate
+#define DEDUP_MAX_HEADER_LEN 384
 
 LOCAL uint32_t              dedupSeconds;
 LOCAL uint32_t              dedupSlots;
@@ -67,7 +69,7 @@ int arkime_dedup_should_drop(const ArkimePacket_t *packet, int headerLen)
 {
     // Cap headerLen so the headerLen-derived copies below can't overflow the
     // fixed-size md[]/buf[] stack buffers
-    if (headerLen <= 0 || headerLen > 256) {
+    if (headerLen <= 0 || headerLen > DEDUP_MAX_HEADER_LEN) {
         return 0;
     }
 
@@ -85,7 +87,7 @@ int arkime_dedup_should_drop(const ArkimePacket_t *packet, int headerLen)
 
     uint32_t secondSlot = now % dedupSeconds;
 
-    // Create hash, headerLen should be length of ip & tcp/udp header
+    // Create hash, headerLen should be length of ip & tcp/udp header and any payload to include
     uint8_t md[16];
     const uint8_t *const ptr = packet->pkt + packet->ipOffset;
 
@@ -139,7 +141,7 @@ int arkime_dedup_should_drop(const ArkimePacket_t *packet, int headerLen)
     }
     MD5_Final(md, &ctx);
 #else
-    uint8_t buf[260];
+    uint8_t buf[DEDUP_MAX_HEADER_LEN + sizeof(prefix)];
     int     bufLen;
     if (prefix_len) {
         memcpy(buf, prefix, prefix_len);

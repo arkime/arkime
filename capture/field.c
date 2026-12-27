@@ -31,7 +31,8 @@ LOCAL HASH_VAR(e_, fieldsByExp, ArkimeFieldInfo_t, 307);
 
 LOCAL va_list empty_va_list;
 
-#define ARKIME_FIELD_MAX_ELEMENT_SIZE 16384
+// A byte that isn't valid UTF-8 is saved as 2, and Lucene rejects a document with a term over 32766 bytes
+#define ARKIME_FIELD_MAX_ELEMENT_SIZE 16383
 
 GHashTable *groupName2Num;
 
@@ -324,7 +325,9 @@ int arkime_field_define_text_full(const char *field, const char *text, int *shor
     }
 
     if (strstr(kind, "termfield") != 0 && strstr(db, "-term") != 0) {
-        LOGEXIT("ERROR - db field %s for %s should NOT end with -term in '%s' with Arkime 1.0", kind, db, text);
+        LOG("ERROR - db field %s for %s should NOT end with -term in '%s' with Arkime 1.0", kind, db, text);
+        g_strfreev(elements);
+        return -1;
     }
 
     char groupbuf[100];
@@ -376,6 +379,16 @@ int arkime_field_define_text_full(const char *field, const char *text, int *shor
 
     if (fake)
         flags |= ARKIME_FIELD_FLAG_FAKE;
+
+    // The definition can come from WISE or a tagger list, so running out of fields can't be fatal here
+    // Only look, arkime_field_by_exp_ignore_error would give a field from the db a position and a guessed type
+    ArkimeFieldInfo_t *info = 0;
+    HASH_FIND(d_, fieldsByDb, db, info);
+    if (!fake && (!info || info->pos == -1) && ARKIME_THREAD_ATOMIC_LOAD(config.maxDbField) + 1 >= config.minInternalField) {
+        LOG_RATE(60, "ERROR - Too many fields %d, ignoring field '%s'", config.maxDbField, field);
+        g_strfreev(elements);
+        return -1;
+    }
 
     int pos =  arkime_field_define(group, kind, field, friendly, db, help, type, flags, "category", category, "transform", transform, "aliases", aliases, (char *)NULL);
     g_strfreev(elements);
@@ -817,6 +830,7 @@ const char *arkime_field_string_add(int pos, ArkimeSession_t *session, const cha
             g_ptr_array_add(field->sarray, (char *)string);
             goto added;
         case ARKIME_FIELD_TYPE_STR_HASH:
+            // Not keyed, plugins look up s_hash in their own tables and the saved order must not be random
             hash = ARKIME_TYPE_ALLOC(ArkimeStringHashStd_t);
             HASH_INIT(s_, *hash, arkime_string_hash, arkime_string_ncmp);
             field->shash = hash;
@@ -828,7 +842,7 @@ const char *arkime_field_string_add(int pos, ArkimeSession_t *session, const cha
             HASH_ADD_HASH(s_, *hash, arkime_string_hash_len(hstring->str, hstring->len), hstring->str, hstring);
             goto added;
         case ARKIME_FIELD_TYPE_STR_GHASH:
-            field->ghash = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+            field->ghash = g_hash_table_new_full(arkime_string_hash_keyed, g_str_equal, g_free, NULL);
             g_hash_table_add(field->ghash, (gpointer)string);
             goto added;
         default:

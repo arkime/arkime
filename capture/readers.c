@@ -173,6 +173,14 @@ void arkime_readers_compile_bpf(const char *name, int dlt, int snaplen, const ch
     pcap_close(dead);
 }
 /******************************************************************************/
+// One bad file must not end a long running capture that reads files other people supply. A uri can
+// be one of many too, from a bucket or a queue.
+gboolean arkime_readers_skip_bad_file(const char *filename)
+{
+    return config.ignoreErrors || config.pcapMonitor || config.commandWait || config.commandSocket ||
+           (filename && strstr(filename, "://"));
+}
+/******************************************************************************/
 // Offline directory walks don't follow links unless asked, a dropped link could point anywhere
 gboolean arkime_readers_is_dir(const char *path, gboolean followLinks)
 {

@@ -16,6 +16,8 @@
 #define SSH_AUTH_DONE    0x08 // the login succeeded, or can't be told
 #define SSH_AUTH_SERVER  0x10 // authServer is from a key exchange reply
 
+#define SSH_VERSION_MAX 256 // RFC 4253 allows 255
+
 typedef struct {
     char       buf[2][MAX_SSH_BUFFER];
     int32_t    len[2];
@@ -35,4 +37,6 @@ typedef struct {
     uint16_t   failureLen;   // size of the server's first SSH_MSG_USERAUTH_FAILURE
     int8_t     listsWhich;   // side whose KEXINIT name-lists are held in lists, -1 none
     char      *lists[5];     // kex, host key, cipher, mac, compression (client to server)
+    char       line[2][SSH_VERSION_MAX]; // version line until all of it has been seen
+    int16_t    lineLen[2];               // -1 once past the version line
 } SSHInfo_t;

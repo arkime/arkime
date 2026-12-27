@@ -76,6 +76,8 @@ LOCAL int64_t tcp_sequence_diff(int64_t a, int64_t b)
 /******************************************************************************/
 // Mark this direction closed if the RST/FIN seq is near the expected seq, or seq can't be checked
 #define TCP_CLOSE_WINDOW 0x100000
+// How far past the window data can start, an ack can be seen after the data it allowed
+#define TCP_WINDOW_SLACK 0x40000
 LOCAL void tcp_close_check(ArkimeSession_t *session, int dir, uint32_t seq)
 {
     // Loss in this direction shows up as out of order here, or as the other side acking bytes never seen
@@ -276,6 +278,57 @@ LOCAL void tcp_session_free(ArkimeSession_t *session)
     }
 }
 /******************************************************************************/
+// The window scale of a syn or syn-ack, 0xff if it has none
+SUPPRESS_ALIGNMENT
+LOCAL uint8_t tcp_window_scale(const struct tcphdr *tcphdr)
+{
+    BSB bsb;
+    BSB_INIT(bsb, (uint8_t *)tcphdr + 20, 4 * tcphdr->th_off - 20);
+    while (BSB_REMAINING(bsb) > 0) {
+        uint8_t kind = 0, olen = 0;
+        BSB_IMPORT_u08(bsb, kind);
+        if (kind == 0)
+            break;
+        if (kind == 1)
+            continue;
+        BSB_IMPORT_u08(bsb, olen);
+        if (BSB_IS_ERROR(bsb) || olen < 2)
+            break;
+        if (kind == 3 && olen == 3) {
+            uint8_t scale = 0;
+            BSB_IMPORT_u08(bsb, scale);
+            return BSB_IS_ERROR(bsb) ? 0xff : MIN(scale, 14);
+        }
+        BSB_IMPORT_skip(bsb, olen - 2);
+    }
+    return 0xff;
+}
+/******************************************************************************/
+// Remember how far the other side may send, from this packet's ack and window
+SUPPRESS_ALIGNMENT
+LOCAL void tcp_window_update(ArkimeSession_t *session, const struct tcphdr *tcphdr, int dir)
+{
+    ArkimeTcpDataHead_t *const td = &session->tcpData;
+    const int other = dir ^ 1;
+
+    if (tcphdr->th_flags & TH_SYN)
+        td->wscale[dir] = tcp_window_scale(tcphdr);
+
+    // Without both syns the scale isn't known, so nothing is checked
+    if (session->synSet != 3 || !(tcphdr->th_flags & TH_ACK) || (tcphdr->th_flags & TH_RST))
+        return;
+
+    uint32_t win = ntohs(tcphdr->th_win);
+    if (!(tcphdr->th_flags & TH_SYN) && td->wscale[0] != 0xff && td->wscale[1] != 0xff)
+        win <<= td->wscale[dir];
+
+    const uint32_t end = ntohl(tcphdr->th_ack) + win;
+    if (!(td->wndSeen & (1 << other)) || tcp_sequence_diff(td->wndEnd[other], end) > 0) {
+        td->wndEnd[other] = end;
+        td->wndSeen |= 1 << other;
+    }
+}
+/******************************************************************************/
 SUPPRESS_ALIGNMENT
 LOCAL int tcp_packet_process(ArkimeSession_t *const session, ArkimePacket_t *const packet)
 {
@@ -296,6 +349,17 @@ LOCAL int tcp_packet_process(ArkimeSession_t *const session, ArkimePacket_t *con
 
     if (len < 0)
         return 1;
+
+    // The other side drops data past the window it gave, so it can't be what is parsed. Data that
+    // continues what was already seen is always fine, the acks could be what is missing.
+    // Before the flags below, a rule on them can flip the session's sides.
+    gboolean outOfWindow = FALSE;
+    if (!(tcphdr->th_flags & TH_SYN)) {
+        outOfWindow = len > 0 && (session->tcpData.wndSeen & (1 << packet->direction)) &&
+                      tcp_sequence_diff(session->tcpData.tcpSeq[packet->direction], seq) > 0 &&
+                      tcp_sequence_diff(session->tcpData.wndEnd[packet->direction], seq) > TCP_WINDOW_SLACK;
+        tcp_window_update(session, tcphdr, packet->direction);
+    }
 
     if (tcphdr->th_flags & TH_URG) {
         session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_URG]++;
@@ -399,6 +463,8 @@ LOCAL int tcp_packet_process(ArkimeSession_t *const session, ArkimePacket_t *con
             session->synSet |= (1 << packet->direction);
         }
 
+        tcp_window_update(session, tcphdr, packet->direction);
+
         if (len > 0 && !session->stopTCP)
             return tcp_syn_data(session, packet, tcphdr, seq + 1, len);
         return 1;
@@ -476,6 +542,11 @@ LOCAL int tcp_packet_process(ArkimeSession_t *const session, ArkimePacket_t *con
             if (ackOK && seqOK)
                 session->tcpData.synAckValidated |= (1 << packet->direction);
         }
+    }
+
+    if (outOfWindow) {
+        arkime_session_add_tag(session, "tcp-out-of-window");
+        return 1;
     }
 
     if (session->stopTCP)

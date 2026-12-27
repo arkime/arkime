@@ -341,10 +341,15 @@ LOCAL int ssh_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
     if (ssh->done || (ssh->newKeys & (1 << which)))
         return 0;
 
+    // The start of a line that was held as a version line turned out to be another line
+    if (ssh->lineLen[which] > 0 && ssh->lineLen[which] < 3 && remaining > 0 &&
+        memcmp(&"SSH"[ssh->lineLen[which]], data, MIN(remaining, 3 - ssh->lineLen[which])) != 0)
+        ssh->lineLen[which] = 0;
+
     // A server can send other lines before its version line (RFC 4253 4.2), skip them. A binary
     // packet starts with the high byte of its length, which is 0.
-    if ((ssh->versionSeen & (1 << which)) == 0 && ssh->len[which] == 0 && remaining > 0 && data[0] != 0 &&
-        (remaining < 3 || memcmp("SSH", data, 3) != 0)) {
+    if ((ssh->versionSeen & (1 << which)) == 0 && ssh->lineLen[which] == 0 && ssh->len[which] == 0 && remaining > 0 && data[0] != 0 &&
+        memcmp("SSH", data, MIN(remaining, 3)) != 0) {
         const char *version = arkime_memstr((const char *)data, remaining, "\nSSH-", 5);
         if (!version)
             return 0;
@@ -352,30 +357,42 @@ LOCAL int ssh_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         data = (const uint8_t *)version + 1;
     }
 
-    // Version handshake
-    if (remaining > 3 && memcmp("SSH", data, 3) == 0) {
-        const uint8_t *nl = memchr(data + 3, 0x0a, remaining - 3);
-        if (!nl)
+    // Version handshake, the line can be split across segments so hold it until all of it is here.
+    // Only a segment that can be its start is held.
+    if (ssh->lineLen[which] > 0 ||
+        (ssh->lineLen[which] == 0 && (remaining > 3 || ssh->len[which] == 0) && memcmp("SSH", data, MIN(remaining, 3)) == 0)) {
+        const int have = ssh->lineLen[which];
+        const int copy = MIN(remaining, SSH_VERSION_MAX - have);
+        char     *line = ssh->line[which];
+        memcpy(line + have, data, copy);
+
+        const char *nl = memchr(line + have, 0x0a, copy);
+        if (!nl) {
+            ssh->lineLen[which] = have + copy < SSH_VERSION_MAX ? have + copy : -1;
             return 0;
+        } else {
+            const int used = nl + 1 - line;
+            int len = used - 1;
+            if (line[len - 1] == 0x0d)
+                len--;
 
-        int len = nl - data;
-        if (data[len - 1] == 0x0d)
-            len--;
+            arkime_field_string_add_lower(verField, session, line, len);
+            arkime_field_string_add_lower(which == 0 ? verSrcField : verDstField, session, line, len);
 
-        arkime_field_string_add_lower(verField, session, (char *)data, len);
-        arkime_field_string_add_lower(which == 0 ? verSrcField : verDstField, session, (char *)data, len);
+            // Both sides send a version line, without a handshake to say which is the server wait for both
+            // A line without the - is one of the other lines, the version line is still to come
+            if (len > 4 && line[3] == '-')
+                ssh->versionSeen |= 1 << which;
+            ssh->lineLen[which] = (ssh->versionSeen & (1 << which)) ? -1 : 0;
+            if (ssh->versionSeen == 3 || ((ssh->versionSeen & 0x2) && ARKIME_SESSION_IS_SERVER(session, 1)))
+                arkime_session_confirm_protocol(session, "ssh");
 
-        // Both sides send a version line, without a handshake to say which is the server wait for both
-        if (len > 4 && data[3] == '-')
-            ssh->versionSeen |= 1 << which;
-        if (ssh->versionSeen == 3 || ((ssh->versionSeen & 0x2) && ARKIME_SESSION_IS_SERVER(session, 1)))
-            arkime_session_confirm_protocol(session, "ssh");
-
-        // The KEXINIT can follow the version line in the same segment
-        remaining -= nl + 1 - data;
-        data = nl + 1;
-        if (remaining <= 0)
-            return 0;
+            // The KEXINIT can follow the version line in the same segment
+            remaining -= used - have;
+            data += used - have;
+            if (remaining <= 0)
+                return 0;
+        }
     }
 
     // Actual messages

@@ -445,6 +445,75 @@
    "body" : {
     "@timestamp" : "SET",
     "client" : {
+     "bytes" : 0
+    },
+    "destination" : {
+     "bytes" : 0,
+     "ip" : "10.77.1.1",
+     "mac" : [
+      "02:00:00:00:77:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 0,
+     "port" : 0
+    },
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700000000017,
+    "ipProtocol" : 17,
+    "lastPacket" : 1700000000018,
+    "length" : 1,
+    "network" : {
+     "bytes" : 95,
+     "packets" : 2
+    },
+    "node" : "test",
+    "packetLen" : [
+     66,
+     61
+    ],
+    "packetPos" : [
+     1199,
+     1265
+    ],
+    "packetRange" : {
+     "gte" : 1700000000017,
+     "lte" : 1700000000018
+    },
+    "protocol" : [
+     "unknown-ip"
+    ],
+    "protocolCnt" : 1,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 95,
+     "ip" : "10.77.0.6",
+     "mac" : [
+      "02:00:00:00:77:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 2,
+     "port" : 0
+    },
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "totDataBytes" : 0
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
      "bytes" : 392
     },
     "destination" : {
@@ -2007,6 +2076,75 @@
    "body" : {
     "@timestamp" : "SET",
     "client" : {
+     "bytes" : 0
+    },
+    "destination" : {
+     "bytes" : 0,
+     "ip" : "fd77::1:1",
+     "mac" : [
+      "02:00:00:00:77:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 0,
+     "port" : 0
+    },
+    "ethertype" : 34525,
+    "fileId" : [],
+    "firstPacket" : 1700000000395,
+    "ipProtocol" : 17,
+    "lastPacket" : 1700000000396,
+    "length" : 1,
+    "network" : {
+     "bytes" : 151,
+     "packets" : 2
+    },
+    "node" : "test",
+    "packetLen" : [
+     94,
+     89
+    ],
+    "packetPos" : [
+     23706,
+     23800
+    ],
+    "packetRange" : {
+     "gte" : 1700000000395,
+     "lte" : 1700000000396
+    },
+    "protocol" : [
+     "unknown-ip"
+    ],
+    "protocolCnt" : 1,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 151,
+     "ip" : "fd77::6",
+     "mac" : [
+      "02:00:00:00:77:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 2,
+     "port" : 0
+    },
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "totDataBytes" : 0
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
      "bytes" : 56
     },
     "destination" : {
@@ -2269,6 +2407,158 @@
     ],
     "srcTTLCnt" : 1,
     "totDataBytes" : 56
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 0
+    },
+    "destination" : {
+     "bytes" : 0,
+     "ip" : "10.77.1.1",
+     "mac" : [
+      "02:00:00:00:77:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 0,
+     "port" : 0
+    },
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700000000412,
+    "ipProtocol" : 17,
+    "lastPacket" : 1700000000412,
+    "length" : 0,
+    "network" : {
+     "bytes" : 50,
+     "packets" : 1
+    },
+    "node" : "test",
+    "packetLen" : [
+     66
+    ],
+    "packetPos" : [
+     24995
+    ],
+    "packetRange" : {
+     "gte" : 1700000000412,
+     "lte" : 1700000000412
+    },
+    "protocol" : [
+     "unknown-ip"
+    ],
+    "protocolCnt" : 1,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 50,
+     "ip" : "10.77.0.14",
+     "mac" : [
+      "02:00:00:00:77:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 1,
+     "port" : 0
+    },
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "totDataBytes" : 0
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 0
+    },
+    "destination" : {
+     "bytes" : 0,
+     "ip" : "10.77.1.1",
+     "mac" : [
+      "02:00:00:00:77:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 0,
+     "port" : 0
+    },
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1700000000413,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700000000415,
+    "length" : 2,
+    "network" : {
+     "bytes" : 139,
+     "packets" : 3
+    },
+    "node" : "test",
+    "packetLen" : [
+     66,
+     66,
+     55
+    ],
+    "packetPos" : [
+     25061,
+     25127,
+     25193
+    ],
+    "packetRange" : {
+     "gte" : 1700000000413,
+     "lte" : 1700000000415
+    },
+    "protocol" : [
+     "unknown-ip"
+    ],
+    "protocolCnt" : 1,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 139,
+     "ip" : "10.77.0.14",
+     "mac" : [
+      "02:00:00:00:77:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 0
+    },
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpflags" : {
+     "ack" : 0,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 0,
+     "psh" : 0,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 0,
+     "syn-ack" : 0,
+     "urg" : 0
+    },
+    "totDataBytes" : 0
    },
    "header" : {
     "index" : {

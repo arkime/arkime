@@ -8,6 +8,9 @@
 #include "tls-cipher.h"
 #include "openssl/objects.h"
 
+// Real clients offer a few protocols
+#define TLS_MAX_ALPN 64
+
 extern ArkimeConfig_t        config;
 LOCAL  int                   hostField;
 LOCAL  int                   verField;
@@ -908,7 +911,7 @@ LOCAL uint32_t tls_process_client_hello_data(ArkimeSession_t *session, const uin
                     BSB_IMPORT_u16(bsb, llen);  // list len
                     BSB_SHRINK_REMAINING(bsb, llen);
                     gboolean first = TRUE;
-                    while (BSB_REMAINING(bsb) >= 2) {
+                    for (int numAlpn = 0; numAlpn < TLS_MAX_ALPN && BSB_REMAINING(bsb) >= 2; numAlpn++) {
                         uint8_t alen = 0;
                         BSB_IMPORT_u08(bsb, alen);  // len
                         const uint8_t *astr = NULL;

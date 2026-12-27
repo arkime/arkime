@@ -98,7 +98,7 @@ LOCAL void scrubspi_plugin_save(ArkimeSession_t *session, int UNUSED(final))
             break;
         case ARKIME_FIELD_TYPE_STR_GHASH: {
             GHashTableIter iter;
-            GHashTable    *ghash = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+            GHashTable    *ghash = g_hash_table_new_full(arkime_string_hash_keyed, g_str_equal, g_free, NULL);
             gpointer       ikey;
 
             g_hash_table_iter_init(&iter, session->fields[pos]->ghash);
