@@ -125,6 +125,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4623 arkstore keeps what each segment adds to a dashboard's aggregations, so a long time range loaded again only works out the new sessions
   - #4623 arkstoreCacheMB, 2048 by default, is the viewer's memory for all of arkstore's caches
   - #4625 A viewer using arkstore gives the memory of big searches back to the system on Linux, it could grow to several times arkstoreCacheMB
+  - #4648 With arkstore, dashboards and SPIGraph over many sessions load faster: SPIGraph reads the sessions once for all of its values, and top ip:port and uri lists, unique counts and percentiles use several threads
+  - #4648 With arkstore, a Sessions page sorted by a time or a number only reads the part of the time range its sessions can be in
   - #4623 capture won't start with arkstore and an hourly rotateIndex, set it to daily, weekly or monthly; hourly indices already in the store are still searched
 ## Contrib
   - #4610 tzsp_forwarder destinations can each have their own port, hostname:port, 37008 when left off

@@ -134,6 +134,40 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
     assert.deepEqual(byCount.buckets.map(x => [x.key, x.doc_count]), [[0, 2], [500, 2], [2500, 1]]);
   });
 
+  test('terms ordered by a distinct count give the same counts alone and beside another metric', async () => {
+    const s = make('distinct');
+    const docs = Array.from({ length: 300 }, (_, i) => ({
+      index: `u_sessions3-2612${21 + i % 3}`,
+      _id: `d${i}`,
+      firstPacket: T,
+      lastPacket: T,
+      node: `n${i % 7}`,
+      source: { ip: `10.0.0.${i % (3 + i % 7)}` },
+      tags: [`t${i % 5}`, `t${i % 11}`]
+    }));
+    for (let i = 0; i < 3; i++) { await s.writeSessions(docs.filter((_, n) => n % 3 === i), { refresh: true }); }
+    const expected = (values, field) => {
+      const sets = {};
+      for (const d of docs) { for (const v of new Set(values(d))) { sets[v] ??= new Set(); for (const x of field(d)) { sets[v].add(x); } } }
+      return Object.fromEntries(Object.entries(sets).map(([k, v]) => [k, v.size]));
+    };
+    const cases = [
+      ['node', 'source.ip', d => [d.node], d => [d.source.ip]],
+      ['tags', 'node', d => d.tags, d => [d.node]],
+      ['node', 'tags', d => [d.node], d => d.tags],
+      ['source.ip', 'tags', d => [d.source.ip], d => d.tags]
+    ];
+    for (const [field, of, values, counted] of cases) {
+      const ask = async (more) => (await s.searchSessions(IDX, { query: { match_all: {} }, size: 0, aggs: { a: { terms: { field, size: 50, order: [{ u: 'desc' }, { _count: 'desc' }] }, aggs: { u: { cardinality: { field: of } }, ...more } } } })).aggregations.a.buckets;
+      const alone = await ask({});
+      assert.deepEqual(Object.fromEntries(alone.map(b => [b.key, b.u.value])), expected(values, counted), `${field} by ${of}`);
+      const beside = await ask({ m: { max: { field: 'lastPacket' } } });
+      assert.deepEqual(beside.map(b => [b.key, b.doc_count, b.u.value]), alone.map(b => [b.key, b.doc_count, b.u.value]));
+    }
+    const none = (await s.searchSessions(IDX, { query: { match_all: {} }, size: 0, aggs: { a: { terms: { field: 'node', order: { u: 'desc' } }, aggs: { u: { cardinality: { field: 'http.host' } } } } } })).aggregations.a.buckets;
+    assert.deepEqual(new Set(none.map(b => b.u.value)), new Set([0]));
+  });
+
   test('checkWriteSessions fails on a directory that can\'t be written', { skip: process.getuid?.() === 0 && 'root writes anywhere' }, async () => {
     const s = make('ro');
     await s.checkWriteSessions();
@@ -240,6 +274,193 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
       const hits = (await all.searchSessions(IDX, { query: { match_all: {} }, size: 1, sort })).hits.hits;
       assert.ok(Array.isArray(hits[0].sort), JSON.stringify(sort));
     }
+  });
+
+  test('a sorted page has the same sessions whichever segments it reads', async () => {
+    const s = make('sorted');
+    const dayMs = 86400000;
+    let seed = 7;
+    const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+    const docs = [];
+    // two segments a day, sessions that began days before they ended, and fields that some sessions or whole days don't have
+    for (let part = 0; part < 16; part++) {
+      const d = part >> 1;
+      const batch = Array.from({ length: 40 }, (_, i) => {
+        const last = T + d * dayMs + rnd(dayMs);
+        return {
+          index: `u_sessions3-2612${21 + d}`,
+          _id: `p${String(part).padStart(2, '0')}-${i}`,
+          firstPacket: last - (rnd(10) ? rnd(60000) : rnd(4 * dayMs)),
+          lastPacket: last,
+          node: `n${rnd(3)}`,
+          few: rnd(4) + (d >> 1),
+          ...(d !== 3 && rnd(5) ? { mixed: d % 2 ? rnd(900) / 8 + d * 20 : rnd(100) + d * 20 } : {}),
+          ...(rnd(3) ? { list: Array.from({ length: 1 + rnd(3) }, () => rnd(500) - d * 60) } : {})
+        };
+      });
+      docs.push(...batch);
+      await s.writeSessions(batch, { refresh: true });
+    }
+    // the newest start of the newest day, deleted
+    const gone = docs.filter(x => x.index === 'u_sessions3-261228').sort((a, b) => b.firstPacket - a.firstPacket)[0]._id;
+    await s.deleteDocument('u_sessions3-261228', gone);
+
+    const queries = [
+      [{ match_all: {} }, () => true],
+      [{ range: { lastPacket: { gte: T + 1.5 * dayMs, lte: T + 5.2 * dayMs } } }, x => x.lastPacket >= T + 1.5 * dayMs && x.lastPacket <= T + 5.2 * dayMs],
+      [{ bool: { filter: [{ range: { firstPacket: { gte: T } } }, { term: { node: 'n1' } }] } }, x => x.firstPacket >= T && x.node === 'n1'],
+      [{ range: { few: { gte: 6 } } }, x => x.few >= 6]
+    ];
+    for (const field of ['firstPacket', 'lastPacket', 'few', 'mixed', 'list', 'node', 'nothere']) {
+      for (const order of ['asc', 'desc']) {
+        const pick = order === 'asc' ? Math.min : Math.max;
+        const value = (x) => Array.isArray(x[field]) ? pick(...x[field]) : x[field];
+        const cmp = (a, b) => {
+          const [x, y] = [value(a), value(b)];
+          if (x === y) { return a._id < b._id ? -1 : 1; }
+          if (x === undefined || y === undefined) { return x === undefined ? 1 : -1; }
+          return (x < y ? -1 : 1) * (order === 'asc' ? 1 : -1);
+        };
+        for (const [q, match] of queries) {
+          const want = docs.filter(x => x._id !== gone && match(x)).sort(cmp);
+          for (const [from, size] of [[0, 1], [0, 10], [35, 50], [0, 1000]]) {
+            const what = JSON.stringify({ field, order, q, from, size });
+            const page = await s.searchSessions(IDX, { query: q, from, size, sort: [{ [field]: order }, { _id: 'asc' }] });
+            assert.equal(page.hits.total, want.length, what);
+            assert.deepEqual(page.hits.hits.map(h => h._id), want.slice(from, from + size).map(x => x._id), what);
+            // equal values can be in any order without the _id
+            const alone = await s.searchSessions(IDX, { query: q, from, size, sort: [{ [field]: order }] });
+            assert.deepEqual(alone.hits.hits.map(h => h.sort[0] ?? undefined), want.slice(from, from + size).map(value), what);
+          }
+        }
+      }
+    }
+  });
+
+  test('a page sorted by time reads only the days that can be on it', async () => {
+    const w = make('sortreads');
+    const dayMs = 86400000;
+    for (let d = 0; d < 6; d++) {
+      await w.writeSessions(Array.from({ length: 20 }, (_, i) => {
+        const t = T + d * dayMs + i * 60000;
+        return { index: `u_sessions3-2612${21 + d}`, _id: `d${d}-${i}`, firstPacket: t - 1000, lastPacket: t, node: 'test' };
+      }), { refresh: true });
+    }
+    await w.close();
+
+    const days = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => `u_sessions3-2612${21 + from + i}`);
+    for (const [sort, size, query, read] of [
+      [{ firstPacket: 'desc' }, 10, { match_all: {} }, days(5, 5)],
+      [{ lastPacket: 'desc' }, 10, { match_all: {} }, days(5, 5)],
+      [{ firstPacket: 'desc' }, 30, { match_all: {} }, days(4, 5)],
+      [{ firstPacket: 'asc' }, 10, { match_all: {} }, days(0, 0)],
+      [{ lastPacket: 'asc' }, 30, { match_all: {} }, days(0, 1)],
+      [{ firstPacket: 'desc' }, 10, { range: { lastPacket: { lt: T + 3 * dayMs } } }, days(2, 2)],
+      [{ firstPacket: 'desc' }, 1000, { match_all: {} }, days(0, 5)]
+    ]) {
+      // opened again, with no column read yet
+      const s = make('sortreads');
+      const { hits } = await s.searchSessions(IDX, { query, size, sort, _source: ['node'] });
+      assert.ok(hits.hits.length === Math.min(size, hits.total));
+      const held = (await s.adminTables()).filter(t => t.memory > 0).map(t => t.id).sort();
+      assert.deepEqual(held, read, JSON.stringify({ sort, size, query }));
+      await s.close();
+    }
+  });
+
+  test('searches answered together say what each does by itself', async () => {
+    const dayMs = 86400000;
+    let seed = 11;
+    const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+    const docs = [];
+    for (let part = 0; part < 9; part++) {
+      const d = Math.floor(part / 2);
+      docs.push(Array.from({ length: 60 }, (_, i) => {
+        const last = T + d * dayMs + rnd(dayMs);
+        return {
+          index: `u_sessions3-2612${21 + d}`,
+          _id: `p${part}-${i}`,
+          firstPacket: last - rnd(3 * 3600000),
+          lastPacket: last,
+          node: `n${rnd(3)}`,
+          'source.ip': rnd(4) ? `10.0.0.${rnd(6)}` : `fd00::${1 + rnd(3)}`,
+          'destination.ip': `10.0.1.${rnd(3)}`,
+          'destination.port': [53, 80, 443][rnd(3)],
+          'network.bytes': rnd(5000),
+          'source.packets': rnd(40),
+          // a metric some sessions, and one segment, don't have
+          ...(part !== 4 && rnd(5) ? { initRTT: rnd(300) } : {}),
+          ...(rnd(3) ? { tags: Array.from({ length: 1 + rnd(3) }, () => `t${rnd(5)}`) } : {})
+        };
+      }));
+    }
+    // the same sessions in two stores, as a store's caches would answer one way with what the other left. One is searched
+    // together and the other one at a time
+    const stores = [make('together'), make('apart')];
+    for (const s of stores) {
+      for (const batch of docs) { await s.writeSessions(batch, { refresh: true }); }
+      // changed by the viewer after it was written
+      for (const id of ['p0-1', 'p5-2']) { await s.addTagsToSession(docs[Number(id[1])][Number(id[3])].index, id, ['t0', 'late']); }
+      await s.deleteDocument(docs[2][3].index, docs[2][3]._id);
+    }
+    const [together, apart] = stores;
+    const finished = async () => (await together.adminStats()).searches.finished;
+    const live = docs.flat().filter(d => d._id !== docs[2][3]._id);
+
+    const sums = { 'network.bytes': { sum: { field: 'network.bytes' } }, 'source.packets': { sum: { field: 'source.packets' } } };
+    const allAggs = {
+      graph: { dbHisto: { histogram: { field: 'lastPacket', interval: 3600000, min_doc_count: 1 }, aggregations: sums } },
+      packets: { dbHisto: { histogram: { field: 'packetRange', interval: 3600000, min_doc_count: 1 }, aggregations: sums } },
+      map: { mapG1: { terms: { field: 'node', size: 10 } }, ips: { cardinality: { field: 'destination.ip' } }, rtt: { avg: { field: 'initRTT' } } },
+      filled: { dbHisto: { histogram: { field: 'lastPacket', interval: 6 * 3600000 } } },
+      // not one the segment cache does, so these are searched one at a time
+      percentile: { dbHisto: { histogram: { field: 'lastPacket', interval: 3600000, min_doc_count: 1 } }, p: { percentiles: { field: 'network.bytes', percents: [95] } } }
+    };
+    const values = {
+      'source.ip': ['10.0.0.1', '10.0.0.2', 'fd00::1', '10.0.0.5', '192.0.2.1'],
+      node: ['n0', 'n1', 'n2', 'nothere'],
+      tags: ['t0', 't1', 'late'],
+      'destination.port': [53, 443]
+    };
+    const ranges = [
+      [{ match_all: {} }, () => true],
+      [{ range: { lastPacket: { gte: T + dayMs * 0.3, lte: T + dayMs * 3.4 } } }, d => d.lastPacket >= T + dayMs * 0.3 && d.lastPacket <= T + dayMs * 3.4]
+    ];
+    for (const [kind, aggregations] of Object.entries(allAggs)) {
+      for (const [range, inRange] of ranges) {
+        for (const [field, list] of Object.entries(values)) {
+          const queries = list.map(v => ({ size: 0, query: { bool: { filter: [range, { term: { [field]: v } }] } }, aggregations }));
+          const what = `${kind} ${field} ${JSON.stringify(range)}`;
+          const searched = await finished();
+          const { responses } = (await together.msearchSessions(IDX, queries.map(q => JSON.stringify(q)))).body;
+          assert.equal(await finished() - searched, kind === 'percentile' ? list.length : 1, what);
+          for (let i = 0; i < list.length; i++) {
+            const want = await apart.searchSessions(IDX, queries[i]);
+            assert.deepEqual(responses[i], want, `${what} ${list[i]}`);
+            if (field === 'tags') { continue; }
+            assert.equal(want.hits.total, live.filter(d => inRange(d) && d[field] === list[i]).length, `${what} ${list[i]}`);
+          }
+          // again, from what was kept
+          assert.deepEqual((await together.msearchSessions(IDX, queries)).body.responses, responses, what);
+        }
+      }
+    }
+
+    // two filters a value, as ip.dst:port has, and more values than are answered at once
+    const pairs = [0, 1, 2].flatMap(ip => [53, 80, 443].map(port => ({ size: 0, query: { bool: { filter: [{ term: { 'destination.ip': `10.0.1.${ip}` } }, { term: { 'destination.port': port } }] } }, aggregations: allAggs.graph })));
+    const many = [...pairs, ...Array.from({ length: 230 }, (_, i) => ({ size: 0, query: { bool: { filter: [{ range: { 'network.bytes': { gte: i * 20 } } }] } }, aggregations: allAggs.graph }))];
+    const got = (await together.msearchSessions(IDX, many)).body.responses;
+    assert.equal(got.length, many.length);
+    for (let i = 0; i < many.length; i += i < pairs.length ? 1 : 23) { assert.deepEqual(got[i], await apart.searchSessions(IDX, many[i]), JSON.stringify(many[i].query)); }
+
+    // different aggregations, or ones that want sessions, aren't put together
+    const mixed = [{ size: 0, aggregations: allAggs.graph }, { size: 0, aggregations: allAggs.map }];
+    const hits = [{ size: 2, sort: [{ lastPacket: 'desc' }], query: { term: { node: 'n0' } }, aggregations: allAggs.map }, { size: 2, sort: [{ lastPacket: 'desc' }], query: { term: { node: 'n1' } }, aggregations: allAggs.map }];
+    for (const queries of [mixed, hits]) {
+      const { responses } = (await together.msearchSessions(IDX, queries)).body;
+      for (let i = 0; i < 2; i++) { assert.deepEqual(responses[i], await apart.searchSessions(IDX, queries[i])); }
+    }
+    await assert.rejects(together.msearchSessions(IDX, [1, 2].map(() => ({ size: 0, query: { regexp: { node: 'x'.repeat(2000) } }, aggregations: allAggs.graph }))), /regexp/);
   });
 
   test('a segment file in another format fails the search instead of leaving its sessions out', async () => {

@@ -44,7 +44,7 @@ typedef struct {
     int        withDeleted; // the request's "deleted": true, deleted docs match too (a sync asking which ids it has)
     int        ovWasStale; // and one was used
     const uint8_t *need;  // the segments whose rows the search needs, the segment cache has the others', NULL for every one
-    int        snapped;   // how many times ctx_snap ran, the segments found before the last are gone
+    int        partHits, partMisses;   // the segment cache's at the last look, one that waited looks more than once
     GHashTable *srcWant;  // a name -> whether _source wants it, each name's patterns matched once per search
 } Ctx;
 
@@ -1000,6 +1000,29 @@ LOCAL uint64_t match_rows(Seg *s, Col *c, const Matcher *m)
     }
     return n;
 }
+// scan_col for a one value column and a range of codes, one value's say: a word of rows at a time without a branch
+LOCAL void scan_range(const Col *c, uint32_t lo, uint32_t hi, uint32_t rows, Bits out)
+{
+    const uint64_t *p = c->codes, mask = c->w == 64 ? ~0ULL : (1ULL << c->w) - 1;
+    // code 0 is no value
+    const uint64_t first = (uint64_t)lo + 1, n = hi - lo;
+    // the rows whose code can be read with the word after the one it starts in, the rest are read one by one
+    uint64_t words = c->cRaw / 8, safe = words > 1 ? (words - 1) * 64 / c->w : 0;
+    if (safe > rows) safe = rows;
+    safe &= ~63ULL;
+    uint64_t bit = 0;
+    for (uint64_t r = 0; r < safe; r += 64) {
+        uint64_t x = 0;
+        for (int i = 0; i < 64; i++, bit += c->w) {
+            unsigned shift = bit & 63;
+            uint64_t v = ((p[bit >> 6] >> shift) | ((p[(bit >> 6) + 1] << 1) << (63 - shift))) & mask;
+            x |= (uint64_t)(v - first < n) << i;
+        }
+        out[r >> 6] |= x;
+    }
+    for (uint32_t r = safe; r < rows; r++)
+        if (bp_get(p, c->w, r) - first < n) bits_set(out, r);
+}
 // Only the rows in mask when it's given: an AND's later terms once its earlier ones left few rows
 LOCAL void scan_col(Seg *s, Col *c, const Matcher *m, Bits out, Bits mask)
 {
@@ -1042,7 +1065,10 @@ LOCAL void scan_col(Seg *s, Col *c, const Matcher *m, Bits out, Bits mask)
         return;
     }
     if (!(c->flags & CF_MULTI)) {
-        if (m->kind == M_RANGE && m->lo >= m->hi) return;
+        if (m->kind == M_RANGE) {
+            if (m->lo < m->hi && c->w) scan_range(c, m->lo, m->hi, rows, out);
+            return;
+        }
         for (uint32_t r = 0; r < rows; r++) {
             uint64_t v = bp_get(c->codes, c->w, r);
             if (v && m_test(m, v - 1)) bits_set(out, r);
@@ -2014,15 +2040,69 @@ typedef struct {
     pthread_cond_t  *cond;
     int             *left;
 } LoadTask;
-static GThreadPool *loadPool, *pairPool, *evalPool, *cardPool, *bucketPool, *nestPool, *partPool;
+static GThreadPool *loadPool, *pairPool, *evalPool, *bucketPool, *nestPool, *parPool;
 static int          loadThreads = 8;
 void arkstore_load_threads(int n)
 {
     if (n < 1) n = 1;
     loadThreads = n;
-    GThreadPool *pools[7] = {loadPool, pairPool, evalPool, cardPool, bucketPool, nestPool, partPool};
-    for (int i = 0; i < 7; i++)
+    GThreadPool *pools[6] = {loadPool, pairPool, evalPool, bucketPool, nestPool, parPool};
+    for (int i = 0; i < 6; i++)
         if (pools[i]) g_thread_pool_set_max_threads(pools[i], n, NULL);
+}
+// fn(arg, i) for each i under n, by this thread and what the pool has free of loadThreads - 1 others. Returns when all are
+// done; a helper that only gets a thread later finds nothing left, and by then arg can be gone.
+typedef struct {
+    void          (*fn)(void *arg, int i);
+    void           *arg;
+    int             n, next, done, refs;
+    pthread_mutex_t lock;
+    pthread_cond_t  cond;
+} ParJob;
+LOCAL void par_work(ParJob *j)
+{
+    int i;
+    while ((i = __atomic_fetch_add(&j->next, 1, __ATOMIC_RELAXED)) < j->n) {
+        j->fn(j->arg, i);
+        pthread_mutex_lock(&j->lock);
+        if (++j->done == j->n) pthread_cond_signal(&j->cond);
+        pthread_mutex_unlock(&j->lock);
+    }
+}
+LOCAL void par_unref(ParJob *j)
+{
+    if (__atomic_sub_fetch(&j->refs, 1, __ATOMIC_ACQ_REL)) return;
+    pthread_mutex_destroy(&j->lock);
+    pthread_cond_destroy(&j->cond);
+    free(j);
+}
+LOCAL void par_task(gpointer data, gpointer user)
+{
+    (void)user;
+    par_work(data);
+    par_unref(data);
+}
+LOCAL void par_run(void (*fn)(void *arg, int i), void *arg, int n)
+{
+    int helpers = (n < loadThreads ? n : loadThreads) - 1;
+    if (helpers < 1) {
+        for (int i = 0; i < n; i++) fn(arg, i);
+        return;
+    }
+    static pthread_mutex_t poolLock = PTHREAD_MUTEX_INITIALIZER;
+    pthread_mutex_lock(&poolLock);
+    if (!parPool) parPool = g_thread_pool_new(par_task, NULL, loadThreads, FALSE, NULL);
+    pthread_mutex_unlock(&poolLock);
+    ParJob *j = calloc(1, sizeof(ParJob));
+    *j = (ParJob){.fn = fn, .arg = arg, .n = n, .refs = helpers + 1};
+    pthread_mutex_init(&j->lock, NULL);
+    pthread_cond_init(&j->cond, NULL);
+    for (int i = 0; i < helpers; i++) g_thread_pool_push(parPool, j, NULL);
+    par_work(j);
+    pthread_mutex_lock(&j->lock);
+    while (j->done < n) pthread_cond_wait(&j->cond, &j->lock);
+    pthread_mutex_unlock(&j->lock);
+    par_unref(j);
 }
 LOCAL void load_task(gpointer data, gpointer user)
 {
@@ -2442,15 +2522,18 @@ LOCAL int cand_cmp_codes(const SortCtx *sc, const Cand *a, const Cand *b)
     }
     return a->row < b->row ? -1 : a->row > b->row;
 }
+// Below 0 when x comes before y, a missing value (no type) after every other either way
+LOCAL int sort_cmp(const TVal *x, const TVal *y, int desc)
+{
+    if (!x->t || !y->t) return !x->t - !y->t;
+    int c = tval_cmp(x, y);
+    return desc ? -c : c;
+}
 LOCAL int cand_cmp_vals(const SortCtx *sc, const Cand *a, const Cand *b)
 {
     for (int i = 0; i < sc->nkeys; i++) {
-        const TVal *x = &a->v[i], *y = &b->v[i];
-        if (!x->t && !y->t) continue;
-        if (!x->t) return 1;
-        if (!y->t) return -1;
-        int c = tval_cmp(x, y);
-        if (c) return sc->keys[i].desc ? -c : c;
+        int c = sort_cmp(&a->v[i], &b->v[i], sc->keys[i].desc);
+        if (c) return c;
     }
     if (a->sr != b->sr) return a->sr < b->sr ? -1 : 1;
     return a->row < b->row ? -1 : a->row > b->row;
@@ -2501,6 +2584,116 @@ LOCAL int qs_vals(const void *a, const void *b)
     return cand_cmp_vals(qsortCtx, a, b);
 }
 static pthread_mutex_t qsortLock = PTHREAD_MUTEX_INITIALIZER;
+LOCAL void cands_sort(SortCtx *sc, GArray *cands)
+{
+    pthread_mutex_lock(&qsortLock);
+    qsortCtx = sc;
+    qsort(cands->data, cands->len, sizeof(Cand), qs_vals);
+    pthread_mutex_unlock(&qsortLock);
+}
+// A segment and the first and last values its rows can have for the sort's first key, from the column's min and max in
+// the footer. known is 0 when only reading the column tells, a keyword's or an ip's. One with no values has no types.
+typedef struct {
+    int  si;
+    int  known;
+    TVal first, last;
+} SortSeg;
+LOCAL SortSeg sort_seg(Seg *s, int si, const SortKey *key)
+{
+    SortSeg ss = {.si = si, .known = 1};
+    Col *c = seg_col(s, key->field);
+    if (!c || !c->ndict) return ss;
+    if (!is_numeric(c)) {
+        ss.known = 0;
+        return ss;
+    }
+    TVal mn = {0}, mx = {0};
+    if (c->type == T_DBL) {
+        mn.t = mx.t = 'D';
+        mn.d = c->minD;
+        mx.d = c->maxD;
+    } else {
+        mn.t = mx.t = c->type == T_BOOL ? 'B' : 'N';
+        mn.d = mn.i = c->minI;
+        mx.d = mx.i = c->maxI;
+    }
+    ss.first = key->desc ? mx : mn;
+    ss.last = key->desc ? mn : mx;
+    return ss;
+}
+// The segments only reading tells about, then those with the best first value
+LOCAL int sort_seg_cmp(gconstpointer a, gconstpointer b, gpointer desc)
+{
+    const SortSeg *x = a, *y = b;
+    if (x->known != y->known) return x->known - y->known;
+    int c = x->known ? sort_cmp(&x->first, &y->first, GPOINTER_TO_INT(desc)) : 0;
+    return c ? c : x->si - y->si;
+}
+// The best k matching rows by the sort, and some that aren't, into cands. The segments go best first, so once k rows come
+// before the first value of the next one, neither it nor the ones after it can have a hit and they aren't read.
+LOCAL void sorted_hits(Ctx *ctx, SortCtx *sc, Bits *bits, uint64_t k, GArray *cands)
+{
+    const int desc = sc->keys[0].desc;
+    const int lastPacketDesc = sc->nkeys == 1 && desc && strcmp(sc->keys[0].field, "lastPacket") == 0;
+    GArray *order = g_array_new(FALSE, FALSE, sizeof(SortSeg));
+    for (int si = 0; si < ctx->nsr; si++) {
+        if (!bits[si]) continue;
+        SortSeg ss = sort_seg(ctx->srs[si].s, si, &sc->keys[0]);
+        g_array_append_val(order, ss);
+    }
+    g_array_sort_with_data(order, sort_seg_cmp, GINT_TO_POINTER(desc));
+    for (guint o = 0; o < order->len && ctx_live(ctx); o++) {
+        const SortSeg *ss = &g_array_index(order, SortSeg, o);
+        if (ss->known && cands->len >= k) {
+            uint64_t before = 0;
+            for (guint i = 0; i < cands->len && before < k; i++)
+                before += sort_cmp(&g_array_index(cands, Cand, i).v[0], &ss->first, desc) < 0;
+            if (before >= k) break;
+        }
+        SR *sr = &ctx->srs[ss->si];
+        Seg *s = sr->s;
+        for (int i = 0; i < sc->nkeys; i++) {
+            sc->cols[i] = seg_col(s, sc->keys[i].field);
+            if (sc->cols[i] && (!seg_load_col(s, sc->cols[i]) || !seg_load_dict(s, sc->cols[i]))) sc->cols[i] = NULL;
+        }
+        // The segment's best k by codes, then their values to merge with the other segments
+        uint64_t n = bits_count(bits[ss->si], s->rows);
+        Cand *heap = malloc(sizeof(Cand) * (k < n ? k : n));
+        int hn = 0;
+        FOR_BITS(bits[ss->si], s->rows, row) {
+            Cand cd = {.sr = sr, .row = row};
+            cand_codes(ctx, sc, &cd);
+            if ((uint64_t)hn < k) {
+                heap[hn] = cd;
+                heap_up(sc, heap, hn++);
+                // rows are newest first, the first k are the best k
+                if (lastPacketDesc && (uint64_t)hn == k) goto heapDone;
+            } else if (cand_cmp_codes(sc, &cd, &heap[0]) < 0) {
+                heap[0] = cd;
+                heap_down(sc, heap, hn, 0);
+            }
+        }
+heapDone:
+        for (int i = 0; i < hn; i++) {
+            for (int j = 0; j < sc->nkeys; j++) {
+                if (heap[i].code[j] == UINT32_MAX || !sc->cols[j]) heap[i].v[j].t = 0;
+                else tval(s, sc->cols[j], heap[i].code[j], &heap[i].v[j]);
+                // a copy, the segment's dictionary may be freed before the hits are merged
+                if (heap[i].v[j].t == 'S') heap[i].v[j].s = arena_strndup(&ctx->a, heap[i].v[j].s, heap[i].v[j].len);
+            }
+        }
+        g_array_append_vals(cands, heap, hn);
+        free(heap);
+        // only the best k across the segments can be hits, so the list stays near k however many segments match
+        if (cands->len > 2 * k + 1024) {
+            cands_sort(sc, cands);
+            g_array_set_size(cands, k);
+        }
+        seg_done(ctx, sr);
+    }
+    g_array_free(order, TRUE);
+    if (cands->len) cands_sort(sc, cands);
+}
 
 /******************************************************************************/
 // _source
@@ -2732,6 +2925,8 @@ LOCAL void write_hit(Ctx *ctx, SR *sr, uint32_t row, const CJ *srcSpec, const Ca
 LOCAL void run_aggs(Ctx *ctx, const CJ *aggs, Bits *parent, CBuf *out);
 LOCAL void run_aggs_hint(Ctx *ctx, const CJ *aggs, Bits *parent, GArray **hint, CBuf *out);
 LOCAL int metrics_ok(Ctx *ctx, const CJ *subs);
+LOCAL CBuf *metrics_rows_all(Ctx *ctx, const CJ *subs, GPtrArray *list);
+LOCAL void metrics_rows_free(CBuf *out, guint n);
 LOCAL void metrics_rows_out(Ctx *ctx, const CJ *subs, GArray **rows, int nr, CBuf *out);
 
 LOCAL const CJ *sub_aggs(const CJ *agg)
@@ -3713,10 +3908,112 @@ LOCAL void ssubs_json(const SSubs *ss, const SubAcc *acc, CBuf *o)
     }
 }
 /******************************************************************************/
+// One segment's part of terms_rows_ex for the keys of a field, or both ip fields
+LOCAL void rows_seg(Ctx *ctx, const GPtrArray *list, const char *field, int special, Bits *parent, SSubs *ss, int si, uint32_t *codes)
+{
+    Seg *s = ctx->srs[si].s;
+    const char *fields[2] = {field, special == SPECIAL_IP_BOTH ? "destination.ip" : NULL};
+    if (special == SPECIAL_IP_BOTH) fields[0] = "source.ip";
+    Col *cols[2] = {NULL, NULL};
+    int32_t *cb[2] = {NULL, NULL};
+    for (int f = 0; f < 2; f++) {
+        if (!fields[f]) continue;
+        Col *c = seg_col(s, fields[f]);
+        if (!c || c->type == T_RAW || !seg_load_col(s, c) || !seg_load_dict(s, c)) continue;
+        cols[f] = c;
+        cb[f] = malloc(sizeof(int32_t) * (c->ndict + 1));
+        memset(cb[f], 0xff, sizeof(int32_t) * (c->ndict + 1));
+        for (guint i = 0; i < list->len; i++) {
+            Bucket *b = g_ptr_array_index(list, i);
+            TVal v;
+            key_tval(b->key, &v);
+            uint32_t lo, hi;
+            if (!tval_codes(s, c, &v, &lo, &hi)) continue;
+            for (uint32_t code = lo; code < hi; code++) cb[f][code] = i;
+        }
+    }
+    if ((cols[0] || cols[1]) && !ss) {
+        // each bucket's rows gathered here, then put in the bucket in one copy
+        RowVec *rv = calloc(list->len, sizeof(RowVec));
+        FOR_BITS(parent[si], s->rows, r) {
+            for (int f = 0; f < 2; f++) {
+                if (!cols[f]) continue;
+                int ia, pr;
+                uint32_t n = col_row(cols[f], r, codes, MAX_ROW_VALUES, &ia, &pr);
+                for (uint32_t k = 0; k < n; k++) {
+                    int32_t i = cb[f][codes[k]];
+                    if (i >= 0) rowvec_add(&rv[i], r);
+                }
+            }
+        }
+        for (guint i = 0; i < list->len; i++) {
+            if (!rv[i].n) continue;
+            Bucket *b = g_ptr_array_index(list, i);
+            if (!b->rows) {
+                b->nr = ctx->nsr;
+                b->rows = g_new0(GArray *, ctx->nsr);
+            }
+            if (!b->rows[si]) b->rows[si] = g_array_sized_new(FALSE, FALSE, sizeof(uint32_t), rv[i].n);
+            g_array_append_vals(b->rows[si], rv[i].v, rv[i].n);
+            free(rv[i].v);
+        }
+        free(rv);
+    } else if (cols[0] || cols[1]) {
+        FOR_BITS(parent[si], s->rows, r) {
+            for (int f = 0; f < 2; f++) {
+                if (!cols[f]) continue;
+                int ia, pr;
+                uint32_t n = col_row(cols[f], r, codes, MAX_ROW_VALUES, &ia, &pr);
+                for (uint32_t k = 0; k < n; k++) {
+                    int32_t i = cb[f][codes[k]];
+                    if (i >= 0) bucket_hit(ss, g_ptr_array_index(list, i), ctx->nsr, si, r);
+                }
+            }
+        }
+    }
+    free(cb[0]);
+    free(cb[1]);
+}
+typedef struct {
+    Ctx             *ctx;
+    const GPtrArray *list;
+    const char      *field;
+    int              special;
+    Bits            *parent;
+    int              first;     // the segments done now
+} RowsWork;
+LOCAL void rows_work(void *arg, int i)
+{
+    RowsWork *w = arg;
+    int si = w->first + i;
+    if (!w->parent[si]) return;
+    uint32_t *codes = malloc(sizeof(uint32_t) * MAX_ROW_VALUES);
+    rows_seg(w->ctx, w->list, w->field, w->special, w->parent, NULL, si, codes);
+    free(codes);
+}
+/******************************************************************************/
 // One pass over each segment that gives the top buckets their rows
 // ss, when given, keeps the buckets' simple sub metrics instead of their rows
 LOCAL void terms_rows_ex(Ctx *ctx, GPtrArray *list, const char *field, int special, Bits *parent, SSubs *ss)
 {
+    uint64_t rows = 0;
+    for (guint i = 0; i < list->len; i++) rows += ((Bucket *)g_ptr_array_index(list, i))->count;
+    if (!ss && (special == SPECIAL_NONE || special == SPECIAL_IP_BOTH) && !ctx->inTask && loadThreads > 1 && rows >= 100000) {
+        // a few segments at once, each fills only its own place in the buckets
+        for (guint i = 0; i < list->len; i++) {
+            Bucket *b = g_ptr_array_index(list, i);
+            if (b->rows) continue;
+            b->nr = ctx->nsr;
+            b->rows = g_new0(GArray *, ctx->nsr);
+        }
+        RowsWork w = {.ctx = ctx, .list = list, .field = field, .special = special, .parent = parent};
+        for (int n; w.first < ctx->nsr && ctx_live(ctx); w.first += n) {
+            n = ctx->nsr - w.first < loadThreads ? ctx->nsr - w.first : loadThreads;
+            par_run(rows_work, &w, n);
+            for (int i = 0; i < n; i++) seg_done(ctx, &ctx->srs[w.first + i]);
+        }
+        return;
+    }
     for (int si = 0; si < ctx->nsr && ctx_live(ctx); seg_done(ctx, &ctx->srs[si]), si++) {
         SR *sr = &ctx->srs[si];
         Seg *s = sr->s;
@@ -3832,67 +4129,7 @@ LOCAL void terms_rows_ex(Ctx *ctx, GPtrArray *list, const char *field, int speci
             g_hash_table_destroy(idx);
             continue;
         }
-        const char *fields[2] = {field, special == SPECIAL_IP_BOTH ? "destination.ip" : NULL};
-        if (special == SPECIAL_IP_BOTH) fields[0] = "source.ip";
-        Col *cols[2] = {NULL, NULL};
-        int32_t *cb[2] = {NULL, NULL};
-        for (int f = 0; f < 2; f++) {
-            if (!fields[f]) continue;
-            Col *c = seg_col(s, fields[f]);
-            if (!c || c->type == T_RAW || !seg_load_col(s, c) || !seg_load_dict(s, c)) continue;
-            cols[f] = c;
-            cb[f] = malloc(sizeof(int32_t) * (c->ndict + 1));
-            memset(cb[f], 0xff, sizeof(int32_t) * (c->ndict + 1));
-            for (guint i = 0; i < list->len; i++) {
-                Bucket *b = g_ptr_array_index(list, i);
-                TVal v;
-                key_tval(b->key, &v);
-                uint32_t lo, hi;
-                if (!tval_codes(s, c, &v, &lo, &hi)) continue;
-                for (uint32_t code = lo; code < hi; code++) cb[f][code] = i;
-            }
-        }
-        if ((cols[0] || cols[1]) && !ss) {
-            // each bucket's rows gathered here, then put in the bucket in one copy
-            RowVec *rv = calloc(list->len, sizeof(RowVec));
-            FOR_BITS(parent[si], s->rows, r) {
-                for (int f = 0; f < 2; f++) {
-                    if (!cols[f]) continue;
-                    int ia, pr;
-                    uint32_t n = col_row(cols[f], r, ctx->codes, MAX_ROW_VALUES, &ia, &pr);
-                    for (uint32_t k = 0; k < n; k++) {
-                        int32_t i = cb[f][ctx->codes[k]];
-                        if (i >= 0) rowvec_add(&rv[i], r);
-                    }
-                }
-            }
-            for (guint i = 0; i < list->len; i++) {
-                if (!rv[i].n) continue;
-                Bucket *b = g_ptr_array_index(list, i);
-                if (!b->rows) {
-                    b->nr = ctx->nsr;
-                    b->rows = g_new0(GArray *, ctx->nsr);
-                }
-                if (!b->rows[si]) b->rows[si] = g_array_sized_new(FALSE, FALSE, sizeof(uint32_t), rv[i].n);
-                g_array_append_vals(b->rows[si], rv[i].v, rv[i].n);
-                free(rv[i].v);
-            }
-            free(rv);
-        } else if (cols[0] || cols[1]) {
-            FOR_BITS(parent[si], s->rows, r) {
-                for (int f = 0; f < 2; f++) {
-                    if (!cols[f]) continue;
-                    int ia, pr;
-                    uint32_t n = col_row(cols[f], r, ctx->codes, MAX_ROW_VALUES, &ia, &pr);
-                    for (uint32_t k = 0; k < n; k++) {
-                        int32_t i = cb[f][ctx->codes[k]];
-                        if (i >= 0) bucket_hit(ss, g_ptr_array_index(list, i), ctx->nsr, si, r);
-                    }
-                }
-            }
-        }
-        free(cb[0]);
-        free(cb[1]);
+        rows_seg(ctx, list, field, special, parent, ss, si, ctx->codes);
     }
 }
 LOCAL void terms_rows(Ctx *ctx, GPtrArray *list, const char *field, int special, Bits *parent)
@@ -4887,66 +5124,81 @@ LOCAL void gtop_sift(uint32_t *h, guint n, guint i, const GTop *t)
         i = w;
     }
 }
-// Terms ordered by the cardinality of another field, over many rows: the field's ordinals split between threads, each
-// reading every row but counting only its own, so no two threads touch one ordinal's counts or distinct values.
+// A terms' buckets ordered by how many distinct values another field has in each, by several threads. Each takes a segment
+// at a time and lists its distinct (bucket, value) pairs by shard, then each takes a shard and adds the pairs it hasn't
+// seen. A few segments go at once, so the lists stay small and a big search's columns are let go as it goes.
 typedef struct {
-    Ctx            *ctx;
-    GOrd           *g, *mg;
-    const char     *field, *mfield;
-    Bits           *parent;
-    GAgg           *agg;
-    uint32_t        shard, nshard;
-    pthread_mutex_t *lock;
-    pthread_cond_t  *cond;
-    int            *left;
-} CardTask;
-#define CARD_SHARD(gi, n) ((((gi) >> 5) * 0x9E3779B1U) % (n))
-LOCAL void card_task(gpointer data, gpointer user)
+    Ctx        *ctx;
+    GOrd       *g, *mg;
+    const char *field, *mfield;
+    Bits       *parent;
+    GAgg       *agg;
+    int         first, nseg; // the segments listed now
+    uint32_t    nshard;
+    GArray    **pairs;      // each segment's of each shard
+    PairMap    *seen;       // each shard's pairs
+    PairMap    *count;      // and how many it has of each bucket
+} CardWork;
+LOCAL void card_list(void *arg, int i)
 {
-    (void)user;
-    CardTask *t = data;
-    Ctx *ctx = t->ctx;
+    CardWork *w = arg;
+    int si = w->first + i;
+    Seg *sg = w->ctx->srs[si].s;
+    const uint32_t *ord = w->g->ord[si], *mord = w->mg->ord[si];
+    if (!w->parent[si] || !ord) return;
+    Col *c = seg_col(sg, w->field), *mc = mord ? seg_col(sg, w->mfield) : NULL;
+    if (!c || !seg_load_col(sg, c)) return;
+    if (mc && !seg_load_col(sg, mc)) mc = NULL;
     uint32_t *codes = malloc(sizeof(uint32_t) * MAX_ROW_VALUES), *mcodes = malloc(sizeof(uint32_t) * MAX_ROW_VALUES);
-    uint64_t Gm = t->mg->G;
+    uint32_t *counts = calloc(c->ndict ? c->ndict : 1, sizeof(uint32_t));
     PairMap pm;
     pm_init(&pm, 4096);
-    // the cancel flag read directly, ctx_live would set the shared context's error from several threads
-    for (int si = 0; si < ctx->nsr && !(ctx->cancel && __atomic_load_n(ctx->cancel, __ATOMIC_RELAXED)); si++) {
-        Seg *sg = ctx->srs[si].s;
-        const uint32_t *ord = t->g->ord[si], *mord = t->mg->ord[si];
-        if (!t->parent[si] || !ord) continue;
-        Col *c = seg_col(sg, t->field);
-        Col *mc = mord ? seg_col(sg, t->mfield) : NULL;
-        if (!c || !c->codes) continue;
-        if (mc && !mc->codes) mc = NULL;
-        FOR_BITS(t->parent[si], sg->rows, r) {
-            int ia, pr;
-            uint32_t n = col_row(c, r, codes, MAX_ROW_VALUES, &ia, &pr);
-            uint32_t nm = 0;
-            for (uint32_t k = 0; k < n; k++) {
-                uint32_t gi = ord[codes[k]];
-                if (CARD_SHARD(gi, t->nshard) != t->shard) continue;
-                int dup = 0;
-                for (uint32_t j = 0; j < k && !dup; j++) dup = codes[j] == codes[k];
-                if (dup) continue;
-                GAgg *a = &t->agg[gi];
-                a->count++;
-                if (!mc) continue;
-                if (!nm) nm = col_row(mc, r, mcodes, MAX_ROW_VALUES, &ia, &pr);
-                for (uint32_t j = 0; j < nm; j++) {
-                    int isNew;
-                    pm_find(&pm, (uint64_t)gi * Gm + mord[mcodes[j]], &isNew);
-                    if (isNew) a->metric += 1;
-                }
+    FOR_BITS(w->parent[si], sg->rows, r) {
+        int ia, pr;
+        uint32_t n = col_row(c, r, codes, MAX_ROW_VALUES, &ia, &pr), nm = 0;
+        if (!n) continue;
+        if (mc) nm = col_row(mc, r, mcodes, MAX_ROW_VALUES, &ia, &pr);
+        for (uint32_t k = 0; k < n; k++) {
+            int dup = 0;
+            for (uint32_t j = 0; j < k && !dup; j++) dup = codes[j] == codes[k];
+            if (dup) continue;
+            counts[codes[k]]++;
+            for (uint32_t j = 0; j < nm; j++) {
+                int isNew;
+                pm_find(&pm, ((uint64_t)codes[k] << 32) | mcodes[j], &isNew);
+                if (!isNew) continue;
+                uint64_t pair = (uint64_t)ord[codes[k]] * w->mg->G + mord[mcodes[j]];
+                uint32_t shard = ((pair * 0x9E3779B97F4A7C15ULL) >> 32) * w->nshard >> 32;
+                GArray **l = &w->pairs[i * w->nshard + shard];
+                if (!*l) *l = g_array_new(FALSE, FALSE, sizeof(uint64_t));
+                g_array_append_val(*l, pair);
             }
         }
     }
+    for (uint32_t k = 0; k < c->ndict; k++)
+        if (counts[k]) __atomic_add_fetch(&w->agg[ord[k]].count, counts[k], __ATOMIC_RELAXED);
     pm_free(&pm);
+    free(counts);
     free(codes);
     free(mcodes);
-    pthread_mutex_lock(t->lock);
-    if (--*t->left == 0) pthread_cond_signal(t->cond);
-    pthread_mutex_unlock(t->lock);
+}
+LOCAL void card_count(void *arg, int shard)
+{
+    CardWork *w = arg;
+    for (int i = 0; i < w->nseg; i++) {
+        GArray *l = w->pairs[i * w->nshard + shard];
+        if (!l) continue;
+        for (guint k = 0; k < l->len; k++) {
+            uint64_t pair = g_array_index(l, uint64_t, k);
+            int isNew;
+            pm_find(&w->seen[shard], pair, &isNew);
+            if (!isNew) continue;
+            int64_t *n = pm_find(&w->count[shard], pair / w->mg->G, &isNew);
+            *n = isNew ? 1 : *n + 1;
+        }
+        g_array_free(l, TRUE);
+        w->pairs[i * w->nshard + shard] = NULL;
+    }
 }
 // 1 when it counted agg, 0 for the caller to
 LOCAL int card_parallel(Ctx *ctx, GOrd *g, const char *field, const char *mfield, Bits *parent, GAgg *agg)
@@ -4954,35 +5206,32 @@ LOCAL int card_parallel(Ctx *ctx, GOrd *g, const char *field, const char *mfield
     uint64_t rows = 0;
     for (int si = 0; si < ctx->nsr; si++)
         if (parent[si]) rows += ctx->srs[si].s->rows;
-    // every segment's columns at once is what a big search can't hold, the serial count releases them as it goes
-    if (rows < 1000000 || loadThreads < 2 || ctx->big) return 0;
+    if (rows < 1000000 || loadThreads < 2) return 0;
     GOrd *mg = gord_get(ctx, mfield);
     if (!mg) return 0;
-    // the columns loaded first, the threads only read them
-    for (int si = 0; si < ctx->nsr; si++) {
-        if (!parent[si]) continue;
-        Seg *sg = ctx->srs[si].s;
-        Col *c = seg_col(sg, field), *mc = seg_col(sg, mfield);
-        if (c) seg_load_col(sg, c);
-        if (mc) seg_load_col(sg, mc);
+    CardWork w = {.ctx = ctx, .g = g, .mg = mg, .field = field, .mfield = mfield, .parent = parent, .agg = agg, .nshard = loadThreads};
+    w.pairs = calloc((size_t)loadThreads * w.nshard, sizeof(GArray *));
+    w.seen = calloc(w.nshard, sizeof(PairMap));
+    w.count = calloc(w.nshard, sizeof(PairMap));
+    for (uint32_t s = 0; s < w.nshard; s++) {
+        pm_init(&w.seen[s], 4096);
+        pm_init(&w.count[s], 64);
     }
-    pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-    pthread_cond_t cond = PTHREAD_COND_INITIALIZER;
-    int n = loadThreads, left = n;
-    CardTask *tasks = calloc(n, sizeof(CardTask));
-    static pthread_mutex_t poolLock = PTHREAD_MUTEX_INITIALIZER;
-    pthread_mutex_lock(&poolLock);
-    if (!cardPool) cardPool = g_thread_pool_new(card_task, NULL, loadThreads, FALSE, NULL);
-    pthread_mutex_unlock(&poolLock);
-    for (int i = 0; i < n; i++) {
-        tasks[i] = (CardTask){.ctx = ctx, .g = g, .mg = mg, .field = field, .mfield = mfield, .parent = parent, .agg = agg,
-                              .shard = i, .nshard = n, .lock = &lock, .cond = &cond, .left = &left};
-        g_thread_pool_push(cardPool, &tasks[i], NULL);
+    for (; w.first < ctx->nsr && ctx_live(ctx); w.first += w.nseg) {
+        w.nseg = ctx->nsr - w.first < (int)w.nshard ? ctx->nsr - w.first : (int)w.nshard;
+        par_run(card_list, &w, w.nseg);
+        par_run(card_count, &w, w.nshard);
+        for (int i = 0; i < w.nseg; i++) seg_done(ctx, &ctx->srs[w.first + i]);
     }
-    pthread_mutex_lock(&lock);
-    while (left > 0) pthread_cond_wait(&cond, &lock);
-    pthread_mutex_unlock(&lock);
-    free(tasks);
+    for (uint32_t s = 0; s < w.nshard; s++) {
+        for (size_t i = 0; i < w.count[s].cap; i++)
+            if (w.count[s].keys[i] != PAIR_EMPTY) agg[w.count[s].keys[i]].metric += w.count[s].vals[i];
+        pm_free(&w.seen[s]);
+        pm_free(&w.count[s]);
+    }
+    free(w.pairs);
+    free(w.seen);
+    free(w.count);
     gord_unref(mg);
     return 1;
 }
@@ -6081,8 +6330,19 @@ LOCAL void run_terms(Ctx *ctx, const CJ *agg, Bits *parent, CBuf *out)
     int64_t inTop = 0;
     for (guint i = 0; i < list->len; i++) inTop += ((Bucket *)g_ptr_array_index(list, i))->count;
 
-    char **simple = subs && subs->len && !rowsDone && !prow && special == SPECIAL_NONE && ctx->aggDepth == 1 && !ctx->inTask &&
-                    !getenv("ARKSTORE_NO_NESTED") ? terms_nested_subs(ctx, list, field, subs, parent) : NULL;
+    char **simple = NULL;
+    if (gordList && mfield && subs->len == 1 && strcmp(o.metricOp, "cardinality") == 0) {
+        // the order's distinct counts are the only sub agg, and exact
+        simple = calloc(list->len + 1, sizeof(char *));
+        for (guint i = 0; i < list->len; i++) {
+            CBuf sb = {0};
+            cb_str(&sb, subs->child->key, subs->child->keyLen);
+            cb_printf(&sb, ":{\"value\":%lld}", (long long)((Bucket *)g_ptr_array_index(list, i))->metric);
+            simple[i] = sb.p;
+        }
+    }
+    if (!simple && subs && subs->len && !rowsDone && !prow && special == SPECIAL_NONE && ctx->aggDepth == 1 && !ctx->inTask &&
+        !getenv("ARKSTORE_NO_NESTED")) simple = terms_nested_subs(ctx, list, field, subs, parent);
     if (!simple) simple = subs && subs->len && !rowsDone ? terms_simple_subs(ctx, list, field, special, subs, parent, prow) : NULL;
     // ip:port buckets keep simple sub metrics while their rows are found
     SSubs ipss;
@@ -6091,7 +6351,7 @@ LOCAL void run_terms(Ctx *ctx, const CJ *agg, Bits *parent, CBuf *out)
     if (ipSimple) terms_rows_ex(ctx, list, field, special, parent, &ipss);
     else if (subs && subs->len && !rowsDone && !simple) terms_rows(ctx, list, field, special, parent);
     // metric subs from each bucket's rows, the overlay never changes them here
-    int mrows = !simple && !ipSimple && metrics_ok(ctx, subs);
+    CBuf *mrows = !simple && !ipSimple && metrics_ok(ctx, subs) ? metrics_rows_all(ctx, subs, list) : NULL;
 
     SubTask *subt = !simple && !ipSimple && !mrows && subs && subs->len ? subs_parallel(ctx, subs, parent, list, field, special) : NULL;
     cb_printf(out, "{\"doc_count_error_upper_bound\":0,\"sum_other_doc_count\":%lld,\"buckets\":[", (long long)(total - inTop));
@@ -6114,7 +6374,7 @@ LOCAL void run_terms(Ctx *ctx, const CJ *agg, Bits *parent, CBuf *out)
             ssubs_json(&ipss, b->acc, out);
         } else if (mrows) {
             cb_putc(out, ',');
-            metrics_rows_out(ctx, subs, b->rows, b->nr, out);
+            if (mrows[i].len) cb_putn(out, mrows[i].p, mrows[i].len);
         } else if (subs && subs->len) {
             CBuf sb = {0};
             if (subt) {
@@ -6130,6 +6390,7 @@ LOCAL void run_terms(Ctx *ctx, const CJ *agg, Bits *parent, CBuf *out)
         }
         cb_putc(out, '}');
     }
+    metrics_rows_free(mrows, list->len);
     if (subt) {
         for (guint i = 0; i < list->len; i++) free(subt[i].out.p);
         free(subt);
@@ -6406,7 +6667,7 @@ LOCAL void run_histogram(Ctx *ctx, const CJ *agg, int isDate, Bits *parent, CBuf
         ctx_error(ctx, 400, "Trying to create too many buckets. Must be less than or equal to: [65536]");
     }
 
-    int mrows = !ssOn && metrics_ok(ctx, subs);
+    CBuf *mrows = !ssOn && metrics_ok(ctx, subs) ? metrics_rows_all(ctx, subs, list) : NULL;
     cb_puts(out, "{\"buckets\":[");
     Bits *bb = calloc(ctx->nsr ? ctx->nsr : 1, sizeof(Bits));
     for (guint i = 0; i < list->len && ctx_live(ctx); i++) {
@@ -6427,7 +6688,7 @@ LOCAL void run_histogram(Ctx *ctx, const CJ *agg, int isDate, Bits *parent, CBuf
             ssubs_json(&ss, b->acc, out);
         } else if (mrows) {
             cb_putc(out, ',');
-            metrics_rows_out(ctx, subs, b->rows, b->nr, out);
+            if (mrows[i].len) cb_putn(out, mrows[i].p, mrows[i].len);
         } else if (subs && subs->len) {
             for (int si = 0; si < ctx->nsr; si++)
                 bb[si] = parent[si] ? rows_bits(b->rows ? b->rows[si] : NULL, ctx->srs[si].s->rows) : NULL;
@@ -6442,6 +6703,7 @@ LOCAL void run_histogram(Ctx *ctx, const CJ *agg, int isDate, Bits *parent, CBuf
         }
         cb_putc(out, '}');
     }
+    metrics_rows_free(mrows, list->len);
     free(bb);
     cb_puts(out, "]}");
     g_ptr_array_free(list, TRUE);
@@ -6564,6 +6826,59 @@ LOCAL void metrics_rows_out(Ctx *ctx, const CJ *subs, GArray **rows, int nr, CBu
         const char *mop = metric_op(a);
         metric_rows(ctx, mop, cj_get(a, mop), rows, nr, out);
     }
+}
+// Each bucket's, by several threads that take the next bucket until there are none
+typedef struct {
+    Ctx            *ctx;
+    const CJ       *subs;
+    GPtrArray      *list;
+    CBuf           *out;
+    int             next;
+    pthread_mutex_t lock;   // ctx's error
+} MetricWork;
+LOCAL void metric_work(void *arg, int thread)
+{
+    (void)thread;
+    MetricWork *w = arg;
+    // its own scratch
+    pthread_mutex_lock(&w->lock);
+    Ctx c = *w->ctx;
+    pthread_mutex_unlock(&w->lock);
+    c.err = NULL;
+    c.srcWant = NULL;
+    memset(&c.a, 0, sizeof(c.a));
+    c.codes = malloc(sizeof(uint32_t) * MAX_ROW_VALUES);
+    c.codes2 = malloc(sizeof(uint32_t) * MAX_ROW_VALUES);
+    int i;
+    while ((i = __atomic_fetch_add(&w->next, 1, __ATOMIC_RELAXED)) < (int)w->list->len && ctx_live(&c)) {
+        const Bucket *b = g_ptr_array_index(w->list, i);
+        metrics_rows_out(&c, w->subs, b->rows, b->nr, &w->out[i]);
+    }
+    free(c.codes);
+    free(c.codes2);
+    arena_free(&c.a);
+    pthread_mutex_lock(&w->lock);
+    if (c.err && !w->ctx->err) {
+        w->ctx->err = c.err;
+        w->ctx->status = c.status;
+    } else free(c.err);
+    pthread_mutex_unlock(&w->lock);
+}
+// The members of each of list's buckets, metrics_rows_free'd by the caller
+LOCAL CBuf *metrics_rows_all(Ctx *ctx, const CJ *subs, GPtrArray *list)
+{
+    CBuf *out = calloc(list->len + 1, sizeof(CBuf));
+    if (!ctx_live(ctx)) return out;
+    MetricWork w = {.ctx = ctx, .subs = subs, .list = list, .out = out, .lock = PTHREAD_MUTEX_INITIALIZER};
+    uint64_t rows = 0;
+    for (guint i = 0; i < list->len; i++) rows += ((Bucket *)g_ptr_array_index(list, i))->count;
+    par_run(metric_work, &w, rows < 100000 ? 1 : (int)list->len < loadThreads ? (int)list->len : loadThreads);
+    return out;
+}
+LOCAL void metrics_rows_free(CBuf *out, guint n)
+{
+    for (guint i = 0; out && i < n; i++) free(out[i].p);
+    free(out);
 }
 LOCAL void run_aggs(Ctx *ctx, const CJ *aggs, Bits *parent, CBuf *out)
 {
@@ -6718,7 +7033,6 @@ LOCAL int ctx_open(Ctx *ctx, ArkstoreDb *db, const CJ *indices)
 LOCAL void ctx_snap(Ctx *ctx, const CJ *indices)
 {
     ArkstoreDb *db = ctx->db;
-    ctx->snapped++;
     ctx->snaps = g_ptr_array_new();
     ctx->ovs = g_ptr_array_new();
     ctx->ixs = g_ptr_array_new();
@@ -6779,44 +7093,94 @@ LOCAL void ctx_unsnap(Ctx *ctx)
     ctx->snaps = ctx->ovs = ctx->ixs = NULL;
 }
 /******************************************************************************/
-// Admission: a search's columns not yet decompressed are estimated, and searches run together while the columns held
-// and their estimates fit in the column cache; the rest wait their turn in order, without their segments. With nothing
-// running the cache first makes room, as no search holds a segment then. One estimated past the cache is big: it runs
-// alone and frees each segment's columns as it finishes with it (seg_done) instead of keeping every segment's until it
-// ends. So a year's search needs about the cache, however many segments it reads, and searches running together can't
-// keep the cache from ever evicting, which a dashboard's steady stream of them otherwise does.
+// Admission: searches run together while the columns held, and those the searches running have still to decompress, fit in
+// the column cache; the rest wait their turn in order, without their segments. A search's turn starts with a new look at
+// what it needs, the ones before it may have loaded most of that. With nothing running the cache first makes room, as no
+// search holds a segment then. One that reads more than the cache is big: it runs alone and frees each segment's columns
+// as it finishes with it (seg_done) instead of keeping every segment's until it ends. So a year's search needs about the
+// cache, however many segments it reads, and searches running together can't keep the cache from ever evicting, which a
+// dashboard's steady stream of them otherwise does.
 /******************************************************************************/
 static pthread_mutex_t admitLock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  admitCond = PTHREAD_COND_INITIALIZER;
 static size_t          admitBytes;      // the running searches' estimates
 static int             admitRunning;
+static size_t          admitPeak;       // the most the columns held can come to once those have loaded theirs
+static uint64_t        admitDone;       // searches finished, so a waiting one knows to look again
 static uint64_t        admitNext, admitServing;   // tickets, first come first served
-LOCAL size_t col_unloaded(Seg *s, Col *c)
+typedef struct {
+    size_t reads;   // bytes of the columns a search reads
+    size_t loads;   // and of those not decompressed yet
+} ColNeed;
+// Adds c. seen, when given, has the columns already counted: many of a query's leaves can read one
+LOCAL void col_need(ColNeed *need, Seg *s, Col *c, GHashTable *seen)
 {
-    if (!c) return 0;
-    size_t n = 0;
-    if (!__atomic_load_n(&c->loaded, __ATOMIC_ACQUIRE)) n += c->cRaw + c->vRaw + ((c->flags & CF_MULTI) ? 4 * ((size_t)s->rows + 1) : 0);
-    if (!__atomic_load_n(&c->dictLoaded, __ATOMIC_ACQUIRE)) n += c->dRaw;
-    return n;
+    if (!c || (seen && !g_hash_table_add(seen, c))) return;
+    size_t codes = c->cRaw + c->vRaw + ((c->flags & CF_MULTI) ? 4 * ((size_t)s->rows + 1) : 0);
+    int loaded = __atomic_load_n(&c->loaded, __ATOMIC_ACQUIRE), dict = __atomic_load_n(&c->dictLoaded, __ATOMIC_ACQUIRE);
+    need->reads += codes + c->dRaw;
+    need->loads += (loaded ? 0 : codes) + (dict ? 0 : c->dRaw);
+    // about to be used, so making room for the rest takes others first
+    if (loaded || dict) __atomic_store_n(&c->lastUsed, arkstore_col_tick(0), __ATOMIC_RELAXED);
 }
 LOCAL void query_leaves(const CJ *node, GPtrArray *out);
+LOCAL char leaf_state(SR *sr, const CJ *node);
+LOCAL int plan_norm(const CJ *node, const char **st, CBuf *b);
 LOCAL void agg_fields(const CJ *aggs, GHashTable *fields);
-LOCAL size_t ctx_estimate(Ctx *ctx, const CJ *query, const CJ *aggs, const SortKey *keys, int nkeys)
+// The segments sorted_hits could read for the first k hits, 1 each, freed by the caller. The segments every row of matches
+// hold k hits for sure once they have k rows, then those starting after the last value of these are left out.
+LOCAL char *sort_reads(Ctx *ctx, const CJ *query, const GPtrArray *leaves, const SortKey *key, int64_t k)
 {
-    size_t budget = arkstore_col_budget(), est = 0;
-    if (!budget) return 0;
+    char *reads = calloc(ctx->nsr ? ctx->nsr : 1, 1);
+    char *st = g_malloc(leaves->len + 1);
+    char *all = calloc(ctx->nsr ? ctx->nsr : 1, 1);
+    GArray *order = g_array_new(FALSE, FALSE, sizeof(SortSeg));
+    for (int si = 0; si < ctx->nsr; si++) {
+        SR *sr = &ctx->srs[si];
+        for (guint i = 0; i < leaves->len; i++) st[i] = leaf_state(sr, g_ptr_array_index(leaves, i));
+        CBuf b = {0};
+        const char *sp = st;
+        int r = plan_norm(query, &sp, &b);
+        free(b.p);
+        if (r == 0) continue;
+        const Col *c = seg_col(sr->s, key->field);
+        all[si] = r > 0 && c && !(c->flags & CF_MULTI) && c->nvals == sr->s->rows && !(sr->ov && g_hash_table_size(sr->ov->deleted));
+        SortSeg ss = sort_seg(sr->s, si, key);
+        g_array_append_val(order, ss);
+    }
+    g_array_sort_with_data(order, sort_seg_cmp, GINT_TO_POINTER(key->desc));
+    int64_t sure = 0;
+    TVal last = {0};
+    for (guint o = 0; o < order->len; o++) {
+        const SortSeg *ss = &g_array_index(order, SortSeg, o);
+        if (ss->known && sure >= k && sort_cmp(&last, &ss->first, key->desc) < 0) break;
+        reads[ss->si] = 1;
+        if (!ss->known || !all[ss->si] || sure >= k) continue;
+        if (!sure || sort_cmp(&last, &ss->last, key->desc) < 0) last = ss->last;
+        sure += ctx->srs[ss->si].s->rows;
+    }
+    g_array_free(order, TRUE);
+    free(all);
+    g_free(st);
+    return reads;
+}
+LOCAL ColNeed ctx_estimate(Ctx *ctx, const CJ *query, const CJ *aggs, const SortKey *keys, int nkeys, int64_t k)
+{
+    size_t budget = arkstore_col_budget();
+    ColNeed est = {0};
     GPtrArray *leaves = g_ptr_array_new();
     query_leaves(query, leaves);
-    GHashTable *fields = g_hash_table_new(ark_str_hash, g_str_equal);
+    GHashTable *fields = g_hash_table_new(ark_str_hash, g_str_equal), *seen = g_hash_table_new(NULL, NULL);
     agg_fields(aggs, fields);
-    for (int i = 0; i < nkeys; i++) g_hash_table_add(fields, (gpointer)keys[i].field);
+    char *reads = nkeys && k > 0 ? sort_reads(ctx, query, leaves, &keys[0], k) : NULL;
     if (g_hash_table_remove(fields, "packetRange")) {
         g_hash_table_add(fields, "firstPacket");
         g_hash_table_add(fields, "lastPacket");
     }
-    for (int si = 0; si < ctx->nsr && est <= budget; si++) {
+    for (int si = 0; si < ctx->nsr && est.reads <= budget; si++) {
         Seg *sg = ctx->srs[si].s;
         if (ctx->need && !ctx->need[si]) continue;
+        g_hash_table_remove_all(seen);
         for (guint i = 0; i < leaves->len; i++) {
             const CJ *node = g_ptr_array_index(leaves, i);
             const char *field = cj_str(cj_get(node, "field"), NULL);
@@ -6826,7 +7190,7 @@ LOCAL size_t ctx_estimate(Ctx *ctx, const CJ *query, const CJ *aggs, const SortK
             char *base = col ? NULL : g_strndup(field, strlen(field) - 6);
             Col *c = seg_col(sg, col ? col : base);
             g_free(base);
-            if (!c) continue;
+            if (!c || g_hash_table_contains(seen, c)) continue;
             // a range over all or none of a column is settled from its min and max, a value not in the dictionary from
             // it: neither loads the codes
             int numRange = strcmp(op, "range") == 0 && c->ndict && (c->type == T_INT || c->type == T_DBL);
@@ -6841,52 +7205,89 @@ LOCAL size_t ctx_estimate(Ctx *ctx, const CJ *query, const CJ *aggs, const SortK
                 if (skip) continue;
                 if (!numRange) {
                     // the dictionary is loaded now, the codes are what's left
-                    est += col_unloaded(sg, c);
+                    col_need(&est, sg, c, seen);
                     continue;
                 }
             }
-            est += col_unloaded(sg, c);
+            col_need(&est, sg, c, seen);
         }
         GHashTableIter it;
-        gpointer k;
+        gpointer f;
         g_hash_table_iter_init(&it, fields);
-        while (g_hash_table_iter_next(&it, &k, NULL)) est += col_unloaded(sg, seg_col(sg, k));
+        while (g_hash_table_iter_next(&it, &f, NULL)) col_need(&est, sg, seg_col(sg, f), seen);
+        for (int i = 0; reads && reads[si] && i < nkeys; i++) col_need(&est, sg, seg_col(sg, keys[i].field), seen);
     }
+    free(reads);
     g_ptr_array_free(leaves, TRUE);
     g_hash_table_destroy(fields);
+    g_hash_table_destroy(seen);
     return est;
 }
-// 1 when admitted, with *est what it took; 0 when cancelled waiting
-LOCAL int ctx_admit(Ctx *ctx, const CJ *indices, size_t *est)
+// What a search asks to be admitted with
+typedef struct {
+    const CJ      *indices, *query, *aggs;
+    const SortKey *keys;
+    int            nkeys;
+    int64_t        k;
+    int          (*look)(Ctx *ctx, void *arg);  // finds what's kept for it, 0 when no segment has to be read
+    void          *arg;
+} AdmitReq;
+// Looks and estimates, 0 when it has nothing to read
+LOCAL int admit_look(Ctx *ctx, const AdmitReq *q, size_t *est)
+{
+    if (!ctx_live(ctx) || !q->look(ctx, q->arg)) return 0;
+    ColNeed n = ctx_estimate(ctx, q->query, q->aggs, q->keys, q->nkeys, q->k);
+    size_t budget = arkstore_col_budget();
+    ctx->big = budget && n.reads > budget;
+    *est = ctx->big ? budget : n.loads;
+    return 1;
+}
+// Under admitLock. A running search's columns move from its estimate to the ones held as it loads them, so both added up
+// count them twice: the peak only goes up by a new search's estimate, and down once the two together are less
+LOCAL size_t admit_peak()
+{
+    size_t held = arkstore_col_bytes();
+    if (held + admitBytes < admitPeak) admitPeak = held + admitBytes;
+    if (held > admitPeak) admitPeak = held;
+    return admitPeak;
+}
+// Has looked when it returns, whatever the answer. 1 when admitted, with *est what it took; 0 when it has nothing to read,
+// there is no limit, or it was cancelled waiting
+LOCAL int ctx_admit(Ctx *ctx, const AdmitReq *q, size_t *est)
 {
     size_t budget = arkstore_col_budget();
-    if (*est > budget) {
-        ctx->big = 1;
-        *est = budget;
-    }
+    uint64_t done = __atomic_load_n(&admitDone, __ATOMIC_ACQUIRE);
+    if (!admit_look(ctx, q, est) || !budget) return 0;
     struct timespec ts;
+    int reads = 1;
     pthread_mutex_lock(&admitLock);
     uint64_t ticket = admitNext++;
-    int waited = 0;
     for (;;) {
+        // a search cancelled while it waited still takes its turn, so the ones after it move up
         if (ticket == admitServing) {
+            if (!ctx_live(ctx)) break;
+            if (done != admitDone) {
+                done = admitDone;
+                pthread_mutex_unlock(&admitLock);
+                if (!ctx->snaps) ctx_snap(ctx, q->indices);
+                reads = admit_look(ctx, q, est);
+                pthread_mutex_lock(&admitLock);
+                if (!reads) break;
+            }
+            if (admit_peak() + *est <= budget) break;
             if (!admitRunning) {
-                if (arkstore_col_bytes() + *est <= budget) break;
                 // nothing runs, so no search holds a segment: the cache makes room, this one's own segments too
                 pthread_mutex_unlock(&admitLock);
-                if (!waited) ctx_unsnap(ctx);
-                waited = 1;
-                arkstore_trim_to(ctx->db, budget > *est ? budget - *est : 0);
+                ctx_unsnap(ctx);
+                arkstore_trim_to(ctx->db, budget - *est);
                 pthread_mutex_lock(&admitLock);
                 break;
             }
-            if (arkstore_col_bytes() + admitBytes + *est <= budget) break;
         }
-        if (!waited) {
+        if (ctx->snaps) {
             // waits without its segments, so the searches running can free the ones they're done with
             pthread_mutex_unlock(&admitLock);
             ctx_unsnap(ctx);
-            waited = 1;
             pthread_mutex_lock(&admitLock);
             continue;
         }
@@ -6898,23 +7299,28 @@ LOCAL int ctx_admit(Ctx *ctx, const CJ *indices, size_t *est)
         }
         pthread_cond_timedwait(&admitCond, &admitLock, &ts);
     }
-    // a search cancelled while it waited still takes its turn, so the ones after it move up
     admitServing++;
-    int live = ctx_live(ctx);
-    if (live) {
+    int admitted = reads && ctx_live(ctx);
+    if (admitted) {
+        admitPeak = admit_peak() + *est;
         admitBytes += *est;
         admitRunning++;
     }
     pthread_cond_broadcast(&admitCond);
     pthread_mutex_unlock(&admitLock);
-    if (waited && live) ctx_snap(ctx, indices);
-    return live;
+    if (admitted && !ctx->snaps) {
+        // there may be other segments now
+        ctx_snap(ctx, q->indices);
+        q->look(ctx, q->arg);
+    }
+    return admitted;
 }
 LOCAL void ctx_admit_done(size_t est)
 {
     pthread_mutex_lock(&admitLock);
     admitBytes -= est;
     admitRunning--;
+    __atomic_add_fetch(&admitDone, 1, __ATOMIC_RELEASE);
     pthread_cond_broadcast(&admitCond);
     pthread_mutex_unlock(&admitLock);
 }
@@ -6986,7 +7392,7 @@ LOCAL void part_drop(Part *p)
     part_unref_locked(p);
 }
 // A ref to the kept one, or NULL
-LOCAL Part *part_get(const char *key)
+LOCAL Part *part_get(Ctx *ctx, const char *key)
 {
     pthread_mutex_lock(&partLock);
     Part *p = partTable ? g_hash_table_lookup(partTable, key) : NULL;
@@ -6994,26 +7400,27 @@ LOCAL Part *part_get(const char *key)
         p->refs++;
         g_queue_unlink(&partLru, p->link);
         g_queue_push_head_link(&partLru, p->link);
-        partCounts.hits++;
-    } else {
-        partCounts.misses++;
     }
     pthread_mutex_unlock(&partLock);
+    if (p) ctx->partHits++;
+    else ctx->partMisses++;
     return p;
 }
-// Keeps p, the caller's ref stays its own. Takes key
-LOCAL void part_put(Part *p, char *key)
+// Keeps p, the caller's ref stays its own. Takes key. kept, when given, is what its aggregation has put already: with
+// millions of values a segment its parts would push out every other search's, and each other before they're used again
+LOCAL void part_put(Part *p, char *key, size_t *kept)
 {
     // and what malloc and the table add, most are small
     p->bytes = sizeof(Part) + strlen(key) + 160 + p->keysLen + (size_t)p->n * ((p->ks ? 8 : 0) + (p->counts ? 4 : 0)) + p->nvals * 8;
     pthread_mutex_lock(&partLock);
     if (!partTable) partTable = g_hash_table_new(ark_str_hash, g_str_equal);
     // one may take at most a quarter of the cache
-    if (p->bytes > partMax / 4 || g_hash_table_contains(partTable, key)) {
+    if (p->bytes + (kept ? *kept : 0) > partMax / 4 || g_hash_table_contains(partTable, key)) {
         pthread_mutex_unlock(&partLock);
         free(key);
         return;
     }
+    if (kept) *kept += p->bytes;
     p->key = key;
     p->refs++;
     g_queue_push_head(&partLru, p);
@@ -7138,6 +7545,7 @@ typedef struct {
     int         om;         // the sub agg it's ordered by, or -1
     TermFilter  tf;
     Part      **parts;      // each segment's, NULL for one with nothing or in the roll-up
+    size_t      kept;       // bytes of them this search put in the cache
     Part       *roll;       // the old segments' added up
     char       *rollKey;
 } PartAgg;
@@ -7297,6 +7705,18 @@ no:
     return 0;
 }
 /******************************************************************************/
+// How one of query_leaves' settles for a segment, from its column's min and max: '1' every row matches, '0' none, or '-'
+LOCAL char leaf_state(SR *sr, const CJ *node)
+{
+    const char *f = cj_str(cj_get(node, "field"), NULL);
+    if (!f || strcmp(cj_str(cj_get(node, "op"), ""), "range") != 0) return '-';
+    Col *c = seg_col(sr->s, f);
+    GPtrArray *a, *b;
+    ov_ids(sr->ov, f, &a, &b);
+    int r = !c || a || b ? -1 : range_settled(c, cj_get(node, "value"));
+    if (r == 0) return '0';
+    return r == 1 && !(c->flags & CF_MULTI) && c->nvals == sr->s->rows ? '1' : '-';
+}
 // The query with its settled ranges taken out, st has each of query_leaves' as '1' every row, '0' none or '-'.
 // 1 when every row matches, 0 when none can, -1 when b has what's left
 LOCAL int plan_norm(const CJ *node, const char **st, CBuf *b)
@@ -7402,17 +7822,11 @@ LOCAL void plan_look(Ctx *ctx, PartPlan *plan, const CJ *query)
         }
         for (guint i = 0; i < leaves->len; i++) {
             const CJ *node = g_ptr_array_index(leaves, i);
-            const char *f = cj_str(cj_get(node, "field"), NULL);
-            st[i] = '-';
-            if (!f || strcmp(cj_str(cj_get(node, "op"), ""), "range") != 0) continue;
-            Col *c = seg_col(sr->s, f);
-            GPtrArray *a, *b;
-            ov_ids(sr->ov, f, &a, &b);
-            int r = !c || a || b ? -1 : range_settled(c, cj_get(node, "value"));
-            if (r == 0) st[i] = '0';
-            else if (r == 1 && !(c->flags & CF_MULTI) && c->nvals == sr->s->rows) st[i] = '1';
+            st[i] = leaf_state(sr, node);
+            if (st[i] != '-' || strcmp(cj_str(cj_get(node, "op"), ""), "range") != 0) continue;
             // where a time range starts or ends, which moves
-            else if (strcmp(f, "lastPacket") == 0 || strcmp(f, "firstPacket") == 0 || strcmp(f, "@timestamp") == 0) plan->old[si] = 0;
+            const char *f = cj_str(cj_get(node, "field"), "");
+            if (strcmp(f, "lastPacket") == 0 || strcmp(f, "firstPacket") == 0 || strcmp(f, "@timestamp") == 0) plan->old[si] = 0;
         }
         PartQuery *q = g_hash_table_lookup(plan->qs, st);
         if (!q) {
@@ -7455,12 +7869,12 @@ LOCAL void plan_look(Ctx *ctx, PartPlan *plan, const CJ *query)
             }
             d->rollKey = strdup(g_checksum_get_string(ck));
             g_checksum_free(ck);
-            d->roll = part_get(d->rollKey);
+            d->roll = part_get(ctx, d->rollKey);
         }
         for (int si = 0; si < n; si++) {
             if (!plan->q[si]->text || (plan->old[si] && d->roll)) continue;
             char *key = plan_part_key(ctx, plan, d, si);
-            d->parts[si] = part_get(key);
+            d->parts[si] = part_get(ctx, key);
             free(key);
             if (!d->parts[si]) plan->need[si] = 1;
         }
@@ -7738,19 +8152,22 @@ LOCAL void plan_terms(Ctx *ctx, SR *sr, const PartAgg *d, const SSubs *ss, Bits 
     free(own);
     pbuf_part(&b, st, p);
 }
-LOCAL void plan_hist(SR *sr, const PartAgg *d, const SSubs *ss, Bits rows, Part *p)
+// The bucket of each of a histogram's column's values in a segment, the same for every search with that histogram
+typedef struct {
+    int       done;
+    uint32_t *slot;     // each code's. A plain histogram has one for each interval with a value, a packetRange one for
+    uint32_t *fslot;    //   every interval from the first, and its firstPacket codes' too
+    int64_t  *ks;       // each slot's bucket key
+    uint32_t  nslot;
+} HistSlots;
+LOCAL void hist_slots_free(HistSlots *h)
 {
-    Seg *s = sr->s;
-    Col *c = seg_col(s, d->packetRange ? "lastPacket" : d->fields[0]);
-    Col *fp = d->packetRange ? seg_col(s, "firstPacket") : NULL;
-    if (!c || !c->ndict || (d->packetRange && !fp)) return;
-    if (!plan_load(s, c) || !plan_load(s, fp)) {
-        p->bad = 1;
-        return;
-    }
-    // each code's slot. A plain histogram has one for each interval with a value, a packetRange one for every interval
-    // from the first
-    int st = d->stride;
+    free(h->slot);
+    free(h->fslot);
+    free(h->ks);
+}
+LOCAL void hist_slots(const PartAgg *d, const Col *c, const Col *fp, HistSlots *h)
+{
     uint32_t nslot = 0;
     __int128 k0 = hist_k(c->di[0], d->off, d->iv);
     uint32_t *slot = malloc(sizeof(uint32_t) * c->ndict), *fslot = NULL;
@@ -7778,7 +8195,26 @@ LOCAL void plan_hist(SR *sr, const PartAgg *d, const SSubs *ss, Bits rows, Part 
             }
             slot[i] = nslot - 1;
         }
+        ks = realloc(ks, sizeof(int64_t) * nslot);
     }
+    *h = (HistSlots){1, slot, fslot, ks, nslot};
+}
+// lock is held to work out *h, by the first search that needs it
+LOCAL void plan_hist(SR *sr, const PartAgg *d, const SSubs *ss, Bits rows, Part *p, HistSlots *h, pthread_mutex_t *lock)
+{
+    Seg *s = sr->s;
+    Col *c = seg_col(s, d->packetRange ? "lastPacket" : d->fields[0]);
+    Col *fp = d->packetRange ? seg_col(s, "firstPacket") : NULL;
+    if (!c || !c->ndict || (d->packetRange && !fp)) return;
+    if (!plan_load(s, c) || !plan_load(s, fp)) {
+        p->bad = 1;
+        return;
+    }
+    pthread_mutex_lock(lock);
+    if (!h->done) hist_slots(d, c, fp, h);
+    pthread_mutex_unlock(lock);
+    const uint32_t *slot = h->slot, *fslot = h->fslot, nslot = h->nslot;
+    int st = d->stride;
     uint32_t *counts = calloc(nslot, sizeof(uint32_t));
     double *vals = st ? malloc(sizeof(double) * nslot * st) : NULL;
     for (uint32_t i = 0; st && i < nslot; i++) vals_init(d, vals + (size_t)i * st);
@@ -7796,18 +8232,16 @@ LOCAL void plan_hist(SR *sr, const PartAgg *d, const SSubs *ss, Bits rows, Part 
         }
     }
     uint32_t n = 0;
+    for (uint32_t i = 0; i < nslot; i++) n += counts[i] != 0;
+    p->ks = malloc(sizeof(int64_t) * (n ? n : 1));
     for (uint32_t i = 0; i < nslot; i++) {
         if (!counts[i]) continue;
-        ks[n] = ks[i];
-        counts[n] = counts[i];
-        if (st) memmove(vals + (size_t)n * st, vals + (size_t)i * st, st * sizeof(double));
-        n++;
+        p->ks[p->n] = h->ks[i];
+        counts[p->n] = counts[i];
+        if (st) memmove(vals + (size_t)p->n * st, vals + (size_t)i * st, st * sizeof(double));
+        p->n++;
     }
-    free(slot);
-    free(fslot);
-    p->n = n;
     p->nvals = (size_t)n * st;
-    p->ks = realloc(ks, sizeof(int64_t) * (n ? n : 1));
     p->counts = realloc(counts, sizeof(uint32_t) * (n ? n : 1));
     p->vals = st ? realloc(vals, sizeof(double) * (p->nvals ? p->nvals : 1)) : NULL;
 }
@@ -7825,7 +8259,7 @@ LOCAL void plan_card(HSet *set, Part *p)
     free(set->k);
 }
 // rows is NULL when none match
-LOCAL Part *plan_part(Ctx *ctx, SR *sr, const PartAgg *d, Bits rows)
+LOCAL Part *plan_part(Ctx *ctx, SR *sr, const PartAgg *d, Bits rows, HistSlots *h, pthread_mutex_t *lock)
 {
     Part *p = part_new();
     Seg *s = sr->s;
@@ -7842,7 +8276,7 @@ LOCAL Part *plan_part(Ctx *ctx, SR *sr, const PartAgg *d, Bits rows)
     switch (d->kind) {
     case PART_COUNT: p->rows = bits_count(rows, s->rows); break;
     case PART_TERMS: plan_terms(ctx, sr, d, &ss, rows, p); break;
-    case PART_HIST: plan_hist(sr, d, &ss, rows, p); break;
+    case PART_HIST: plan_hist(sr, d, &ss, rows, p, h, lock); break;
     case PART_METRIC: {
         Col *c = seg_col(s, d->fields[0]);
         if (c) metric_one(ctx, s, c, d->key[1] == 'i', rows, &p->acc);
@@ -7861,19 +8295,53 @@ LOCAL Part *plan_part(Ctx *ctx, SR *sr, const PartAgg *d, Bits rows)
     return p;
 }
 /******************************************************************************/
-// The parts not kept, worked out by a few threads that each take the next segment and free its columns when the search
-// is a big one
+// The parts not kept, worked out by a few threads that each take the next segment, then help with the ones not done. A
+// segment's columns are freed after its last search when it's a big one. Searches with the same aggregations, a graph
+// for each of many values, share the pass: a segment's columns are read once for all of them.
+typedef struct {
+    pthread_mutex_t lock;
+    HistSlots      *hs;         // each aggregation's
+    int             next, left; // searches
+} PartSeg;
 typedef struct {
     Ctx            *ctx;
-    PartPlan            *plan;
-    Bits           *bits;
+    PartPlan      **plans;      // each search's
+    const CJ      **queries;
+    int             nq;
+    Bits           *bits;       // the only search's rows, NULL to work them out here
+    PartSeg        *segs;
     int             next;       // the next segment
-    int             left;       // threads
-    pthread_mutex_t lock;
-    pthread_cond_t  cond;
+    pthread_mutex_t lock;       // ctx's error
 } PartWork;
-LOCAL void plan_work(PartWork *w)
+LOCAL void plan_seg(PartWork *w, Ctx *c, int si)
 {
+    PartSeg *ps = &w->segs[si];
+    int qi;
+    while (__atomic_load_n(&ps->next, __ATOMIC_RELAXED) < w->nq && (qi = __atomic_fetch_add(&ps->next, 1, __ATOMIC_RELAXED)) < w->nq && ctx_live(c)) {
+        PartPlan *plan = w->plans[qi];
+        if (plan->need[si]) {
+            SR *sr = &c->srs[si];
+            Bits own = w->bits ? NULL : eval_top(c, sr, w->queries[qi]);
+            Bits rows = w->bits ? w->bits[si] : bits_any(own, sr->s->rows) ? own : NULL;
+            for (int i = 0; i < plan->na && ctx_live(c); i++) {
+                PartAgg *d = &plan->a[i];
+                if (d->parts[si] || (plan->old[si] && d->roll)) continue;
+                Part *p = plan_part(c, sr, d, rows, &ps->hs[i], &ps->lock);
+                if (!p->bad && ctx_live(c)) part_put(p, plan_part_key(c, plan, d, si), &d->kept);
+                d->parts[si] = p;
+            }
+            free(own);
+        }
+        if (__atomic_sub_fetch(&ps->left, 1, __ATOMIC_ACQ_REL)) continue;
+        for (int i = 0; i < plan->na; i++) hist_slots_free(&ps->hs[i]);
+        memset(ps->hs, 0, sizeof(HistSlots) * plan->na);
+        seg_done(c, &c->srs[si]);
+    }
+}
+LOCAL void plan_work(void *arg, int thread)
+{
+    (void)thread;
+    PartWork *w = arg;
     // its own scratch, a doc the viewer changed is read with it
     pthread_mutex_lock(&w->lock);
     Ctx c = *w->ctx;
@@ -7884,17 +8352,10 @@ LOCAL void plan_work(PartWork *w)
     c.codes = malloc(sizeof(uint32_t) * MAX_ROW_VALUES);
     c.codes2 = malloc(sizeof(uint32_t) * MAX_ROW_VALUES);
     int si;
-    while ((si = __atomic_fetch_add(&w->next, 1, __ATOMIC_RELAXED)) < w->plan->nsr && ctx_live(&c)) {
-        if (!w->plan->need[si]) continue;
-        for (int i = 0; i < w->plan->na && ctx_live(&c); i++) {
-            PartAgg *d = &w->plan->a[i];
-            if (d->parts[si] || (w->plan->old[si] && d->roll)) continue;
-            Part *p = plan_part(&c, &c.srs[si], d, w->bits[si]);
-            if (!p->bad && ctx_live(&c)) part_put(p, plan_part_key(&c, w->plan, d, si));
-            d->parts[si] = p;
-        }
-        seg_done(&c, &c.srs[si]);
-    }
+    while ((si = __atomic_fetch_add(&w->next, 1, __ATOMIC_RELAXED)) < c.nsr && ctx_live(&c))
+        if (w->segs[si].hs) plan_seg(w, &c, si);
+    for (si = 0; w->nq > 1 && si < c.nsr && ctx_live(&c); si++)
+        if (w->segs[si].hs) plan_seg(w, &c, si);
     free(c.codes);
     free(c.codes2);
     arena_free(&c.a);
@@ -7903,16 +8364,12 @@ LOCAL void plan_work(PartWork *w)
         w->ctx->err = c.err;
         w->ctx->status = c.status;
     } else free(c.err);
-    if (--w->left == 0) pthread_cond_signal(&w->cond);
     pthread_mutex_unlock(&w->lock);
 }
-LOCAL void plan_task(gpointer data, gpointer user)
+// plans are of the same aggregations, one for each of the nq queries. bits is the only one's rows, or NULL
+LOCAL void plan_compute(Ctx *ctx, PartPlan **plans, const CJ **queries, int nq, Bits *bits)
 {
-    (void)user;
-    plan_work(data);
-}
-LOCAL void plan_compute(Ctx *ctx, PartPlan *plan, Bits *bits)
-{
+    const PartPlan *plan = plans[0];
     int n = 0;
     size_t most = 0;
     GHashTable *fields = g_hash_table_new(ark_str_hash, g_str_equal);
@@ -7920,34 +8377,37 @@ LOCAL void plan_compute(Ctx *ctx, PartPlan *plan, Bits *bits)
         const CJ one = {.type = CJ_OBJ, .child = (CJ *)plan->a[i].agg, .len = 1};
         if (plan->a[i].agg) agg_fields(&one, fields);
     }
+    PartSeg *segs = calloc(plan->nsr ? plan->nsr : 1, sizeof(PartSeg));
     for (int si = 0; si < plan->nsr; si++) {
-        if (!plan->need[si]) continue;
-        n++;
+        int need = 0;
+        for (int q = 0; q < nq; q++) need += plans[q]->need[si];
+        if (!need) continue;
+        pthread_mutex_init(&segs[si].lock, NULL);
+        segs[si].hs = calloc(plan->na, sizeof(HistSlots));
+        segs[si].left = nq;
+        n += need;
         GHashTableIter it;
         gpointer k;
-        size_t est = 0;
+        ColNeed est = {0};
         g_hash_table_iter_init(&it, fields);
-        while (g_hash_table_iter_next(&it, &k, NULL)) est += col_unloaded(ctx->srs[si].s, seg_col(ctx->srs[si].s, k));
-        if (est > most) most = est;
+        while (g_hash_table_iter_next(&it, &k, NULL)) col_need(&est, ctx->srs[si].s, seg_col(ctx->srs[si].s, k), NULL);
+        if (est.loads > most) most = est.loads;
     }
     g_hash_table_destroy(fields);
-    if (!n) return;
     int threads = n < loadThreads ? n : loadThreads;
     // as many at once as the column cache has room for
     if (ctx->big && most && (size_t)threads > arkstore_col_budget() / most) threads = (int)(arkstore_col_budget() / most);
     if (threads < 1) threads = 1;
-    PartWork w = {.ctx = ctx, .plan = plan, .bits = bits, .left = threads, .lock = PTHREAD_MUTEX_INITIALIZER, .cond = PTHREAD_COND_INITIALIZER};
-    if (threads > 1) {
-        static pthread_mutex_t poolLock = PTHREAD_MUTEX_INITIALIZER;
-        pthread_mutex_lock(&poolLock);
-        if (!partPool) partPool = g_thread_pool_new(plan_task, NULL, loadThreads, FALSE, NULL);
-        pthread_mutex_unlock(&poolLock);
-        for (int i = 1; i < threads; i++) g_thread_pool_push(partPool, &w, NULL);
+    PartWork w = {.ctx = ctx, .plans = plans, .queries = queries, .nq = nq, .bits = bits, .segs = segs, .lock = PTHREAD_MUTEX_INITIALIZER};
+    par_run(plan_work, &w, threads);
+    for (int si = 0; si < plan->nsr; si++) {
+        if (!segs[si].hs) continue;
+        // a stopped search leaves some
+        for (int i = 0; i < plan->na; i++) hist_slots_free(&segs[si].hs[i]);
+        free(segs[si].hs);
+        pthread_mutex_destroy(&segs[si].lock);
     }
-    plan_work(&w);
-    pthread_mutex_lock(&w.lock);
-    while (w.left > 0) pthread_cond_wait(&w.cond, &w.lock);
-    pthread_mutex_unlock(&w.lock);
+    free(segs);
 }
 /******************************************************************************/
 // Adding parts up: a hash of the values, which stay in their parts
@@ -8013,15 +8473,21 @@ LOCAL void sum_room(PartSum *t, size_t want, int stride)
         t->slot[i] = e + 1;
     }
 }
-LOCAL void sum_part(const PartAgg *d, PartSum *t, const Part *p)
+// Only the values of one of nshard shards, by the hash's high bits as its low ones pick the slot. hash, when given, is
+// each value's, worked out once for all the shards
+LOCAL void sum_part(const PartAgg *d, PartSum *t, const Part *p, const uint32_t *hash, uint32_t shard, uint32_t nshard)
 {
     int st = d->stride;
-    if (!t->n) sum_room(t, p->n, st);
+    if (!t->n) sum_room(t, p->n / nshard, st);
     const uint8_t *k = p->keys;
     for (uint32_t i = 0; i < p->n; i++) {
         size_t len, at;
         const uint8_t *v = key_get(k, &len);
-        uint32_t h = key_hash(v, len);
+        uint32_t h = hash ? hash[i] : key_hash(v, len);
+        if (nshard > 1 && ((uint64_t)h * nshard) >> 32 != shard) {
+            k = v + len;
+            continue;
+        }
         int64_t e = t->cap ? sum_find(t, v, len, h, &at) : -1;
         if (e >= 0) {
             t->count[e] += p->counts[i];
@@ -8076,12 +8542,99 @@ LOCAL void metric_join(MetricAcc *m, const MetricAcc *a)
     m->sum += a->sum;
     m->count += a->count;
 }
+// The old segments' terms added up, each thread its share of the values
+typedef struct {
+    const PartPlan *plan;
+    const PartAgg  *d;
+    const int      *cancel;
+    uint32_t        nshard;
+    uint32_t      **hash;   // each segment's values', with more than one shard
+    PartBuf        *b;      // each shard's
+    int             over;   // a count is past what a part holds
+} RollWork;
+LOCAL void roll_hash(void *arg, int si)
+{
+    RollWork *w = arg;
+    const Part *p = w->plan->old[si] ? w->d->parts[si] : NULL;
+    if (!p || !p->n || (w->cancel && __atomic_load_n(w->cancel, __ATOMIC_RELAXED))) return;
+    uint32_t *hash = malloc(sizeof(uint32_t) * p->n);
+    const uint8_t *k = p->keys;
+    for (uint32_t i = 0; i < p->n; i++) {
+        size_t len;
+        const uint8_t *v = key_get(k, &len);
+        hash[i] = key_hash(v, len);
+        k = v + len;
+    }
+    w->hash[si] = hash;
+}
+LOCAL void roll_shard(void *arg, int shard)
+{
+    RollWork *w = arg;
+    const PartAgg *d = w->d;
+    PartBuf *b = &w->b[shard];
+    int st = d->stride;
+    PartSum t = {0};
+    for (int si = 0; si < w->plan->nsr && !(w->cancel && __atomic_load_n(w->cancel, __ATOMIC_RELAXED)); si++)
+        if (w->plan->old[si] && d->parts[si]) sum_part(d, &t, d->parts[si], w->hash[si], shard, w->nshard);
+    for (uint32_t e = 0; e < t.n; e++) {
+        size_t len;
+        const uint8_t *v = key_get(t.key[e], &len);
+        cb_putn(&b->keys, (const char *)t.key[e], v + len - t.key[e]);
+        uint32_t i = pbuf_next(b, st);
+        if (t.count[e] > UINT32_MAX) __atomic_store_n(&w->over, 1, __ATOMIC_RELAXED);
+        b->counts[i] = (uint32_t)t.count[e];
+        if (st) memcpy(b->vals + (size_t)i * st, t.vals + (size_t)e * st, st * sizeof(double));
+    }
+    sum_free(&t);
+}
+// 0 when a count is past what a part holds
+LOCAL int roll_terms(Ctx *ctx, const PartPlan *plan, const PartAgg *d, Part *r)
+{
+    int st = d->stride;
+    uint64_t values = 0;
+    for (int si = 0; si < plan->nsr; si++)
+        if (plan->old[si] && d->parts[si]) values += d->parts[si]->n;
+    RollWork w = {.plan = plan, .d = d, .cancel = ctx->cancel, .nshard = values < 100000 ? 1 : loadThreads};
+    w.b = calloc(w.nshard, sizeof(PartBuf));
+    w.hash = calloc(plan->nsr + 1, sizeof(uint32_t *));
+    if (w.nshard > 1) par_run(roll_hash, &w, plan->nsr);
+    par_run(roll_shard, &w, w.nshard);
+    for (int si = 0; si < plan->nsr; si++) free(w.hash[si]);
+    free(w.hash);
+    // the shards' one after another in the first's
+    PartBuf *b = &w.b[0];
+    size_t n = 0, keys = 0;
+    for (uint32_t s = 0; s < w.nshard; s++) {
+        n += w.b[s].n;
+        keys += w.b[s].keys.len;
+    }
+    if (n > UINT32_MAX) w.over = 1;
+    if (w.nshard > 1 && n && !w.over) {
+        cb_need(&b->keys, keys - b->keys.len);
+        b->counts = realloc(b->counts, n * sizeof(uint32_t));
+        if (st) b->vals = realloc(b->vals, n * st * sizeof(double));
+    }
+    for (uint32_t s = 1; s < w.nshard; s++) {
+        PartBuf *o = &w.b[s];
+        if (o->n && !w.over) {
+            cb_putn(&b->keys, o->keys.p, o->keys.len);
+            memcpy(b->counts + b->n, o->counts, o->n * sizeof(uint32_t));
+            if (st) memcpy(b->vals + (size_t)b->n * st, o->vals, (size_t)o->n * st * sizeof(double));
+            b->n += o->n;
+        }
+        free(o->keys.p);
+        free(o->counts);
+        free(o->vals);
+    }
+    pbuf_part(b, st, r);
+    free(w.b);
+    return !w.over;
+}
 // The old segments' parts added up, NULL when a count is past what a part holds: then they stay as they are
-LOCAL Part *plan_roll(const PartPlan *plan, const PartAgg *d)
+LOCAL Part *plan_roll(Ctx *ctx, const PartPlan *plan, const PartAgg *d)
 {
     Part *r = part_new();
     int fits = 1, st = d->stride;
-    PartSum t = {0};
     HSet set = {0};
     GArray *hl = g_array_new(FALSE, FALSE, sizeof(HistEnt));
     for (int si = 0; si < plan->nsr; si++) {
@@ -8090,26 +8643,13 @@ LOCAL Part *plan_roll(const PartPlan *plan, const PartAgg *d)
         r->bad |= p->bad;
         switch (d->kind) {
         case PART_COUNT: r->rows += p->rows; break;
-        case PART_TERMS: sum_part(d, &t, p); break;
         case PART_HIST: hist_add(hl, d, p); break;
         case PART_METRIC: metric_join(&r->acc, &p->acc); break;
         case PART_CARD: for (uint32_t i = 0; i < p->n; i++) hset_add(&set, (uint64_t)p->ks[i]); break;
         }
     }
     if (d->kind == PART_CARD) plan_card(&set, r);
-    if (d->kind == PART_TERMS) {
-        PartBuf b = {0};
-        for (uint32_t e = 0; e < t.n && fits; e++) {
-            size_t len;
-            const uint8_t *v = key_get(t.key[e], &len);
-            cb_putn(&b.keys, (const char *)t.key[e], v + len - t.key[e]);
-            uint32_t i = pbuf_next(&b, st);
-            fits = t.count[e] <= UINT32_MAX;
-            b.counts[i] = (uint32_t)t.count[e];
-            if (st) memcpy(b.vals + (size_t)i * st, t.vals + (size_t)e * st, st * sizeof(double));
-        }
-        pbuf_part(&b, st, r);
-    }
+    if (d->kind == PART_TERMS) fits = roll_terms(ctx, plan, d, r);
     if (d->kind == PART_HIST) {
         qsort(hl->data, hl->len, sizeof(HistEnt), qs_hist);
         PartBuf b = {0};
@@ -8129,7 +8669,6 @@ LOCAL Part *plan_roll(const PartPlan *plan, const PartAgg *d)
         pbuf_part(&b, st, r);
         r->ks = realloc(r->ks, sizeof(int64_t) * (r->n ? r->n : 1));
     }
-    sum_free(&t);
     g_array_free(hl, TRUE);
     if (fits) return r;
     part_unref(r);
@@ -8233,7 +8772,7 @@ LOCAL void plan_terms_out(const PartPlan *plan, const PartAgg *d, CBuf *out)
 {
     PartSum t = {0};
     for (int si = 0; si < plan->nsr; si++)
-        if (d->parts[si]) sum_part(d, &t, d->parts[si]);
+        if (d->parts[si]) sum_part(d, &t, d->parts[si], NULL, 0, 1);
     t.seen = calloc(t.n + 1, 1);
     PartTop top = {.rank = malloc(sizeof(double) * ((size_t)t.n + (d->roll ? d->roll->n : 0) + 1)), .cut = -INFINITY};
     plan_each(d, &t, &top);
@@ -8311,9 +8850,10 @@ LOCAL void plan_rolls(Ctx *ctx, PartPlan *plan)
 {
     for (int i = 0; i < plan->na && plan->nold && ctx_live(ctx); i++) {
         PartAgg *d = &plan->a[i];
-        if (d->roll || !(d->roll = plan_roll(plan, d))) continue;
-        if (!d->roll->bad) {
-            part_put(d->roll, d->rollKey);
+        if (d->roll || !(d->roll = plan_roll(ctx, plan, d))) continue;
+        // a cancelled one is short
+        if (!d->roll->bad && ctx_live(ctx)) {
+            part_put(d->roll, d->rollKey, NULL);
             d->rollKey = NULL;
         }
         for (int si = 0; si < plan->nsr; si++) {
@@ -8552,6 +9092,140 @@ LOCAL void run_top_aggs(Ctx *ctx, const CJ *aggs, const PartPlan *plan, Bits *bi
     cb_putc(out, '}');
     ctx->aggDepth--;
 }
+// After the aggregations, which can find a damaged column too: a segment with one answered without its values
+LOCAL void write_shards(const Ctx *ctx, CBuf *out)
+{
+    int damaged = 0;
+    for (int si = 0; si < ctx->nsr; si++)
+        damaged += __atomic_load_n(&ctx->srs[si].s->damaged, __ATOMIC_ACQUIRE) != 0;
+    if (!ctx->missing && !damaged) return;
+    cb_printf(out, ",\"_shards\":{\"total\":%d,\"successful\":%d,\"skipped\":0,\"failed\":%d,\"failures\":[",
+              ctx->nsr + ctx->missing, ctx->nsr - damaged, ctx->missing + damaged);
+    if (ctx->missing)
+        cb_printf(out, "{\"reason\":{\"type\":\"segment_unreadable\",\"reason\":\"arkstore segments listed in the catalog won't open, run arkstoretool verify\"}}");
+    if (damaged)
+        cb_printf(out, "%s{\"reason\":{\"type\":\"segment_damaged\",\"reason\":\"arkstore segments have a damaged column, their sessions are missing its values, run arkstoretool verify\"}}", ctx->missing ? "," : "");
+    cb_printf(out, "]}");
+}
+// Closes ctx. The answer, kept under ckey, or its error
+LOCAL char *search_end(Ctx *ctx, CBuf *out, char *ckey, size_t *outLen)
+{
+    char *ret;
+    pthread_mutex_lock(&partLock);
+    partCounts.hits += ctx->partHits;
+    partCounts.misses += ctx->partMisses;
+    pthread_mutex_unlock(&partLock);
+    if (ctx->err) {
+        free(out->p);
+        ret = arkstore_error_json(ctx->status ? ctx->status : 500, ctx->status == 400 ? "search_phase_execution_exception" : "exception", ctx->err, outLen);
+    } else {
+        ret = out->p;
+        if (outLen) *outLen = out->len;
+        if (ckey) {
+            cache_put(ckey, out->p, out->len);
+            ckey = NULL;
+        }
+    }
+    free(ckey);
+    ctx_close(ctx);
+    return ret;
+}
+// Finds what's kept for each search, *need gets the segments any of them needs
+LOCAL int plans_look(Ctx *ctx, PartPlan **plans, const CJ **queries, int nq, uint8_t **need)
+{
+    int any = 0;
+    ctx->partHits = ctx->partMisses = 0;
+    free(*need);
+    *need = calloc(ctx->nsr ? ctx->nsr : 1, 1);
+    for (int q = 0; q < nq; q++) {
+        plan_forget(plans[q]);
+        plan_look(ctx, plans[q], queries[q]);
+        for (int si = 0; si < ctx->nsr; si++) any |= (*need)[si] |= plans[q]->need[si];
+    }
+    ctx->need = *need;
+    return any;
+}
+typedef struct {
+    PartPlan **plans;
+    const CJ **queries;
+    int        nq;
+    uint8_t  **need;
+} ManyLook;
+LOCAL int many_look(Ctx *ctx, void *arg)
+{
+    ManyLook *m = arg;
+    return plans_look(ctx, m->plans, m->queries, m->nq, m->need);
+}
+// The request's "queries": many searches of the same aggregations and no hits, answered from one pass over the segments.
+// {"responses":[...]} in their order, or {"responses":null} when the segment cache can't do the aggregations, and the
+// caller searches one at a time.
+LOCAL char *search_many(Ctx *ctx, const CJ *r, char *ckey, size_t *outLen)
+{
+    const CJ *list = cj_get(r, "queries"), *aggs = cj_get(r, "aggs"), *rest = NULL;
+    int nq = list->type == CJ_ARR ? (int)list->len : 0, shared = nq > 0;
+    const CJ **queries = calloc(nq ? nq : 1, sizeof(CJ *));
+    PartPlan **plans = calloc(nq ? nq : 1, sizeof(PartPlan *));
+    uint8_t *need = NULL;
+    const CJ *q = list->child;
+    for (int i = 0; i < nq && shared && ctx_live(ctx); i++, q = q->next) {
+        const char *bad = q->type != CJ_NULL ? query_check(q, 0) : NULL;
+        if (bad) ctx_error(ctx, 400, "%s", bad);
+        queries[i] = q;
+        plans[i] = plan_make(ctx, aggs, 0, &rest);
+        shared = plans[i] && !rest;
+    }
+    size_t est = 0;
+    int admitted = 0;
+    if (shared && ctx_live(ctx)) {
+        // any of them, for the columns all of them read
+        CJ arr = *list, any = {.type = CJ_OBJ, .len = 1, .child = &arr};
+        arr.key = "or";
+        arr.keyLen = 2;
+        arr.next = NULL;
+        ManyLook look = {plans, queries, nq, &need};
+        AdmitReq req = {.indices = cj_get(r, "indices"), .query = &any, .aggs = aggs, .look = many_look, .arg = &look};
+        admitted = ctx_admit(ctx, &req, &est);
+        if (ctx_live(ctx)) preload_query(ctx, &any);
+        if (ctx_live(ctx)) plan_compute(ctx, plans, queries, nq, NULL);
+    }
+    CBuf out = {0};
+    cb_puts(&out, shared ? "{\"responses\":[" : "{\"responses\":null");
+    for (int i = 0; shared && i < nq && ctx_live(ctx); i++) {
+        plan_rolls(ctx, plans[i]);
+        cb_printf(&out, "%s{\"hits\":{\"total\":%llu,\"hits\":[]}", i ? "," : "", (unsigned long long)plan_total(plans[i]));
+        if (aggs && aggs->len) {
+            cb_puts(&out, ",\"aggregations\":");
+            run_top_aggs(ctx, aggs, plans[i], NULL, &out);
+        }
+        write_shards(ctx, &out);
+        cb_putc(&out, '}');
+    }
+    cb_puts(&out, shared ? "]}" : "}");
+    for (int i = 0; i < nq; i++) plan_free(plans[i]);
+    free(plans);
+    free(queries);
+    ctx->need = NULL;
+    free(need);
+    char *ret = search_end(ctx, &out, ckey, outLen);
+    if (admitted) ctx_admit_done(est);
+    return ret;
+}
+typedef struct {
+    PartPlan *plan;    // NULL when the segment cache does none of it
+    const CJ *query;
+    int       part;    // it does all of it
+} OneLook;
+LOCAL int one_look(Ctx *ctx, void *arg)
+{
+    OneLook *o = arg;
+    if (!o->plan) return 1;
+    ctx->partHits = ctx->partMisses = 0;
+    plan_forget(o->plan);
+    plan_look(ctx, o->plan, o->query);
+    if (!o->part) return 1;
+    ctx->need = o->plan->need;
+    return memchr(o->plan->need, 1, o->plan->nsr) != NULL;
+}
 char *arkstore_search(ArkstoreDb *db, const char *req, size_t len, size_t *outLen, const int *cancel)
 {
     Ctx ctx = {.cancel = cancel};
@@ -8581,6 +9255,7 @@ char *arkstore_search(ArkstoreDb *db, const char *req, size_t len, size_t *outLe
         }
         ckey = kb.p;
     }
+    if (cj_get(r, "queries")) return search_many(&ctx, r, ckey, outLen);
     const CJ *query = cj_get(r, "query");
     if (query && query->type != CJ_NULL) {
         const char *qbad = query_check(query, 0);
@@ -8611,18 +9286,11 @@ char *arkstore_search(ArkstoreDb *db, const char *req, size_t len, size_t *outLe
     const CJ *rest = aggs && aggs->len ? aggs : NULL;
     PartPlan *plan = ctx_live(&ctx) ? plan_make(&ctx, aggs, from + size > 0, &rest) : NULL;
     int part = plan && from + size == 0 && !rest;
-    if (plan) plan_look(&ctx, plan, query);
-    if (part) ctx.need = plan->need;
-    int reads = !part || memchr(plan->need, 1, plan->nsr) != NULL;
-    size_t est = ctx_live(&ctx) && reads ? ctx_estimate(&ctx, query, aggs, keys, nkeys) : 0;
-    int snapped = ctx.snapped;
-    int admitted = ctx_live(&ctx) && reads && arkstore_col_budget() && ctx_admit(&ctx, cj_get(r, "indices"), &est);
-    if (plan && ctx.snapped != snapped) {
-        // it waited without its segments, there may be others now
-        plan_forget(plan);
-        plan_look(&ctx, plan, query);
-        if (part) ctx.need = plan->need;
-    }
+    OneLook look = {plan, query, part};
+    AdmitReq req1 = {.indices = cj_get(r, "indices"), .query = query, .aggs = aggs, .keys = keys, .nkeys = nkeys, .k = from + size,
+                     .look = one_look, .arg = &look};
+    size_t est = 0;
+    int admitted = ctx_admit(&ctx, &req1, &est);
 
     Bits *bits = calloc(ctx.nsr ? ctx.nsr : 1, sizeof(Bits));
     uint64_t total = 0;
@@ -8648,68 +9316,19 @@ char *arkstore_search(ArkstoreDb *db, const char *req, size_t len, size_t *outLe
             free(bits[si]);
             bits[si] = NULL;
         }
-        if (!n || !k) continue;
-        if (nkeys == 0) {
-            // no sort, the first k in segment order
-            if (cands->len >= k) continue;
-            FOR_BITS(bits[si], s->rows, row) {
-                if (cands->len >= k) goto nosortDone;
-                Cand cd = {.sr = sr, .row = row};
-                g_array_append_val(cands, cd);
-            }
-nosortDone:
-            continue;
-        }
-        for (int i = 0; i < nkeys; i++) {
-            sc.cols[i] = seg_col(s, keys[i].field);
-            if (sc.cols[i] && (!seg_load_col(s, sc.cols[i]) || !seg_load_dict(s, sc.cols[i]))) sc.cols[i] = NULL;
-        }
-        // The segment's best k by codes, then their values to merge with the other segments
-        Cand *heap = malloc(sizeof(Cand) * (k < n ? k : n));
-        int hn = 0;
-        int lastPacketDesc = nkeys == 1 && keys[0].desc && strcmp(keys[0].field, "lastPacket") == 0;
+        // no sort, the first k in segment order
+        if (!n || nkeys || cands->len >= k) continue;
         FOR_BITS(bits[si], s->rows, row) {
+            if (cands->len >= k) goto nosortDone;
             Cand cd = {.sr = sr, .row = row};
-            cand_codes(&ctx, &sc, &cd);
-            if ((uint64_t)hn < k) {
-                heap[hn] = cd;
-                heap_up(&sc, heap, hn++);
-                // rows are newest first, the first k are the best k
-                if (lastPacketDesc && (uint64_t)hn == k) goto heapDone;
-            } else if (cand_cmp_codes(&sc, &cd, &heap[0]) < 0) {
-                heap[0] = cd;
-                heap_down(&sc, heap, hn, 0);
-            }
+            g_array_append_val(cands, cd);
         }
-heapDone:
-        for (int i = 0; i < hn; i++) {
-            for (int j = 0; j < nkeys; j++) {
-                if (heap[i].code[j] == UINT32_MAX || !sc.cols[j]) heap[i].v[j].t = 0;
-                else tval(s, sc.cols[j], heap[i].code[j], &heap[i].v[j]);
-                // a copy, the segment's dictionary may be freed before the hits are merged
-                if (heap[i].v[j].t == 'S') heap[i].v[j].s = arena_strndup(&ctx.a, heap[i].v[j].s, heap[i].v[j].len);
-            }
-        }
-        g_array_append_vals(cands, heap, hn);
-        free(heap);
-        // only the best k across the segments can be hits, so the list stays near k however many segments match
-        if (cands->len > 2 * k + 1024) {
-            pthread_mutex_lock(&qsortLock);
-            qsortCtx = &sc;
-            qsort(cands->data, cands->len, sizeof(Cand), qs_vals);
-            pthread_mutex_unlock(&qsortLock);
-            g_array_set_size(cands, k);
-        }
+nosortDone:;
     }
-    if (nkeys && cands->len) {
-        pthread_mutex_lock(&qsortLock);
-        qsortCtx = &sc;
-        qsort(cands->data, cands->len, sizeof(Cand), qs_vals);
-        pthread_mutex_unlock(&qsortLock);
-    }
+    if (nkeys && k && ctx_live(&ctx)) sorted_hits(&ctx, &sc, bits, k, cands);
 
     if (plan && ctx_live(&ctx)) {
-        plan_compute(&ctx, plan, bits);
+        plan_compute(&ctx, &plan, &query, 1, bits);
         plan_rolls(&ctx, plan);
         if (part) total = plan_total(plan);
     }
@@ -8729,19 +9348,7 @@ heapDone:
             cb_puts(&out, ",\"aggregations\":");
             run_top_aggs(&ctx, aggs, plan, bits, &out);
         }
-        // after the aggregations, which can find a damaged column too: a segment with one answered without its values
-        int damaged = 0;
-        for (int si = 0; si < ctx.nsr; si++)
-            damaged += __atomic_load_n(&ctx.srs[si].s->damaged, __ATOMIC_ACQUIRE) != 0;
-        if (ctx.missing || damaged) {
-            cb_printf(&out, ",\"_shards\":{\"total\":%d,\"successful\":%d,\"skipped\":0,\"failed\":%d,\"failures\":[",
-                      ctx.nsr + ctx.missing, ctx.nsr - damaged, ctx.missing + damaged);
-            if (ctx.missing)
-                cb_printf(&out, "{\"reason\":{\"type\":\"segment_unreadable\",\"reason\":\"arkstore segments listed in the catalog won't open, run arkstoretool verify\"}}");
-            if (damaged)
-                cb_printf(&out, "%s{\"reason\":{\"type\":\"segment_damaged\",\"reason\":\"arkstore segments have a damaged column, their sessions are missing its values, run arkstoretool verify\"}}", ctx.missing ? "," : "");
-            cb_printf(&out, "]}");
-        }
+        write_shards(&ctx, &out);
         cb_putc(&out, '}');
     }
     plan_free(plan);
@@ -8749,20 +9356,7 @@ heapDone:
     g_array_free(cands, TRUE);
     for (int si = 0; si < ctx.nsr; si++) free(bits[si]);
     free(bits);
-    char *ret;
-    if (ctx.err) {
-        free(out.p);
-        ret = arkstore_error_json(ctx.status ? ctx.status : 500, ctx.status == 400 ? "search_phase_execution_exception" : "exception", ctx.err, outLen);
-    } else {
-        ret = out.p;
-        if (outLen) *outLen = out.len;
-        if (ckey) {
-            cache_put(ckey, out.p, out.len);
-            ckey = NULL;
-        }
-    }
-    free(ckey);
-    ctx_close(&ctx);
+    char *ret = search_end(&ctx, &out, ckey, outLen);
     if (admitted) ctx_admit_done(est);
     return ret;
 }

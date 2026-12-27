@@ -104,6 +104,12 @@ The viewer's settings:
 | Dictionaries | 1/8 | Fields' dictionaries merged across segments, for terms |
 | Filters | 1/16 | Each segment's matching rows for recent query terms |
 
+One aggregation takes at most a quarter of the segments' share, so a list of millions of ip:ports or uris doesn't push out
+every other widget's.
+
+Searches run together while the columns they read fit in the columns' share, and the others wait their turn. One that
+reads more than that runs alone and lets each segment's columns go as it finishes with it.
+
 It isn't a limit on the viewer's memory, searches use more while they run. Each viewer, multies included, has its own
 caches. With glibc, arkstore sets malloc's `MALLOC_ARENA_MAX` to 2 and `MALLOC_MMAP_THRESHOLD_` and
 `MALLOC_TRIM_THRESHOLD_` to 262144, so the memory of big searches goes back to the system. One set in the viewer's
@@ -220,6 +226,14 @@ valid UTF-8, which capture can write from the wire, is matched as bytes, so ther
 
 A search or export of hits sorted by time, or not sorted, can page through any number of sessions. Sorted by any other
 field it pages with from and size, which stop at 2,000,000 sessions: past that it fails with a result window error.
+
+A page sorted by a time or a number starts with the segments whose highest or lowest value is best, and leaves out those
+that can't have a session on it, so the newest sessions of a year come from its last day. Sorted by text or an ip, it
+reads that field in every segment with a match.
+
+SPIGraph's search for each value it graphs is answered together with the others, up to 100 at a time: each segment's
+columns are read once for all of them, and the Queries tab shows one search. What each segment adds is kept for each
+value, as if it was searched alone. With a percentile, which the segment cache doesn't keep, they are searched one by one.
 
 Each compressed block carries a checksum. A damaged block is logged once and read as missing, and `arkstoretool <dir>
 verify` checks every block, exiting 2 when one is damaged. Files a crash leaves behind are removed when an index is

@@ -43,7 +43,9 @@ int      arkstore_merge(ArkstoreDb *db, const char *index, uint64_t maxRows, cha
 /* A search, request JSON:
  *   {"indices":[names], "query":<viewer/esQuery.js tree>, "sort":[{"field":f,"order":"asc|desc"}], "from":0, "size":10,
  *    "_source":true|false|[patterns]|{"includes":[],"excludes":[]}, "aggs":{ES aggregations}, "count":true}
- * Returns ES response JSON {"hits":{"total":n,"hits":[...]},"aggregations":{...}} or {"error":{"type","reason"},"status":400} */
+ * Returns ES response JSON {"hits":{"total":n,"hits":[...]},"aggregations":{...}} or {"error":{"type","reason"},"status":400}
+ * "queries":[trees] instead of "query" is a search for each, of the same aggs and no hits, in one pass over the sessions:
+ * {"responses":[...]}, or {"responses":null} for aggs it can't share, to be searched one at a time */
 // cancel, when given, is polled: a non zero value stops the search with a 499 error
 char    *arkstore_search(ArkstoreDb *db, const char *req, size_t len, size_t *outLen, const int *cancel);
 /* The most bytes of decompressed columns kept, the least recently used segments' are dropped past it, 0 no limit */
