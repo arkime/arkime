@@ -279,6 +279,7 @@ LOCAL void tcp_session_free(ArkimeSession_t *session)
 }
 /******************************************************************************/
 // The window scale of a syn or syn-ack, 0xff if it has none
+SUPPRESS_ALIGNMENT
 LOCAL uint8_t tcp_window_scale(const struct tcphdr *tcphdr)
 {
     BSB bsb;
@@ -304,6 +305,7 @@ LOCAL uint8_t tcp_window_scale(const struct tcphdr *tcphdr)
 }
 /******************************************************************************/
 // Remember how far the other side may send, from this packet's ack and window
+SUPPRESS_ALIGNMENT
 LOCAL void tcp_window_update(ArkimeSession_t *session, const struct tcphdr *tcphdr, int dir)
 {
     ArkimeTcpDataHead_t *const td = &session->tcpData;

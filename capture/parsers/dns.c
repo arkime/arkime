@@ -586,7 +586,7 @@ LOCAL int dns_add_host(ArkimeSession_t *session, DNS_t *dns, ArkimeStringHashStd
     ArkimeString_t *hstring;
 
     if (hosts) {
-        uint32_t hhash = arkime_string_hash_keyed_len(host, hostlen);
+        uint32_t hhash = arkime_string_hash_len(host, hostlen);
         HASH_FIND_HASH(s_, *hosts, hhash, host, hstring);
         if (!hstring) {
             hstring = ARKIME_TYPE_ALLOC(ArkimeString_t);
@@ -899,13 +899,13 @@ LOCAL void dns_parser(ArkimeSession_t *session, int kind, const uint8_t *data, i
         fobject = ARKIME_TYPE_ALLOC0(ArkimeFieldObject_t);
         dns = ARKIME_TYPE_ALLOC0(DNS_t);
 
-        HASH_INIT(s_, dns->hosts, arkime_string_hash_keyed, arkime_string_ncmp);
+        HASH_INIT(s_, dns->hosts, arkime_string_hash, arkime_string_ncmp);
         dns->nsHosts = ARKIME_TYPE_ALLOC(ArkimeStringHashStd_t);
-        HASH_INIT(s_, *(dns->nsHosts), arkime_string_hash_keyed, arkime_string_ncmp);
+        HASH_INIT(s_, *(dns->nsHosts), arkime_string_hash, arkime_string_ncmp);
         dns->mxHosts = ARKIME_TYPE_ALLOC(ArkimeStringHashStd_t);
-        HASH_INIT(s_, *(dns->mxHosts), arkime_string_hash_keyed, arkime_string_ncmp);
+        HASH_INIT(s_, *(dns->mxHosts), arkime_string_hash, arkime_string_ncmp);
         dns->punyHosts = ARKIME_TYPE_ALLOC(ArkimeStringHashStd_t);
-        HASH_INIT(s_, *(dns->punyHosts), arkime_string_hash_keyed, arkime_string_ncmp);
+        HASH_INIT(s_, *(dns->punyHosts), arkime_string_hash, arkime_string_ncmp);
         DLL_INIT(t_, &dns->answers);
 
         dns->rcode_id = -1;
@@ -936,7 +936,7 @@ LOCAL void dns_parser(ArkimeSession_t *session, int kind, const uint8_t *data, i
             if (g_utf8_validate(dns->query.hostname, hostlen, NULL)) {
                 ArkimeString_t *element;
 
-                uint32_t hhash = arkime_string_hash_keyed_len(dns->query.hostname, hostlen);
+                uint32_t hhash = arkime_string_hash_len(dns->query.hostname, hostlen);
                 HASH_FIND_HASH(s_, dns->hosts, hhash, dns->query.hostname, element);
                 if (!element) {
                     element = ARKIME_TYPE_ALLOC0(ArkimeString_t);

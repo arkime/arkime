@@ -830,15 +830,16 @@ const char *arkime_field_string_add(int pos, ArkimeSession_t *session, const cha
             g_ptr_array_add(field->sarray, (char *)string);
             goto added;
         case ARKIME_FIELD_TYPE_STR_HASH:
+            // Not keyed, plugins look up s_hash in their own tables and the saved order must not be random
             hash = ARKIME_TYPE_ALLOC(ArkimeStringHashStd_t);
-            HASH_INIT(s_, *hash, arkime_string_hash_keyed, arkime_string_ncmp);
+            HASH_INIT(s_, *hash, arkime_string_hash, arkime_string_ncmp);
             field->shash = hash;
             hstring = ARKIME_TYPE_ALLOC(ArkimeString_t);
             hstring->str = (char *)string;
             hstring->len = len;
             hstring->utf8 = 0;
             hstring->uw = 0;
-            HASH_ADD_HASH(s_, *hash, arkime_string_hash_keyed_len(hstring->str, hstring->len), hstring->str, hstring);
+            HASH_ADD_HASH(s_, *hash, arkime_string_hash_len(hstring->str, hstring->len), hstring->str, hstring);
             goto added;
         case ARKIME_FIELD_TYPE_STR_GHASH:
             field->ghash = g_hash_table_new_full(arkime_string_hash_keyed, g_str_equal, g_free, NULL);
@@ -881,7 +882,7 @@ const char *arkime_field_string_add(int pos, ArkimeSession_t *session, const cha
         if (copy)
             string = g_strndup(string, len);
 
-        uint32_t hhash = arkime_string_hash_keyed_len(string, len);
+        uint32_t hhash = arkime_string_hash_len(string, len);
         HASH_FIND_HASH(s_, *(field->shash), hhash, string, hstring);
 
         if (hstring) {
@@ -1035,14 +1036,14 @@ const char *arkime_field_string_uw_add(int pos, ArkimeSession_t *session, const 
         switch (info->type) {
         case ARKIME_FIELD_TYPE_STR_HASH:
             hash = ARKIME_TYPE_ALLOC(ArkimeStringHashStd_t);
-            HASH_INIT(s_, *hash, arkime_string_hash_keyed, arkime_string_ncmp);
+            HASH_INIT(s_, *hash, arkime_string_hash, arkime_string_ncmp);
             field->shash = hash;
             hstring = ARKIME_TYPE_ALLOC(ArkimeString_t);
             hstring->str = (char *)string;
             hstring->len = len;
             hstring->utf8 = 0;
             hstring->uw = uw;
-            HASH_ADD_HASH(s_, *hash, arkime_string_hash_keyed_len(hstring->str, hstring->len), hstring->str, hstring);
+            HASH_ADD_HASH(s_, *hash, arkime_string_hash_len(hstring->str, hstring->len), hstring->str, hstring);
             if (truncated)
                 arkime_field_truncated(session, info);
             if (info->ruleEnabled)
@@ -1065,7 +1066,7 @@ const char *arkime_field_string_uw_add(int pos, ArkimeSession_t *session, const 
 
     switch (info->type) {
     case ARKIME_FIELD_TYPE_STR_HASH: {
-        uint32_t hhash = arkime_string_hash_keyed_len(string, len);
+        uint32_t hhash = arkime_string_hash_len(string, len);
         HASH_FIND_HASH(s_, *(field->shash), hhash, string, hstring);
 
         if (hstring) {
@@ -1499,7 +1500,7 @@ gboolean arkime_field_mac_has(int pos, ArkimeSession_t *session, const uint8_t *
     snprintf(str, sizeof(str), "%02x:%02x:%02x:%02x:%02x:%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
     ArkimeString_t *hstring;
-    HASH_FIND_HASH(s_, *(session->fields[pos]->shash), arkime_string_hash_keyed_len(str, 17), str, hstring);
+    HASH_FIND_HASH(s_, *(session->fields[pos]->shash), arkime_string_hash_len(str, 17), str, hstring);
     return hstring != NULL;
 }
 /******************************************************************************/
