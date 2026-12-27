@@ -1515,6 +1515,12 @@ SPDX-License-Identifier: Apache-2.0
           Die Registerkarte „ES-Aufgaben“ zeigt eine Tabelle mit Informationen zu jeder OpenSearch/Elasticsearch-Aufgabe.
           Über das Dropdown für die Spaltenkonfiguration legen Sie fest, welche Felder angezeigt werden.
         </p>
+        <p>
+          Wenn Sitzungen in OpenSearch/Elasticsearch gespeichert werden, kann die Registerkarte auch die letzten 100 bzw. die 25 langsamsten Sitzungssuchen zeigen, die dieser Viewer seit seinem Start abgeschlossen hat.
+          „Laufzeit“ gibt an, wie lange der Viewer gewartet hat, und „ES-Zeit“, wie lange die Suche laut OpenSearch/Elasticsearch gedauert hat.
+          Das Abrufen weiterer Seiten einer großen Suche wird nur aufgeführt, wenn es zu den langsamsten gehört oder fehlschlägt.
+          Nur ein <code>dbAdmin</code> sieht den Text und die Fehler der Suchen.
+        </p>
         <dl class="dl-horizontal">
           <dt>Aktion</dt>
           <dd>Die Aktion, die die Aufgabe ausführt</dd>

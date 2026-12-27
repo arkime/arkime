@@ -1515,6 +1515,12 @@ SPDX-License-Identifier: Apache-2.0
           La pestaña Tareas de ES muestra una tabla con información de cada tarea de OpenSearch/Elasticsearch.
           Usa el menú desplegable de configuración de columnas para cambiar qué campos se muestran.
         </p>
+        <p>
+          Cuando las sesiones se almacenan en OpenSearch/Elasticsearch, la pestaña también puede mostrar las últimas 100 o las 25 búsquedas de sesiones más lentas que este visor ha terminado desde que se inició.
+          Transcurrido es cuánto esperó el visor, y Tiempo de ES es cuánto tardó la búsqueda según OpenSearch/Elasticsearch.
+          La obtención de las páginas siguientes de una búsqueda grande solo aparece si es de las más lentas o falla.
+          Solo un <code>dbAdmin</code> ve el texto y los errores de las búsquedas.
+        </p>
         <dl class="dl-horizontal">
           <dt>Acción</dt>
           <dd>La acción que está realizando la tarea</dd>

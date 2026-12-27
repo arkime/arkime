@@ -25,4 +25,11 @@ describe('QueryLog', () => {
     assert.equal(entry.query.length, 2000);
     assert.equal(entry.error, '');
   });
+
+  test('maxText and entries that are only for the slowest', () => {
+    const log = new QueryLog({ maxText: 10 });
+    log.add({ id: 1, elapsed: 5, query: 'x'.repeat(50) }, false);
+    assert.deepEqual(log.list('recent'), []);
+    assert.equal(log.list('slowest')[0].query.length, 10);
+  });
 });

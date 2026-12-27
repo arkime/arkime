@@ -103,6 +103,7 @@ async function initializeApp() {
     HASUSERSES,
     HASES,
     DB_ADMIN,
+    ES_LOG_FIELDS,
     HASTSHARK,
     TSHARK_INFO,
     HUNTWARN,

@@ -1515,6 +1515,12 @@ SPDX-License-Identifier: Apache-2.0
           L'onglet Tâches ES affiche un tableau d'informations sur chaque tâche OpenSearch/Elasticsearch.
           Utilisez la liste déroulante de configuration des colonnes pour choisir les champs affichés.
         </p>
+        <p>
+          Lorsque les sessions sont stockées dans OpenSearch/Elasticsearch, l'onglet peut aussi afficher les 100 dernières ou les 25 plus lentes recherches de sessions terminées par ce viewer depuis son démarrage.
+          Durée indique combien de temps le viewer a attendu, et Temps ES combien de temps la recherche a pris selon OpenSearch/Elasticsearch.
+          La récupération des pages suivantes d'une grande recherche n'est listée que si elle est parmi les plus lentes ou échoue.
+          Seul un <code>dbAdmin</code> voit le texte et les erreurs des recherches.
+        </p>
         <dl class="dl-horizontal">
           <dt>Action</dt>
           <dd>L'action que la tâche effectue</dd>

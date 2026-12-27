@@ -1515,6 +1515,12 @@ SPDX-License-Identifier: Apache-2.0
           “ES 任务”选项卡显示一个表格，其中包含每个 OpenSearch/Elasticsearch 任务的信息。
           请使用列配置下拉菜单更改显示哪些字段。
         </p>
+        <p>
+          当会话存储在 OpenSearch/Elasticsearch 中时，此选项卡还可以显示此查看器启动以来完成的最近 100 个或最慢的 25 个会话搜索。
+          “已用时间”是查看器等待的时间，“ES 时间”是 OpenSearch/Elasticsearch 报告的搜索耗时。
+          获取大型搜索后续页面的请求只有在属于最慢之列或失败时才会列出。
+          只有 <code>dbAdmin</code> 能看到搜索的文本和错误。
+        </p>
         <dl class="dl-horizontal">
           <dt>操作</dt>
           <dd>任务正在执行的操作</dd>

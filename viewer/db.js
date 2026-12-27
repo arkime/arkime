@@ -769,7 +769,10 @@ Db.search = async (index, query, options) => {
   Db.merge(params, options);
 
   try {
-    const { body: results } = await internals.client7.search(params, cancelId);
+    const request = () => internals.client7.search(params, cancelId);
+    const { body: results } = await (isSessionsIndex(index)
+      ? internals.esImpl.logSearch(request, cancelId?.opaqueId, () => JSON.stringify(params.body))
+      : request());
     if (!internals.debug && internals.esProfile) {
       console.log('QUERY:', JSON.stringify(query, false, 2));
       console.log('RESPONSE:', JSON.stringify(results, false, 2));
@@ -838,6 +841,12 @@ Db.adminDb = (db) => {
   if (internals.multiES) { return undefined; }
   const impl = db === 'sessions' ? internals.sessionsImpl : db === 'cluster' ? internals.clusterConn : db === 'users' ? User.dbConnect() : undefined;
   return typeof impl?.adminQueries === 'function' || typeof impl?.adminStats === 'function' ? impl : undefined;
+};
+
+// The db whose finished queries the Stats page can show, OpenSearch/Elasticsearch sessions have theirs on the ES Tasks tab
+Db.queryLogDb = (db) => {
+  const impl = internals.multiES || db !== 'sessions' ? undefined : internals.sessionsImpl;
+  return typeof impl?.adminQueryLog === 'function' ? impl : undefined;
 };
 
 // One entry per db server, a cluster and users db on the same one is just the cluster. The tab is the
@@ -963,7 +972,7 @@ Db.scroll = async (params) => {
     return { body: await internals.sessionsImpl.scroll(scrollId) };
   }
   params.rest_total_hits_as_int = true;
-  return internals.client7.scroll(params);
+  return internals.esImpl.logSearch(() => internals.client7.scroll(params), undefined, () => '_search/scroll', true);
 };
 
 // Ignore errors when we try to clear a scroll that doesn't exist

@@ -8,6 +8,9 @@
 
 'use strict';
 
+const ArkimeDb = require('../common/arkimeDb');
+const ArkimeUtil = require('../common/arkimeUtil');
+
 // Session update scripts, esProxy only lets sensors send addHuntToSession
 const SESSION_SCRIPTS = {
   addTagsToSession: `
@@ -97,10 +100,16 @@ function rankEmptyMetricsLast (aggs) {
 // The parts of a search that only matter to its hits, left out of an aggregations only search
 const HITS_ONLY_KEYS = ['from', 'sort', '_source', 'fields', 'docvalue_fields', 'stored_fields', 'script_fields', 'search_after', 'highlight'];
 
+function errorText (error) {
+  return typeof error === 'string' ? error : error?.root_cause?.[0]?.reason ?? error?.reason ?? error?.type ?? '';
+}
+
 class DbESImpl {
   #Db;
   #internals;
   #fixIndex;
+  #queryLog = new ArkimeDb.QueryLog({ maxText: 10000 }); // aggregations make for long queries
+  #queryLogId = 0;
 
   constructor ({ Db, internals, fixIndex }) {
     this.#Db = Db;
@@ -114,6 +123,49 @@ class DbESImpl {
   /// / with this surface; non-sessions indices are always served by this
   /// / implementation via internals.esImpl.
   /// /////////////////////////////////////////////////////////////////////////
+
+  // --------------------------------------------------------------------------
+  // This viewer's finished session searches for the Stats page, elapsed is how long the viewer waited and took
+  // what OpenSearch/Elasticsearch says. A multi viewer doesn't keep them.
+  get adminLogFields () { return ['time', 'user', 'state', 'elapsed', 'took', 'hits', 'shards', 'shardsFailed', 'timedOut', 'query', 'error']; }
+  adminQueryLog (which) { return this.#queryLog.list(which); }
+
+  /**
+   * Make a session search and log it
+   * @param {function} request - Makes the search, resolves to the client's response
+   * @param {string} cancelId - The <userId>::<id> of the search, if it has one
+   * @param {function} text - Returns the query text
+   * @param {boolean} page=false - The next page of a scroll, a big export has too many to be in the recent ones
+   */
+  async logSearch (request, cancelId, text, page = false) {
+    if (this.#internals.multiES) { return request(); }
+
+    const user = ArkimeDb.currentUser() ?? (cancelId ? ArkimeUtil.splitRemain(String(cancelId), '::', 1)[0] : '');
+    const entry = { id: ++this.#queryLogId, user, time: Date.now(), state: 'finished' };
+    const t0 = performance.now();
+    try {
+      const response = await request();
+      const body = response.body;
+      const results = body.responses ?? [body]; // a msearch has many
+      const sum = (get) => results.reduce((total, r) => total + (get(r) ?? 0), 0);
+      entry.took = (body.took ?? 0) / 1000;
+      entry.hits = sum(r => r.hits?.total);
+      entry.shards = sum(r => r._shards?.total);
+      entry.shardsFailed = sum(r => r._shards?.failed);
+      entry.timedOut = results.some(r => r.timed_out);
+      const failed = results.find(r => r.error);
+      if (failed) { entry.state = 'failed'; }
+      entry.error = errorText(failed?.error ?? results.find(r => r._shards?.failures?.length)?._shards.failures[0].reason);
+      return response;
+    } catch (err) {
+      const esError = err?.meta?.body?.error;
+      entry.state = esError && JSON.stringify(esError).includes('task_cancelled_exception') ? 'cancelled' : 'failed';
+      entry.error = errorText(esError) || String(err?.message ?? err);
+      throw err;
+    } finally {
+      this.#queryLog.add({ ...entry, elapsed: (performance.now() - t0) / 1000, query: text() }, !page || entry.state !== 'finished');
+    }
+  }
 
   // --------------------------------------------------------------------------
   async searchSessions (index, query, options) {
@@ -348,7 +400,8 @@ class DbESImpl {
       cancelId = { opaqueId: options.cancelId };
     }
 
-    return this.#internals.client7.msearch(params, cancelId);
+    return this.logSearch(() => this.#internals.client7.msearch(params, cancelId), options?.cancelId,
+      () => queries.map(q => typeof q === 'string' ? q : JSON.stringify(q)).join('\n'));
   }
 
   // --------------------------------------------------------------------------

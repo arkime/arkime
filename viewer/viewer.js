@@ -2728,6 +2728,7 @@ app.use(cspHeader, setCookie, (req, res) => {
     hasUsersES: !!ArkimeConfig.usersDbUrls(),
     hasEs: internals.hasEs,
     dbAdmin: JSON.stringify(Db.adminDbs()),
+    esLogFields: JSON.stringify(Db.sessionsOnEs() ? Db.queryLogDb('sessions')?.adminLogFields ?? null : null),
     hasTshark: !!internals.tsharkPath,
     // for arkimeAdmins on the help page: the tshark in use, or where we looked and
     // why each one didn't count. Other users get none of it, not even hidden.

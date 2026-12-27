@@ -1515,6 +1515,12 @@ SPDX-License-Identifier: Apache-2.0
           The ES Task tab displays a table containing information for each OpenSearch/Elasticsearch task.
           Please use the column config drop down to change which fields are shown.
         </p>
+        <p>
+          When sessions are stored in OpenSearch/Elasticsearch, the tab can also show the last 100 or 25 slowest session searches this viewer finished since it started.
+          Elapsed is how long the viewer waited, and ES Time is how long OpenSearch/Elasticsearch says the search took.
+          Fetching the next pages of a big search is only listed when it is one of the slowest or fails.
+          Only a <code>dbAdmin</code> sees the text and errors of the searches.
+        </p>
         <dl class="dl-horizontal">
           <dt>Action</dt>
           <dd>The action that the task is performing</dd>

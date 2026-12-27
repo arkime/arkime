@@ -304,6 +304,12 @@ class UserAPIs {
       const summaryConfig = UserAPIs.findUserState('summary', req.user);
       return res.send({ summaryConfig });
     }
+    case 'esTasksRecent':
+    case 'esTasksSlowest': {
+      const tableState = UserAPIs.findUserState(`${req.params.page}Cols`, req.user);
+      const columnWidths = UserAPIs.findUserState(`${req.params.page}ColWidths`, req.user);
+      return res.send({ tableState, columnWidths });
+    }
     default: {
       // Each non OpenSearch/Elasticsearch db tab has its own columns
       const page = req.params.page;

@@ -1,4 +1,4 @@
-use Test::More tests => 231;
+use Test::More tests => 245;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -376,7 +376,8 @@ SKIP: {
 }
 # The recent and slowest finished queries of a sessions db, 9 tests
 sub testQueryLog {
-    my ($name) = @_;
+    my ($name, $page) = @_;
+    $page //= "${name}Queries";
     viewerGet("/sessions.json?date=-1&expression=" . uri_escape("port==54321"));
     my $log = viewerGet("/api/db/sessions/queries?show=recent&sortField=time&filter=54321");
     cmp_ok (scalar @{$log->{data}}, ">", 0, "$name recent queries has the search");
@@ -393,7 +394,19 @@ sub testQueryLog {
     $log = viewerGet("/api/db/sessions/queries?show=recent&filter=54321&arkimeRegressionUser=test1");
     is ($log->{recordsFiltered}, 0, "$name recent queries text can't be filtered on without dbAdmin");
 
-    is (ref viewerGetToken("/api/user/config/${name}QueriesSlowest", $token)->{tableState}, "HASH", "$name slowest queries table state");
+    is (ref viewerGetToken("/api/user/config/${page}Slowest", $token)->{tableState}, "HASH", "$name slowest queries table state");
+}
+# the finished searches of sessions in OpenSearch/Elasticsearch, on the ES Tasks tab
+SKIP: {
+    skip "the es query log needs OpenSearch/Elasticsearch sessions", 14 if $ArkimeTest::sessionsDbNonES;
+    testQueryLog("es", "esTasks");
+
+    my $log = viewerGet("/api/db/sessions/queries?show=recent&filter=54321");
+    cmp_ok ($log->{data}->[0]->{shards}, ">", 0, "es recent queries shards");
+    ok (exists $log->{data}->[0]->{took} && exists $log->{data}->[0]->{hits}, "es recent queries took and hits");
+    is (viewerGet("/api/db/sessions/queries")->{i18n}, "api.stats.unknownDb", "es running queries are tasks");
+    is (viewerGet("/api/db/users/queries?show=recent")->{i18n}, "api.stats.unknownDb", "only sessions have a query log");
+    is (multiGet("/api/db/sessions/queries?show=recent")->{i18n}, "api.stats.unknownDb", "multi viewer has no query log");
 }
 # db queries, the running queries of a sessions db that isn't OpenSearch/Elasticsearch
 SKIP: {

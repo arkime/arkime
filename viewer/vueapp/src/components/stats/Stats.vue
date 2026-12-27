@@ -302,7 +302,7 @@ SPDX-License-Identifier: Apache-2.0
             <!-- running, recent or slowest queries toggle -->
             <v-col
               cols="auto"
-              v-if="dbTab && dbTab.logFields">
+              v-if="logFields">
               <v-btn-toggle
                 id="queriesShow"
                 :model-value="queriesShow"
@@ -697,6 +697,19 @@ SPDX-License-Identifier: Apache-2.0
           :issue-confirmation="issueConfirmation"
           :user="user"
           :cluster="cluster" />
+        <db-queries
+          v-else-if="statsTab === 'esTasks' && dbQueriesShow !== 'running'"
+          :key="'esTasks' + dbQueriesShow"
+          tab="esTasks"
+          :show="dbQueriesShow"
+          db="sessions"
+          :fields="logFields"
+          :data-interval="dataInterval"
+          :refresh-data="refreshData"
+          :search-term="searchTerm"
+          :page-size="pageSize"
+          :user="user"
+          @errored="onError" />
         <es-tasks
           v-else-if="statsTab === 'esTasks'"
           :data-interval="dataInterval"
@@ -865,9 +878,12 @@ export default {
     dbTab: function () {
       return this.dbAdmins.find(d => d.tab === this.statsTab);
     },
-    // only a db that keeps its finished queries can show them
+    // the columns of the finished queries, only for a db that keeps them
+    logFields: function () {
+      return this.statsTab === 'esTasks' ? this.$constants.ES_LOG_FIELDS : this.dbTab?.logFields;
+    },
     dbQueriesShow: function () {
-      return this.dbTab?.logFields ? this.queriesShow : 'running';
+      return this.logFields ? this.queriesShow : 'running';
     },
     // the non OpenSearch/Elasticsearch db whose stats tab is shown
     dbStatsTab: function () {

@@ -1515,6 +1515,12 @@ SPDX-License-Identifier: Apache-2.0
           A aba Tarefas ES exibe uma tabela com informações de cada tarefa do OpenSearch/Elasticsearch.
           Use a lista suspensa de configuração de colunas para alterar quais campos são mostrados.
         </p>
+        <p>
+          Quando as sessões são armazenadas no OpenSearch/Elasticsearch, a aba também pode mostrar as últimas 100 ou as 25 buscas de sessões mais lentas que este viewer concluiu desde que iniciou.
+          Decorrido é quanto tempo o viewer esperou, e Tempo do ES é quanto a busca levou segundo o OpenSearch/Elasticsearch.
+          A obtenção das próximas páginas de uma busca grande só é listada quando está entre as mais lentas ou falha.
+          Somente um <code>dbAdmin</code> vê o texto e os erros das buscas.
+        </p>
         <dl class="dl-horizontal">
           <dt>Ação</dt>
           <dd>A ação que a tarefa está executando</dd>

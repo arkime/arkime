@@ -1515,6 +1515,12 @@ SPDX-License-Identifier: Apache-2.0
           Vahekaart ES Ülesanded kuvab tabeli, mis sisaldab teavet iga OpenSearchi/Elasticsearchi ülesande kohta.
           Kuvatavate väljade muutmiseks kasuta veergude seadistuse rippmenüüd.
         </p>
+        <p>
+          Kui seansse hoitakse OpenSearchis/Elasticsearchis, saab vahekaart näidata ka viimast 100 või 25 aeglaseimat seansiotsingut, mille see vaatur on pärast käivitumist lõpetanud.
+          Kestus näitab, kui kaua vaatur ootas, ja ES aeg seda, kui kaua otsing OpenSearchi/Elasticsearchi andmetel kestis.
+          Suure otsingu järgmiste lehtede toomine on loendis ainult siis, kui see on üks aeglaseimatest või ebaõnnestub.
+          Ainult <code>dbAdmin</code> näeb otsingute teksti ja vigu.
+        </p>
         <dl class="dl-horizontal">
           <dt>Tegevus</dt>
           <dd>Tegevus, mida ülesanne sooritab</dd>

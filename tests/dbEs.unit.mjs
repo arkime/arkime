@@ -224,3 +224,38 @@ describe('a search for hits and aggregations', () => {
     }
   });
 });
+
+describe('adminQueryLog', () => {
+  const impl = (client7, multiES = false) => new DbESImpl({ Db: {}, internals: { client7, multiES }, fixIndex: (index) => index });
+
+  test('logs a search, a msearch and its failures', async () => {
+    const db = impl({ msearch: async () => ({ body: { took: 20, responses: [{ hits: { total: 2 }, _shards: { total: 3, failed: 0 } }, { error: { type: 'x', reason: 'bad agg' } }] } }) });
+    await db.logSearch(async () => ({ body: { took: 1500, timed_out: true, hits: { total: 7 }, _shards: { total: 5, failed: 1, failures: [{ reason: { reason: 'shard broke' } }] } } }), 'bob::c1', () => '{"size":0}');
+    await db.msearchSessions('sessions3-*', [{ size: 1 }, '{"size":2}'], { cancelId: 'amy::c2' });
+    const denied = Object.assign(new Error('denied'), { meta: { body: { error: { type: 'search_phase_execution_exception', root_cause: [{ type: 'task_cancelled_exception', reason: 'cancelled by user' }] } } } });
+    await assert.rejects(db.logSearch(async () => { throw denied; }, undefined, () => 'q'), denied);
+    await assert.rejects(db.logSearch(async () => { throw new Error('no connection'); }, undefined, () => 'q'));
+
+    const log = db.adminQueryLog('recent');
+    assert.deepEqual(log.map(q => [q.user, q.state, q.took, q.hits, q.shards, q.shardsFailed, q.timedOut, q.query, q.error]), [
+      ['bob', 'finished', 1.5, 7, 5, 1, true, '{"size":0}', 'shard broke'],
+      ['amy', 'failed', 0.02, 2, 3, 0, false, '{"size":1}\n{"size":2}', 'bad agg'],
+      ['', 'cancelled', undefined, undefined, undefined, undefined, undefined, 'q', 'cancelled by user'],
+      ['', 'failed', undefined, undefined, undefined, undefined, undefined, 'q', 'no connection']]);
+    for (const field of Object.keys(log[0])) { assert.ok(field === 'id' || db.adminLogFields.includes(field), field); }
+  });
+
+  test('a scroll page is only recent when it fails, and a multi viewer logs nothing', async () => {
+    const db = impl({});
+    const page = async () => ({ body: { took: 1, hits: { total: 1 } } });
+    await db.logSearch(page, undefined, () => '_search/scroll', true);
+    assert.equal(db.adminQueryLog('recent').length, 0);
+    assert.equal(db.adminQueryLog('slowest').length, 1);
+    await assert.rejects(db.logSearch(async () => { throw new Error('gone'); }, undefined, () => '_search/scroll', true));
+    assert.equal(db.adminQueryLog('recent').length, 1);
+
+    const multi = impl({}, true);
+    await multi.logSearch(page, undefined, () => 'q');
+    assert.equal(multi.adminQueryLog('slowest').length, 0);
+  });
+});

@@ -1515,6 +1515,12 @@ SPDX-License-Identifier: Apache-2.0
           ES タスクタブには、各 OpenSearch/Elasticsearch タスクの情報を含むテーブルが表示されます。
           表示するフィールドを変更するには、列設定のドロップダウンを使ってください。
         </p>
+        <p>
+          セッションが OpenSearch/Elasticsearch に保存されている場合、このタブには、このビューアーが起動してから完了した直近 100 件か最も遅い 25 件のセッション検索も表示できます。
+          経過時間はビューアーが待った時間、ES 時間は OpenSearch/Elasticsearch が報告した検索の所要時間です。
+          大きな検索の次のページの取得は、最も遅いものに入るか失敗した場合にのみ表示されます。
+          検索のテキストとエラーは <code>dbAdmin</code> にのみ表示されます。
+        </p>
         <dl class="dl-horizontal">
           <dt>アクション</dt>
           <dd>タスクが実行しているアクション</dd>

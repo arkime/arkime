@@ -1515,6 +1515,12 @@ SPDX-License-Identifier: Apache-2.0
           Ethay ES Asktay abtay isplaysday a abletay ontainingcay informationway orfay eachway OpenSearch/Elasticsearch asktay.
           Easeplay useway ethay olumncay onfigcay opdray ownday otay angechay ichwhay ieldsfay areway ownshay.
         </p>
+        <p>
+          Enwhay essionssay areway oredstay inway OpenSearch/Elasticsearch, ethay abtay ancay alsoway owshay ethay astlay 100 orway 25 owestslay essionsay earchessay isthay iewervay inishedfay incesay itway artedstay.
+          Elapsedway isway owhay onglay ethay iewervay aitedway, andway ES Imetay isway owhay onglay OpenSearch/Elasticsearch ayssay ethay earchsay ooktay.
+          Etchingfay ethay extnay agespay ofway a igbay earchsay isway onlyway istedlay enwhay itway isway oneway ofway ethay owestslay orway ailsfay.
+          Onlyway a <code>dbAdmin</code> eessay ethay exttay andway errorsway ofway ethay earchessay.
+        </p>
         <dl class="dl-horizontal">
           <dt>Actionway</dt>
           <dd>Ethay actionway atthay ethay asktay isway erformingpay</dd>

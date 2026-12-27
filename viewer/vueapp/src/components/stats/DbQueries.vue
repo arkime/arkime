@@ -48,6 +48,11 @@ SPDX-License-Identifier: Apache-2.0
             <v-icon icon="mdi-cancel" />
           </v-btn>
         </template>
+        <template #cell-query="{ value }">
+          <div class="db-query-text">
+            {{ value }}
+          </div>
+        </template>
       </arkime-table>
     </div>
   </div>
@@ -149,6 +154,11 @@ export default {
         intl({ id: 'time', classes: 'text-start', sort: 'time', default: true, width: 180, dataFunction: (item) => timezoneDateString(item.time, this.user.settings?.timezone, true) }),
         intl({ id: 'user', classes: 'text-start', sort: 'user', default: true, width: 120 }),
         intl({ id: 'elapsed', sort: 'elapsed', default: true, width: 100, dataFunction: (item) => roundCommaString(item.elapsed, running ? 1 : 3) }),
+        intl({ id: 'took', sort: 'took', default: true, width: 100, dataFunction: (item) => item.took === undefined ? '' : roundCommaString(item.took, 3) }),
+        intl({ id: 'hits', sort: 'hits', default: true, width: 110, dataFunction: (item) => item.hits === undefined ? '' : roundCommaString(item.hits) }),
+        intl({ id: 'shards', sort: 'shards', width: 90, dataFunction: (item) => item.shards === undefined ? '' : roundCommaString(item.shards) }),
+        intl({ id: 'shardsFailed', sort: 'shardsFailed', default: true, width: 110, dataFunction: (item) => item.shardsFailed === undefined ? '' : roundCommaString(item.shardsFailed) }),
+        intl({ id: 'timedOut', sort: 'timedOut', default: true, width: 100 }),
         intl({ id: 'rowsRead', sort: 'rowsRead', default: true, width: 120, dataFunction: (item) => roundCommaString(item.rowsRead) }),
         intl({ id: 'bytesRead', sort: 'bytesRead', default: true, width: 110, dataFunction: (item) => humanReadableBytes(item.bytesRead) }),
         intl({ id: 'memory', sort: 'memory', default: true, width: 110, dataFunction: (item) => humanReadableBytes(item.memory) }),
@@ -252,5 +262,9 @@ export default {
 <style>
 #dbQueriesTable td {
   vertical-align: top;
+}
+#dbQueriesTable .db-query-text {
+  max-height: 6em;
+  overflow-y: auto;
 }
 </style>

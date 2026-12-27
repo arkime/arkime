@@ -982,7 +982,8 @@ class StatsAPIs {
    *
    * Lists the queries running on a non OpenSearch/Elasticsearch db, like ClickHouse for the sessions. For arkstore they are
    * this viewer's searches.
-   * With show it is instead the last or slowest queries this viewer finished since it started, for ClickHouse and arkstore sessions.
+   * With show it is instead the last or slowest queries this viewer finished since it started, for OpenSearch/Elasticsearch,
+   * ClickHouse and arkstore sessions.
    * The query text and error are only returned to dbAdmin users.
    * @name /db/:db/queries
    * @param {string} db - The db, sessions, cluster or users.
@@ -990,14 +991,14 @@ class StatsAPIs {
    * @param {string} filter - A regex to filter the user, db user, query or error by.
    * @param {string} sortField=elapsed - The field to sort by.
    * @param {boolean} desc=true - Sort descending.
-   * @returns {Array} data - The queries: id, user, dbUser, app, state, elapsed, rowsRead, bytesRead, memory, indices, cancelled, query, each backend fills what it can. Finished ones also have time (when it started, ms since epoch), responseBytes and error, and their state is finished, failed or cancelled.
+   * @returns {Array} data - The queries: id, user, dbUser, app, state, elapsed, rowsRead, bytesRead, memory, indices, cancelled, query, each backend fills what it can. Finished ones also have time (when it started, ms since epoch), responseBytes and error, and their state is finished, failed or cancelled. OpenSearch/Elasticsearch ones have took (seconds), hits, shards, shardsFailed and timedOut.
    * @returns {number} recordsTotal - The number of queries before the filter.
    * @returns {number} recordsFiltered - The number of queries returned.
    */
   static async getDbQueries (req, res) {
-    const impl = Db.adminDb(req.params.db);
     const finished = ['recent', 'slowest'].includes(req.query.show);
-    if (typeof impl?.[finished ? 'adminQueryLog' : 'adminQueries'] !== 'function') { return res.serverError(404, 'Unknown db', 'api.stats.unknownDb'); }
+    const impl = finished ? Db.queryLogDb(req.params.db) : Db.adminDb(req.params.db);
+    if (!impl || (!finished && typeof impl.adminQueries !== 'function')) { return res.serverError(404, 'Unknown db', 'api.stats.unknownDb'); }
 
     let regex;
     if (ArkimeUtil.isString(req.query.filter) && req.query.filter !== '') {

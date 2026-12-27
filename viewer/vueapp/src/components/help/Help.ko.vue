@@ -1515,6 +1515,12 @@ SPDX-License-Identifier: Apache-2.0
           ES 작업 탭은 각 OpenSearch/Elasticsearch 작업의 정보가 담긴 테이블을 표시합니다.
           열 구성 드롭다운을 사용하여 표시할 필드를 변경하세요.
         </p>
+        <p>
+          세션이 OpenSearch/Elasticsearch에 저장되는 경우 이 탭은 이 뷰어가 시작된 후 완료한 최근 세션 검색 100개나 가장 느린 세션 검색 25개도 보여줄 수 있습니다.
+          경과 시간은 뷰어가 기다린 시간이고, ES 시간은 OpenSearch/Elasticsearch가 보고한 검색 소요 시간입니다.
+          큰 검색의 다음 페이지를 가져오는 요청은 가장 느린 축에 들거나 실패한 경우에만 표시됩니다.
+          검색의 텍스트와 오류는 <code>dbAdmin</code>만 볼 수 있습니다.
+        </p>
         <dl class="dl-horizontal">
           <dt>작업</dt>
           <dd>작업이 수행 중인 동작</dd>
