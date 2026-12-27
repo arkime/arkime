@@ -7199,10 +7199,9 @@
     ],
     "srcTTLCnt" : 1,
     "tags" : [
-     "out-of-order-dst",
-     "out-of-order-src"
+     "tcp-out-of-window"
     ],
-    "tagsCnt" : 2,
+    "tagsCnt" : 1,
     "tcpSynAckValidated" : true,
     "tcpSynValidated" : true,
     "tcpflags" : {

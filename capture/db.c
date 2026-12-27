@@ -170,7 +170,11 @@ LOCAL ArkimeIpInfo_t *arkime_db_get_override_ip6(ArkimeSession_t *session, struc
     }
 
     if (ii->ops) {
-        arkime_field_ops_run(session, ii->ops);
+        // Only the session's own ips get the special ops, others are just claimed by the traffic
+        if (IN6_ARE_ADDR_EQUAL(ip, &session->addr1) || IN6_ARE_ADDR_EQUAL(ip, &session->addr2))
+            arkime_field_ops_run(session, ii->ops);
+        else
+            arkime_field_ops_run_match_claimed(session, ii->ops, -1);
     }
 
     return ii;

@@ -630,7 +630,8 @@ struct arkimepacket_t {
     uint32_t        vni: 24;              // vxlan id
     uint32_t        isfrag: 1;            // in the fragPackets of a wasfrag packet
     uint32_t        ipDepth: 4;           // which ip header, 1 is the outermost, part of the frags key
-    uint32_t        fragGiveUp: 1;        // its inner datagram was given up on, don't hold its fragment again
+    uint32_t        fragGiveUp: 1;        // its datagram was given up on, don't hold its fragment again
+    uint32_t        fragCount: 4;         // how many times it was reassembled, at most ARKIME_PACKET_MAX_TUNNEL_DEPTH
 };
 
 // A reassembled datagram is parsed again from the start, and the lengths in the layers around it
@@ -638,7 +639,7 @@ struct arkimepacket_t {
 #define ARKIME_PACKET_OUTER_LEN_STALE(packet) ((packet)->wasfrag && (packet)->ipDepth < (packet)->fragDepth)
 
 // Maximum tunnel/encapsulation nesting depth across IP-in-IP, GRE, ERSPAN,
-// VXLAN, etc. Must fit in the tunnelDepth bitfield above (4 bits, max 15).
+// VXLAN, etc. Must fit in the tunnelDepth and fragCount bitfields above (4 bits, max 15).
 #define ARKIME_PACKET_MAX_TUNNEL_DEPTH 12
 
 typedef struct {
@@ -758,6 +759,7 @@ typedef struct {
     uint32_t                tcpSeq[2];
     uint32_t                synAckSeq[2];
     uint32_t                synISN[2];
+    uint32_t                wndEnd[2];            // highest seq the other side has said it takes from this side
     char                    tcpState[2];
     uint16_t                tcpFlagCnt[ARKIME_TCPFLAG_MAX];
     uint8_t                 srcISNCnt;
@@ -765,6 +767,8 @@ typedef struct {
     uint8_t                 synAckSeen       : 2;
     uint8_t                 synValidated     : 2;
     uint8_t                 synAckValidated  : 2;
+    uint8_t                 wndSeen          : 2; // wndEnd is set
+    uint8_t                 wscale[2];            // from the syn and syn-ack, 0xff for not offered
 } ArkimeTcpDataHead_t;
 
 #define ARKIME_TCP_STATE_FIN     1
@@ -860,9 +864,9 @@ typedef struct arkime_session {
     uint64_t               bytes[2];
     uint64_t               databytes[2];
     uint64_t               totalDatabytes[2];
+    uint64_t               saveTime;           // 64 bits so a packet time near 2^32 plus the timeout can't wrap
 
     uint32_t               lastFileNum;
-    uint32_t               saveTime;
     uint32_t               packets[2];
 
     uint16_t               outstandingQueries;
@@ -1823,7 +1827,7 @@ void     arkime_packet_set_ip_cb2(uint16_t type, ArkimePacketEnqueue_cb2 enqueue
 void     arkime_packet_set_udpport_enqueue_cb(uint16_t port, ArkimePacketEnqueue_cb enqueueCb);
 void     arkime_packet_set_udpport_enqueue_cb2(uint16_t port, ArkimePacketEnqueue_cb2 enqueueCb, void *cbuw);
 void     arkime_packet_set_udpport_type_enqueue_cb(uint16_t port, int type, ArkimePacketEnqueue_cb enqueueCb);
-int      arkime_packet_frags_flush();
+int      arkime_packet_frags_flush(gboolean all);
 
 ArkimePacket_t *arkime_packet_alloc();
 void arkime_packet_free(ArkimePacket_t *packet);
@@ -2128,6 +2132,7 @@ void arkime_readers_start();
 void arkime_readers_add(char *name, ArkimeReaderInit func);
 void arkime_readers_exit();
 gboolean arkime_readers_is_dir(const char *path, gboolean followLinks);
+gboolean arkime_readers_skip_bad_file(const char *filename);
 struct stat;
 int  arkime_readers_open_nofollow(const char *path, struct stat *st);
 void arkime_readers_delete(const char *path, const struct stat *opened);

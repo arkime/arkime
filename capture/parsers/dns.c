@@ -18,6 +18,7 @@
 #define DNS_MAX_NSEC_TYPES 256
 #define DNS_HEADER_LEN 12
 #define DNS_MIN_LEN 17 // header and the smallest question
+#define DNS_MAX_CAA_LEN 8192 // Lucene rejects a document with a term over 32766 bytes
 
 #define FNV_OFFSET ((uint32_t)0x811c9dc5)
 #define FNV_PRIME ((uint32_t)0x01000193)
@@ -585,7 +586,7 @@ LOCAL int dns_add_host(ArkimeSession_t *session, DNS_t *dns, ArkimeStringHashStd
     ArkimeString_t *hstring;
 
     if (hosts) {
-        uint32_t hhash = arkime_string_hash_len(host, hostlen);
+        uint32_t hhash = arkime_string_hash_keyed_len(host, hostlen);
         HASH_FIND_HASH(s_, *hosts, hhash, host, hstring);
         if (!hstring) {
             hstring = ARKIME_TYPE_ALLOC(ArkimeString_t);
@@ -898,13 +899,13 @@ LOCAL void dns_parser(ArkimeSession_t *session, int kind, const uint8_t *data, i
         fobject = ARKIME_TYPE_ALLOC0(ArkimeFieldObject_t);
         dns = ARKIME_TYPE_ALLOC0(DNS_t);
 
-        HASH_INIT(s_, dns->hosts, arkime_string_hash, arkime_string_ncmp);
+        HASH_INIT(s_, dns->hosts, arkime_string_hash_keyed, arkime_string_ncmp);
         dns->nsHosts = ARKIME_TYPE_ALLOC(ArkimeStringHashStd_t);
-        HASH_INIT(s_, *(dns->nsHosts), arkime_string_hash, arkime_string_ncmp);
+        HASH_INIT(s_, *(dns->nsHosts), arkime_string_hash_keyed, arkime_string_ncmp);
         dns->mxHosts = ARKIME_TYPE_ALLOC(ArkimeStringHashStd_t);
-        HASH_INIT(s_, *(dns->mxHosts), arkime_string_hash, arkime_string_ncmp);
+        HASH_INIT(s_, *(dns->mxHosts), arkime_string_hash_keyed, arkime_string_ncmp);
         dns->punyHosts = ARKIME_TYPE_ALLOC(ArkimeStringHashStd_t);
-        HASH_INIT(s_, *(dns->punyHosts), arkime_string_hash, arkime_string_ncmp);
+        HASH_INIT(s_, *(dns->punyHosts), arkime_string_hash_keyed, arkime_string_ncmp);
         DLL_INIT(t_, &dns->answers);
 
         dns->rcode_id = -1;
@@ -935,7 +936,7 @@ LOCAL void dns_parser(ArkimeSession_t *session, int kind, const uint8_t *data, i
             if (g_utf8_validate(dns->query.hostname, hostlen, NULL)) {
                 ArkimeString_t *element;
 
-                uint32_t hhash = arkime_string_hash_len(dns->query.hostname, hostlen);
+                uint32_t hhash = arkime_string_hash_keyed_len(dns->query.hostname, hostlen);
                 HASH_FIND_HASH(s_, dns->hosts, hhash, dns->query.hostname, element);
                 if (!element) {
                     element = ARKIME_TYPE_ALLOC0(ArkimeString_t);
@@ -1376,6 +1377,8 @@ LOCAL void dns_parser(ArkimeSession_t *session, int kind, const uint8_t *data, i
                     goto continueerr;
                 }
 
+                valueLen = MIN(valueLen, DNS_MAX_CAA_LEN);
+
                 answer->caa = ARKIME_TYPE_ALLOC0(DNSCAARData_t);
                 answer->caa->flags = flags;
                 answer->caa->tag = g_strndup((gchar *)tag, tagLen);
@@ -1562,6 +1565,16 @@ nsecdone:
             }
             // namelen may have been reused for rdata names, so measure the owner name
             jsonLen += ANSWER_JSON_LEN + strlen(answer->name) * 2;
+            // The host tables only count a name the first time, but every answer has it
+            const char *rdataName = NULL;
+            if (antype == DNS_RR_CNAME)
+                rdataName = answer->cname;
+            else if (antype == DNS_RR_NS)
+                rdataName = answer->nsdname;
+            else if (antype == DNS_RR_MX)
+                rdataName = answer->mx->exchange;
+            if (rdataName)
+                jsonLen += strlen(rdataName) * 2;
             continue;
 
 continueerr:
@@ -2191,7 +2204,7 @@ LOCAL void *dns_getcb_host(const ArkimeSession_t *session, int UNUSED(pos))
     if (!session->fields[dnsField])
         return NULL;
 
-    GHashTable *hash = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, NULL);
+    GHashTable *hash = g_hash_table_new_full(arkime_string_hash_keyed, g_str_equal, NULL, NULL);
 
     const ArkimeFieldObjectHashStd_t *ohash = session->fields[dnsField]->ohash;
     ArkimeFieldObject_t *object;
@@ -2214,7 +2227,7 @@ LOCAL void *dns_getcb_host_mailserver(const ArkimeSession_t *session, int UNUSED
     if (!session->fields[dnsField])
         return NULL;
 
-    GHashTable *hash = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, NULL);
+    GHashTable *hash = g_hash_table_new_full(arkime_string_hash_keyed, g_str_equal, NULL, NULL);
 
     const ArkimeFieldObjectHashStd_t *ohash = session->fields[dnsField]->ohash;
     ArkimeFieldObject_t *object;
@@ -2238,7 +2251,7 @@ LOCAL void *dns_getcb_host_nameserver(const ArkimeSession_t *session, int UNUSED
     if (!session->fields[dnsField])
         return NULL;
 
-    GHashTable *hash = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, NULL);
+    GHashTable *hash = g_hash_table_new_full(arkime_string_hash_keyed, g_str_equal, NULL, NULL);
 
     const ArkimeFieldObjectHashStd_t *ohash = session->fields[dnsField]->ohash;
     ArkimeFieldObject_t *object;
@@ -2262,7 +2275,7 @@ LOCAL void *dns_getcb_puny(const ArkimeSession_t *session, int UNUSED(pos))
     if (!session->fields[dnsField])
         return NULL;
 
-    GHashTable *hash = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, NULL);
+    GHashTable *hash = g_hash_table_new_full(arkime_string_hash_keyed, g_str_equal, NULL, NULL);
 
     const ArkimeFieldObjectHashStd_t *ohash = session->fields[dnsField]->ohash;
     ArkimeFieldObject_t *object;
@@ -2286,7 +2299,7 @@ LOCAL void *dns_getcb_status(const ArkimeSession_t *session, int UNUSED(pos))
     if (!session->fields[dnsField])
         return NULL;
 
-    GHashTable *hash = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, NULL);
+    GHashTable *hash = g_hash_table_new_full(arkime_string_hash_keyed, g_str_equal, NULL, NULL);
 
     const ArkimeFieldObjectHashStd_t *ohash = session->fields[dnsField]->ohash;
     ArkimeFieldObject_t *object;
@@ -2306,7 +2319,7 @@ LOCAL void *dns_getcb_opcode(const ArkimeSession_t *session, int UNUSED(pos))
     if (!session->fields[dnsField])
         return NULL;
 
-    GHashTable *hash = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, NULL);
+    GHashTable *hash = g_hash_table_new_full(arkime_string_hash_keyed, g_str_equal, NULL, NULL);
 
     const ArkimeFieldObjectHashStd_t *ohash = session->fields[dnsField]->ohash;
     ArkimeFieldObject_t *object;
@@ -2326,7 +2339,7 @@ LOCAL void *dns_getcb_query_type(const ArkimeSession_t *session, int UNUSED(pos)
     if (!session->fields[dnsField])
         return NULL;
 
-    GHashTable *hash = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, NULL);
+    GHashTable *hash = g_hash_table_new_full(arkime_string_hash_keyed, g_str_equal, NULL, NULL);
 
     const ArkimeFieldObjectHashStd_t *ohash = session->fields[dnsField]->ohash;
     ArkimeFieldObject_t *object;
@@ -2346,7 +2359,7 @@ LOCAL void *dns_getcb_query_class(const ArkimeSession_t *session, int UNUSED(pos
     if (!session->fields[dnsField])
         return NULL;
 
-    GHashTable *hash = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, NULL);
+    GHashTable *hash = g_hash_table_new_full(arkime_string_hash_keyed, g_str_equal, NULL, NULL);
 
     const ArkimeFieldObjectHashStd_t *ohash = session->fields[dnsField]->ohash;
     ArkimeFieldObject_t *object;
@@ -2366,7 +2379,7 @@ LOCAL void *dns_getcb_query_host(const ArkimeSession_t *session, int UNUSED(pos)
     if (!session->fields[dnsField])
         return NULL;
 
-    GHashTable *hash = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, NULL);
+    GHashTable *hash = g_hash_table_new_full(arkime_string_hash_keyed, g_str_equal, NULL, NULL);
 
     const ArkimeFieldObjectHashStd_t *ohash = session->fields[dnsField]->ohash;
     ArkimeFieldObject_t *object;

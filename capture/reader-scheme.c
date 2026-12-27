@@ -189,7 +189,7 @@ LOCAL void arkime_reader_scheme_load_thread(const char *uri, ArkimeSchemeFlags f
     int rcl = readerScheme->load(uri, flags, actions);
     // Before the file's end is queued, so the packets flushed are still part of it, and the
     // file did queue packets even if those are all it had
-    if (arkime_packet_frags_flush() > 0 && readerState.gotHeader)
+    if (arkime_packet_frags_flush(FALSE) > 0 && readerState.gotHeader)
         fileInfo[readerState.readerPos].didBatch = 1;
     const gboolean lastDidBatch = readerState.gotHeader && fileInfo[readerState.readerPos].didBatch;
     lastLoadBatched = lastDidBatch || readerState.endedPos >= 0;
@@ -443,7 +443,7 @@ LOCAL int reader_scheme_header(const char *uri, const uint8_t *header, const cha
     if (h->magic != 0xa1b2c3d4 && h->magic != 0xd4c3b2a1 &&
         h->magic != 0xa1b23c4d && h->magic != 0x4d3cb2a1) {
 
-        if (config.ignoreErrors) {
+        if (arkime_readers_skip_bad_file(uri)) {
 #ifndef SFUZZLOCH
             LOG("ERROR - Unknown magic %x in %s", h->magic, uri);
 #endif

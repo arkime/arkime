@@ -1619,6 +1619,10 @@ export default {
   font-size: 0.85rem;
   text-decoration: none;
 }
+/* the template compiler drops the whitespace between the two links */
+.spiview-more-less-link + .spiview-more-less-link {
+  margin-left: 0.5rem;
+}
 .spiview-more-less-link:hover {
   color: rgb(var(--v-theme-primary-dark));
   text-decoration: underline;

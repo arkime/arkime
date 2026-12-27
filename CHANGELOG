@@ -79,6 +79,16 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4643 Fix AD CS DCE/RPC interfaces having the wrong name or none, searches for icertrequestd, icertadmind or iremunknown2 can match different sessions now
   - #4643 Fix SMB1 file names losing their first character when the client doesn't use Unicode
   - #4643 Fix missing MySQL long logins, RADIUS MACs with separators, Kerberos over TCP messages, SSH servers that send text before their version, DTLS after STUN, the SNI of DTLS in host.http, POP3 with an unusual greeting, SMTP BDAT headers, DHCP option 81 host names, and DNS error and version.bind responses
+  - #4647 Packet, tunnel, TLS, SSH, QUIC, DHCPv6, DNS and certificate parsing hardening
+  - #4647 IP fragments that can't be put back together show up as unknown-ip sessions instead of being dropped, saveUnknownPackets controls whether they are saved
+  - #4647 enablePacketDedup is less likely to drop packets that aren't duplicates, it also compares the TCP options and more of the data
+  - #4647 New tcp-out-of-window tag for sessions with TCP data the receiver wouldn't have accepted, the data is saved but not parsed
+  - #4647 New s3MaxQueuedBuffers setting, so writer-s3 can't use more and more memory when S3 is slow or can't be reached, packets aren't saved while that many buffers are waiting, 200 by default, 0 is no limit
+  - #4647 DHCPv6 exchanges between a relay and a server get a session for each pair of addresses, unrelated ones could be mixed together
+  - #4647 With --monitor, a command socket or a url, a file that isn't a pcap or has an unsupported link type is skipped instead of capture exiting
+  - #4647 A bad field definition from WISE or a tagger file, or one too many, is ignored with an error instead of capture exiting
+  - #4647 In override-ips, actions such as _dropBySrc only run for sessions to or from the ip, not ones that only mention it
+  - #4647 A new SQLite db made by capture can only be read by the user capture runs as
 ## Viewer
   - #4609 A pcapng export waits for a slow client like a pcap export does, instead of reading the next sessions into memory
   - #4609 A periodic query editor needs detectionsCreateRoles to change the name or query of a periodic query that raises detections

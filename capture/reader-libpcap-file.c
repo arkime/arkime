@@ -488,7 +488,7 @@ LOCAL gboolean reader_libpcapfile_read()
     if (config.quitting) {
         const char *name = offlinePcapFilename[0] ? offlinePcapFilename : "-";
         // Before the file's end is queued, so the packets flushed are still part of it
-        const int flushed = arkime_packet_frags_flush();
+        const int flushed = arkime_packet_frags_flush(FALSE);
         if (!config.dryRun && !config.copyPcap && (fileInfo[readerPos].lastPackets > 0 || flushed > 0)) {
             // The files record is created when the first packet is written, so once packets
             // have been read it exists and --skip would skip this file next time
@@ -539,7 +539,7 @@ LOCAL gboolean reader_libpcapfile_read()
 
     // Some kind of failure, move to the next file or quit
     if (r <= 0) {
-        arkime_packet_frags_flush();
+        arkime_packet_frags_flush(FALSE);
         if (config.pcapDelete && r == 0) {
             arkime_readers_delete(offlinePcapFilename, &offlineStat);
         } else if (r < 0) {

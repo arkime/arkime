@@ -75,14 +75,35 @@ LOCAL char *const namesv4[] = {
 };
 
 /******************************************************************************/
+// Between two routable addresses, like a relay and server, the addresses stay the same for the whole
+// exchange so it is a normal session. On a link they change, so the transaction id links it.
 SUPPRESS_ALIGNMENT
 LOCAL void dhcpv6_create_sessionid(uint8_t *sessionId, ArkimePacket_t *packet)
 {
     const uint8_t *data = packet->pkt + packet->payloadOffset;
+    const struct udphdr *udphdr = (struct udphdr *)(data - 8);
+
+    if (packet->v6) {
+        const struct ip6_hdr *ip6 = (struct ip6_hdr *)(packet->pkt + packet->ipOffset);
+        const struct in6_addr src = ip6->ip6_src; // copies, the header might not be aligned
+        const struct in6_addr dst = ip6->ip6_dst;
+        if (!IN6_IS_ADDR_MULTICAST(&dst) && !IN6_IS_ADDR_LINKLOCAL(&src) && !IN6_IS_ADDR_LINKLOCAL(&dst)) {
+            arkime_session_id6(sessionId, ip6->ip6_src.s6_addr, udphdr->uh_sport,
+                               ip6->ip6_dst.s6_addr, udphdr->uh_dport, packet->vlan, packet->vni);
+            return;
+        }
+    } else {
+        // DHCPv6 has no reason to be over ip4, so there is no exchange to link
+        const struct ip *ip4 = (struct ip *)(packet->pkt + packet->ipOffset);
+        arkime_session_id(sessionId, ip4->ip_src.s_addr, udphdr->uh_sport,
+                          ip4->ip_dst.s_addr, udphdr->uh_dport, packet->vlan, packet->vni);
+        return;
+    }
 
     sessionId[0] = 8;
     memcpy(sessionId + 1, data + 1, 3);
-    sessionId[4] = sessionId[5] = sessionId[6] = sessionId[7] = 0;
+    arkime_session_id_tracking(sessionId + 4, packet->vlan, packet->vni);
+    sessionId[7] = 0;
 }
 /******************************************************************************/
 LOCAL int dhcpv6_pre_process(ArkimeSession_t *session, ArkimePacket_t *const packet, int isNewSession)

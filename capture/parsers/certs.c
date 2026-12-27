@@ -412,6 +412,20 @@ LOCAL gboolean certinfo_room(ArkimeSession_t *session, const ArkimeStringHead_t 
     return FALSE;
 }
 /******************************************************************************/
+// Lucene rejects a document with a term over 32766 bytes, leave room for escaping and case mapping
+#define CERT_MAX_NAME_LEN 8192
+LOCAL uint32_t certinfo_cap_len(ArkimeSession_t *session, const uint8_t *value, uint32_t len)
+{
+    if (len <= CERT_MAX_NAME_LEN)
+        return len;
+    if (session)
+        arkime_session_add_tag(session, "cert-name-truncated");
+    len = CERT_MAX_NAME_LEN;
+    while (len > 0 && (value[len] & 0xc0) == 0x80) // don't split a UTF-8 character
+        len--;
+    return len;
+}
+/******************************************************************************/
 LOCAL void certinfo_alt_add(ArkimeSession_t *session, ArkimeStringHead_t *head, const char *str, int len)
 {
     if (!certinfo_room(session, head, CERT_MAX_ALT_NAMES))
@@ -459,6 +473,7 @@ LOCAL void certinfo_alt_names(ArkimeSession_t *session, ArkimeCertsInfo_t *certs
             certinfo_alt_names(session, certs, &tbsb, lastOid, depth + 1, 1);
             return;
         } else if (inSan && cls == 0x80 && atag == 2) {
+            alen = certinfo_cap_len(session, value, alen);
             if (!g_utf8_validate((char *)value, alen, NULL)) {
                 arkime_session_add_tag(session, "bad-altname");
             } else if (certinfo_room(session, &certs->alt, CERT_MAX_ALT_NAMES)) {
@@ -470,6 +485,7 @@ LOCAL void certinfo_alt_names(ArkimeSession_t *session, ArkimeCertsInfo_t *certs
             }
         } else if (inSan && cls == 0x80 && (atag == 1 || atag == 6)) {
             // rfc822Name and uniformResourceIdentifier
+            alen = certinfo_cap_len(session, value, alen);
             if (g_utf8_validate((char *)value, alen, NULL))
                 certinfo_alt_add(session, atag == 1 ? &certs->altEmail : &certs->altUri, (char *)value, alen);
         } else if (inSan && cls == 0x80 && atag == 7 && (alen == 4 || alen == 16)) {
@@ -507,6 +523,7 @@ LOCAL void certinfo_process_depth(ArkimeSession_t *session, ArkimeCertInfo_t *ci
              * 19 == BER_UNI_TAG_PrintableString
              * 12 == BER_UNI_TAG_UTF8String
              */
+            alen = certinfo_cap_len(session, value, alen);
             if (strcmp(lastOid, "2.5.4.3") == 0) {
                 if (!certinfo_room(session, &ci->commonName, CERT_MAX_NAMES))
                     continue;

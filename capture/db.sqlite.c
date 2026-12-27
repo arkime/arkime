@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  */
+#include <fcntl.h>
 #include "arkime.h"
 #include "arkimeconfig.h"
 #include <inttypes.h>
@@ -784,6 +785,13 @@ LOCAL const ArkimeClusterDb_t *arkime_db_sqlite_cluster_init(const char *url)
     sqliteTables = g_new0(char *, ntables + 1);
     for (int i = 0; i < ntables; i++)
         sqliteTables[i] = g_strdup_printf("%s%s", config.clusterPrefix, sqliteLayout[i].name);
+
+    // Make a new db private, sqlite gives the -wal and -shm files the mode of the db
+    if (!config.dryRun) {
+        const int fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+        if (fd >= 0)
+            close(fd);
+    }
 
     // A dry run only reads, so it doesn't make a db that isn't there
     if (sqlite3_open_v2(path, &sqliteDb, SQLITE_OPEN_READWRITE | (config.dryRun ? 0 : SQLITE_OPEN_CREATE) | SQLITE_OPEN_FULLMUTEX, NULL) != SQLITE_OK)
