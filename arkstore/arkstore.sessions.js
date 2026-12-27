@@ -44,6 +44,7 @@ function defaultMergeRows () {
 const DATE_FIELDS = new Set(['timestamp', '@timestamp', 'firstPacket', 'lastPacket']);
 const INDICES_CACHE_MS = 1000;
 const MAX_SCROLLS = 500;
+const SHARED_SEARCHES = 100; // searches answered together, each holds its part of every segment until they're done
 const SCROLL_ID_PREFIX = 'arkime:arkstore:';
 // A percentile's key the way ES prints a double, 50.0 and 99.99
 const pctKey = (p) => Number.isInteger(p) ? p.toFixed(1) : String(p);
@@ -218,8 +219,12 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig, QueryLog }
       this.#searches.set(id, { cancelId: options?.cancelId, user, flag, req, t0 });
       const entry = { id, user, time: Date.now(), state: 'finished', indices: req.indices.length };
       const totals = this.#searchTotals;
+      let searched = true;
       try {
         const result = await this.#call(arkstore().search, req, flag, entry);
+        // queries it can't answer together, each is searched next
+        searched = result.responses !== null;
+        if (!searched) { return result; }
         const ms = performance.now() - t0;
         totals.finished++;
         totals.totalMs += ms;
@@ -234,7 +239,7 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig, QueryLog }
         if (process.env.ARKSTORE_TRACE) { console.log('ARKSTORE_TRACE', Math.round(performance.now() - t0), 'ms', JSON.stringify({ ...req, indices: req.indices?.length })); }
         signal?.removeEventListener('abort', cancel);
         this.#searches.delete(id);
-        this.#queryLog?.add({ ...entry, elapsed: (performance.now() - t0) / 1000, query: queryText(req) });
+        if (searched) { this.#queryLog?.add({ ...entry, elapsed: (performance.now() - t0) / 1000, query: queryText(req) }); }
       }
     }
 
@@ -814,8 +819,31 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig, QueryLog }
     }
 
     async msearchSessions (index, queries, options = {}) {
-      const responses = await Promise.all(queries.map(q => this.searchSessions(index, typeof q === 'string' ? JSON.parse(q) : q, options)));
+      queries = queries.map(q => typeof q === 'string' ? JSON.parse(q) : q);
+      const responses = await this.#searchShared(index, queries, options) ??
+        await Promise.all(queries.map(q => this.searchSessions(index, q, options)));
       return { body: { responses } };
+    }
+
+    // SPIGraph's search for each value: the same aggregations and no sessions, only the query differs. The library
+    // answers them together, reading the sessions once. Undefined when they aren't alike or it can't.
+    async #searchShared (index, queries, options) {
+      const aggs = queries[0]?.aggregations ?? queries[0]?.aggs;
+      if (queries.length < 2 || !aggs || Number(options.size ?? 0) || Number(options.from ?? 0)) { return undefined; }
+      const like = (q) => JSON.stringify({ ...q, query: undefined });
+      const first = like(queries[0]);
+      if (Number(queries[0].size ?? 10) !== 0 || Number(queries[0].from ?? 0) || queries.some(q => like(q) !== first)) { return undefined; }
+      const indices = await this.#resolve(index);
+      if (!indices.length) { return undefined; }
+      const trees = await Promise.all(queries.map(q => this.#tree(q.query)));
+      const req = { indices, size: 0, aggs: await this.#aggs(aggs) };
+      const groups = [];
+      for (let i = 0; i < trees.length; i += SHARED_SEARCHES) { groups.push({ ...req, queries: trees.slice(i, i + SHARED_SEARCHES) }); }
+      const answers = await Promise.all(groups.map(g => this.#search(g, options)));
+      if (answers.some(a => !a.responses)) { return undefined; }
+      const responses = answers.flatMap(a => a.responses);
+      for (const r of responses) { this.#finishAggs(r.aggregations, aggs); }
+      return responses;
     }
 
     // --------------------------------------------------------------------------

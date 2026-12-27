@@ -360,6 +360,10 @@ LOCAL void arkime_db_es_put_stats(const char *json, int len, gboolean sync, int 
 /******************************************************************************/
 LOCAL void arkime_db_es_update(const char *table, const char *id, const char *json, int len, int priority)
 {
+    // Never NULL, but gcc warns about the table without this in a sanitizer build
+    if (!table)
+        return;
+
     if (strcmp(table, "fields") == 0) {
         arkime_db_es_fieldbsb_make(len);
         BSB_EXPORT_sprintf(fieldBSB, "{\"update\": {\"_index\": \"%sfields\", \"_id\": \"%s\"}}\n{\"doc\": ", config.clusterPrefix, id);

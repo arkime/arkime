@@ -966,8 +966,10 @@ LOCAL void arkime_detection_eve(BSB *bsb, const ArkimeDetectionInfo_t *info)
     const char *proto = arkime_detection_proto(session->ipProtocol);
     if (proto && rule->scope == ARKIME_DETECTION_SCOPE_SESSION) {
         char upper[20];
-        g_strlcpy(upper, strcmp(proto, "ipv6-icmp") == 0 ? "IPv6-ICMP" : proto, sizeof(upper));
-        if (strcmp(proto, "ipv6-icmp") != 0) {
+        if (session->ipProtocol == IPPROTO_ICMPV6) {
+            g_strlcpy(upper, "IPv6-ICMP", sizeof(upper));
+        } else {
+            g_strlcpy(upper, proto, sizeof(upper));
             for (char *c = upper; *c; c++)
                 *c = g_ascii_toupper(*c);
         }
