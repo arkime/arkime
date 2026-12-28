@@ -7589,7 +7589,7 @@ def sec_dhcp_ips():
 
 
 def sec_zeek_fields():
-    # Sessions that exercise fields added for the zeeklog plugin which no other pcap covers,
+    # Sessions that exercise fields added for the nsmlog plugin which no other pcap covers,
     # appended to arkime_synthetic.pcap (Ethernet linktype, 10.9.60.x):
     #   1. TLS with a certificate carrying URI/IP/email SANs and basicConstraints pathlen 2
     #   2. Kerberos AS-REQ/AS-REP over UDP with a ticket (ticketEtype, kdc-options)
