@@ -306,7 +306,7 @@ int main(int argc, char **argv)
             return 1;
         }
         double t1 = now_s();
-        if (mergeRows && !arkstore_merge(db, NULL, mergeRows, &err)) {
+        if (mergeRows && !arkstore_merge(db, NULL, mergeRows, 0, &err)) {
             fprintf(stderr, "merge: %s\n", err);
             return 1;
         }
@@ -326,7 +326,7 @@ int main(int argc, char **argv)
             else usage();
         }
         double t0 = now_s();
-        if (!arkstore_merge(db, index, maxRows, &err)) {
+        if (!arkstore_merge(db, index, maxRows, 0, &err)) {
             fprintf(stderr, "merge: %s\n", err);
             return 1;
         }

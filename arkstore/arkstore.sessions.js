@@ -11,9 +11,10 @@ const path = require('path');
 const cryptoLib = require('crypto');
 const os = require('os');
 
-// A merge builds its segment in memory, about MERGE_ROW_BYTES a session, so the
-// default is a quarter of the memory we may use -- a cgroup limit when there is
-// one, since os.totalmem() is the host's and a container gets far less. The
+// The default for how many sessions a merged segment may have: as many as would
+// fit whole, MERGE_ROW_BYTES each, in a quarter of the memory we may use -- a
+// cgroup limit when there is one, since os.totalmem() is the host's and a
+// container gets far less. A merge itself holds one column at a time, far less. The
 // bounds match arkstore.c so capture and the viewer pick the same number.
 const MERGE_ROW_BYTES = 4500;
 const MERGE_ROWS_MIN = 100000;
@@ -284,7 +285,7 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig, QueryLog }
     }
 
     // Every index in the directory, whatever its prefix, like ES Indices. Capture merges segments as it writes, so
-    // there is no optimize: merging a whole index at once would need about MERGE_ROW_BYTES of memory a session.
+    // there is no optimize: merging a whole index at once would hold its biggest column in memory.
     get adminTablesName () { return 'Indices'; }
     get adminTableFields () { return ['index', 'sessions', 'deleted', 'segments', 'bytes', 'bytesPerSession', 'memory', 'first', 'last', 'error']; }
     get adminTableActions () { return ['drop']; }
@@ -1155,7 +1156,7 @@ function defineSessions ({ arkstore, openDir, closeDir, ArkimeConfig, QueryLog }
       w.mergeTimer ??= setInterval(() => {
         if (w.merging || this.#closed) { return; }
         // said when it changes, a damaged segment fails every pass the same way
-        w.merging = arkstore().merge(this.#db, null, w.mergeRows)
+        w.merging = arkstore().merge(this.#db, null, w.mergeRows, true)
           .then(() => { w.mergeError = undefined; }, (err) => {
             if (err.message !== w.mergeError) { console.log('arkstore sessions: merge failed', err.message); }
             w.mergeError = err.message;

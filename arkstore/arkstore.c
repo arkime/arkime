@@ -117,7 +117,7 @@ LOCAL gpointer arkstore_capture_merger(gpointer UNUSED(uw))
         if (++slept < mergeSeconds) continue;
         slept = 0;
         char *err = NULL;
-        if (!arkstore_merge(store, NULL, mergeRows, &err)) {
+        if (!arkstore_merge(store, NULL, mergeRows, TRUE, &err)) {
             // said each time it changes, a damaged segment would otherwise stop merges without a word
             if (!last || strcmp(last, err) != 0) LOG("arkstore merge: %s", err);
             g_free(last);
@@ -167,11 +167,11 @@ LOCAL const ArkimeSessionsDb_t arkstoreSessionsDb = {
     .exit         = arkstore_capture_exit
 };
 /******************************************************************************/
-/* A merge builds its segment in memory, about ARKSTORE_MERGE_ROW_BYTES a session,
- * so the default is a quarter of the memory we may use. Capture's packets and,
- * on a single host, the viewer's caches come out of the same memory, and the
- * bounds keep a small machine from merging in dribs and a large one from taking
- * tens of GB because it can. Set arkstoreMergeRows to go outside them.
+/* The default for how many sessions a merged segment may have: as many as would
+ * fit whole, ARKSTORE_MERGE_ROW_BYTES each, in a quarter of the memory we may use.
+ * A merge itself holds one column at a time, far less. The bounds keep a small
+ * machine from merging in dribs and a large one from rewriting ever bigger
+ * segments. Set arkstoreMergeRows to go outside them.
  */
 #define ARKSTORE_MERGE_ROW_BYTES  4500
 #define ARKSTORE_MERGE_ROWS_MIN   100000
