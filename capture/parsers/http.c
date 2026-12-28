@@ -868,7 +868,7 @@ void http_common_event_header(ArkimeSession_t *session, int isRes, const char *n
         http_event_header(session, headerEvents[isRes], name, nameLen, value, valueLen, -1);
 }
 /******************************************************************************/
-void http_common_event_done(ArkimeSession_t *session, int isRes, int status, int bodyLen, int num, const HTTPBody_t *body)
+void http_common_event_done(ArkimeSession_t *session, int isRes, int status, int64_t bodyLen, int num, const HTTPBody_t *body)
 {
     if (isRes)
         ARKIME_EVENT_FIRE(doneEvents[1], session, ARKIME_EVENT_INT(status), ARKIME_EVENT_INT(bodyLen), ARKIME_EVENT_INT(num),
@@ -1419,13 +1419,13 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
         // Not the PRI preface of http2, which fires its own
         if (http->urlString && parser->http_major < 2 && http_event_side_ok(http, 0) && ARKIME_EVENT_HAS_LISTENERS(requestEvent))
             http_event_request(session, http, parser, version);
-    } else {
+    } else if (http_event_side_ok(http, 1)) {
+        // Only counted once the client sent a request, one before that answers a request that wasn't captured
         // An interim 1xx response is for the same request as the final response after it
         const int num = http->resEventNum = http->resNum + 1;
         if (parser->status_code >= 200)
             http->resNum = num;
-        if (http_event_side_ok(http, 1))
-            http_common_event_response(session, parser->status_code, http->statusMsgString[http->which]->str, http->statusMsgString[http->which]->len, version, num);
+        http_common_event_response(session, parser->status_code, http->statusMsgString[http->which]->str, http->statusMsgString[http->which]->len, version, num);
     }
 
     gboolean truncated = FALSE;

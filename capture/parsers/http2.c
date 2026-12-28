@@ -101,7 +101,7 @@ void http_common_event_response(ArkimeSession_t *session, int status, const char
 void http_common_event_header(ArkimeSession_t *session, int isRes, const char *name, int nameLen, const char *value, int valueLen);
 uint32_t http_common_req_num(const void *uw);
 int http_common_req_side(const void *uw);
-void http_common_event_done(ArkimeSession_t *session, int isRes, int status, int bodyLen, int num, const HTTPBody_t *body);
+void http_common_event_done(ArkimeSession_t *session, int isRes, int status, int64_t bodyLen, int num, const HTTPBody_t *body);
 void *http_common_multipart_start(int isRes, const char *contentType, int len, int events, char **filename);
 void http_common_multipart_feed(ArkimeSession_t *session, void *mp, int isRes, const char *data, int len);
 void http_common_multipart_free(void *mp);
@@ -247,13 +247,16 @@ LOCAL void http2_block_events(ArkimeSession_t *session, HTTP2Info_t *http2, HTTP
             stream->status = stream->blockStatus;
         if (http2_event_side_ok(stream, which, 1))
             http_common_event_response(session, stream->blockStatus, NULL, 0, "2", stream->num);
-    } else if (stream->blockSide == 1 && stream->blockPath) {
+    } else if (stream->blockSide == 1) {
         if (!stream->num) {
             stream->num = ++http2->reqNum;
             stream->reqWhich = which + 1;
         }
+        // Its headers already fired, so always fire. CONNECT has no :path, its target is the authority like http/1
+        const char *target = stream->blockPath ? stream->blockPath : stream->authority;
+        const int   targetLen = stream->blockPath ? stream->blockPathLen : stream->authorityLen;
         if (http2_event_side_ok(stream, which, 0))
-            http_common_event_request(session, stream->method, stream->methodLen, stream->blockPath, stream->blockPathLen,
+            http_common_event_request(session, stream->method, stream->methodLen, target, targetLen,
                                       stream->authorityLen ? stream->authority : NULL, stream->authorityLen, "2", stream->num);
     }
 }
@@ -280,6 +283,12 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
     if (spos == -1)
         arkime_session_add_tag(session, "http2:too-many-streams");
     HTTP2Stream_t *stream = spos == -1 ? NULL : &http2->streams[spos];
+
+    // With too many streams a request that is all in this block still has its events, just not a response
+    HTTP2Stream_t  untracked;
+    if (!stream)
+        memset(&untracked, 0, sizeof(untracked));
+    HTTP2Stream_t *block = stream ? stream : &untracked;
 
     // The pseudo headers come first and say which side this is, trailers have none
     int isRes = -1;
@@ -315,6 +324,8 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
 
         if (rv < 0) {
             LOG_RATE(5, "inflate failed with error code %zd", rv);
+            if (!stream)
+                g_free(untracked.blockPath);
             return;
         }
 
@@ -332,15 +343,14 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
                 if (nv.namelen == 7 && memcmp(nv.name, ":method", 7) == 0) {
                     arkime_field_string_add(methodField, session, (char *)nv.value, nv.valuelen, TRUE);
                     isRes = 0;
-                    if (stream) {
-                        stream->blockSide = 1;
-                        stream->methodLen = MIN(nv.valuelen, sizeof(stream->method));
-                        memcpy(stream->method, nv.value, stream->methodLen);
-                    }
+                    block->blockSide = 1;
+                    block->methodLen = MIN(nv.valuelen, sizeof(block->method));
+                    memcpy(block->method, nv.value, block->methodLen);
                 } else if (nv.namelen == 10 && memcmp(nv.name, ":authority", 10) == 0) {
                     isRes = 0;
+                    block->blockSide = 1;
                     // Like Suricata, :authority is the host header for the http events
-                    if (events && http2_event_side_ok(stream, which, 0))
+                    if (events && (stream || final) && http2_event_side_ok(block, which, 0))
                         http_common_event_header(session, 0, "host", 4, (const char *)nv.value, nv.valuelen);
 
                     const uint8_t *colon = memchr(nv.value, ':', nv.valuelen);
@@ -351,19 +361,16 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
                     }
 
                     // http.uri keeps any port, like http/1 does
-                    if (spos != -1) {
-                        HTTP2Stream_t *stream = &http2->streams[spos];
-                        stream->authorityLen = MIN(nv.valuelen, sizeof(stream->authority));
-                        for (int i = 0; i < stream->authorityLen; i++)
-                            stream->authority[i] = g_ascii_tolower(nv.value[i]);
-                    }
+                    block->authorityLen = MIN(nv.valuelen, sizeof(block->authority));
+                    for (int i = 0; i < block->authorityLen; i++)
+                        block->authority[i] = g_ascii_tolower(nv.value[i]);
                 } else if (nv.namelen == 5 && memcmp(nv.name, ":path", 5) == 0) {
                     http2_parse_path(session, http2, which, (char *)nv.value, nv.valuelen);
                     isRes = 0;
-                    if (stream && events && !stream->blockPath) {
-                        stream->blockSide = 1;
-                        stream->blockPathLen = MIN(nv.valuelen, MAX_URL_LENGTH);
-                        stream->blockPath = g_strndup((const char *)nv.value, stream->blockPathLen);
+                    if (events && !block->blockPath) {
+                        block->blockSide = 1;
+                        block->blockPathLen = MIN(nv.valuelen, MAX_URL_LENGTH);
+                        block->blockPath = g_strndup((const char *)nv.value, block->blockPathLen);
                     }
 
                     pathLen = MIN(nv.valuelen, sizeof(path));
@@ -385,7 +392,7 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
             } else {
                 http_common_add_header(session, 0, which == http2->which, (const char *)nv.name, nv.namelen, (const char *)nv.value, nv.valuelen);
                 const int side = isRes == -1 ? which != http2->which : isRes;
-                const gboolean sideEvents = events && http2_event_side_ok(stream, which, side);
+                const gboolean sideEvents = events && (stream || (final && untracked.blockSide == 1)) && http2_event_side_ok(block, which, side);
                 if (sideEvents)
                     http_common_event_header(session, side, (const char *)nv.name, nv.namelen, (const char *)nv.value, nv.valuelen);
 
@@ -402,10 +409,10 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
                 }
 
                 // A request with no :authority uses its host header, RFC 9113 8.3.1
-                if (stream && side == 0 && stream->authorityLen == 0 && nv.namelen == 4 && memcmp(nv.name, "host", 4) == 0) {
-                    stream->authorityLen = MIN(nv.valuelen, sizeof(stream->authority));
-                    for (int i = 0; i < stream->authorityLen; i++)
-                        stream->authority[i] = g_ascii_tolower(nv.value[i]);
+                if (side == 0 && block->authorityLen == 0 && nv.namelen == 4 && memcmp(nv.name, "host", 4) == 0) {
+                    block->authorityLen = MIN(nv.valuelen, sizeof(block->authority));
+                    for (int i = 0; i < block->authorityLen; i++)
+                        block->authority[i] = g_ascii_tolower(nv.value[i]);
                 }
             }
 #ifdef HTTPDEBUG
@@ -432,10 +439,14 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
         stream->blockPath = NULL;
         stream->blockSide = 0;
         stream->blockStatus = 0;
+    } else if (!stream) {
+        if (events && final && untracked.blockSide == 1)
+            http2_block_events(session, http2, &untracked, which);
+        g_free(untracked.blockPath);
     }
 
-    if (pathLen && stream)
-        http2_add_uri(session, stream, path, pathLen, truncated);
+    if (pathLen)
+        http2_add_uri(session, block, path, pathLen, truncated);
 
     // END_STREAM on a HEADERS frame takes effect once its CONTINUATION frames are read
     if (stream && final && (stream->endAfterHeaders & (1 << which))) {
@@ -551,8 +562,8 @@ LOCAL void http2_parse_frame_data(ArkimeSession_t *session, HTTP2Info_t *http2, 
         return;
     }
 
-    // Only get magic string on first frame
-    if (initial) {
+    // Only get magic string on the first data of the body, not of each frame
+    if (http2->streams[spos].bodyLen[which] == 0 && inlen > 0) {
         http2->streams[spos].magicString[which] = arkime_parsers_magic(session, magicField, (char *)in, inlen);
     }
 

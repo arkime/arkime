@@ -1,8 +1,9 @@
 # Test the nsmlog plugin writes Zeek-formatted logs, runs capture in --tests mode
 # so no Elasticsearch is needed
-use Test::More tests => 83;
+use Test::More tests => 94;
 use Cwd qw(getcwd);
 use File::Path qw(make_path remove_tree);
+use Digest::MD5 qw(md5_hex);
 use strict;
 
 my $dir = "/tmp/arkime-nsmlog-" . int(rand() * 1000000);
@@ -157,6 +158,122 @@ cmp_ok(scalar @{readLog("conn.log")->{rows}}, ">", 10, "http bodies saved many t
 is(httpRows(readLog("http.log"), @bodyCols), $unsplit, "http file names and types known in an earlier save");
 runCapture("http-body_synthetic.pcap", "-o nsmLogs=files");
 is(scalar @{readLog("files.log")->{rows}}, 5, "files.log without http.log");
+
+# ---- http bodies and headers that don't come one request at a time, in pcaps made here ----
+# A packet of a session between 10.9.92.1:$port and 10.9.92.2:80, $l4 is everything after the ip header
+sub ipPacket {
+    my ($fromClient, $proto, $l4) = @_;
+    my @ips = map { pack("C4", 10, 9, 92, $_) } ($fromClient ? (1, 2) : (2, 1));
+    my $ip = pack("CCnnnCCna4a4", 0x45, 0, 20 + length($l4), 1, 0, 64, $proto, 0, @ips);
+    my $sum = 0;
+    $sum += $_ for unpack("n*", $ip);
+    $sum = ($sum & 0xffff) + ($sum >> 16) while ($sum >> 16);
+    substr($ip, 10, 2) = pack("n", ~$sum & 0xffff);
+    return "\x02\0\0\0\0\x01\x02\0\0\0\0\x02\x08\0" . $ip . $l4;
+}
+sub writePcap {
+    my ($file, @packets) = @_;
+    my $ts = 1767100000;
+    open(my $fh, ">", $file) or die "$file: $!";
+    binmode($fh);
+    print $fh pack("VvvVVVV", 0xa1b2c3d4, 2, 4, 0, 0, 65535, 1);
+    print $fh pack("VVVV", $ts++, 0, length($_), length($_)) . $_ for (@packets);
+    close($fh);
+}
+# Each message is [from the client, data], a second apart
+sub tcpPcap {
+    my ($file, @msgs) = @_;
+    my @seq = (2000, 1000);
+    my @packets;
+    my $add = sub {
+        my ($c, $flags, $data) = @_;
+        my @ports = $c ? (50300, 80) : (80, 50300);
+        push(@packets, ipPacket($c, 6, pack("nnNNCCnnn", @ports, $seq[$c], $seq[1 - $c], 0x50, $flags, 65535, 0, 0) . $data));
+        $seq[$c] += length($data) + ($flags & 0x03 ? 1 : 0);
+    };
+    $add->(1, 0x02, ""); $add->(0, 0x12, ""); $add->(1, 0x10, "");
+    $add->($_->[0], 0x18, $_->[1]) for (@msgs);
+    $add->(1, 0x11, ""); $add->(0, 0x11, ""); $add->(1, 0x10, "");
+    writePcap($file, @packets);
+}
+# Each message is [from the client, stream, data]
+sub sctpPcap {
+    my ($file, @msgs) = @_;
+    my @tsn = (2000, 1000);
+    my $init = sub { return pack("CCnNNnnN", $_[0], 0, 20 + length($_[2]), 0x100 + $_[1], 65535, 10, 10, $tsn[$_[1]]) . $_[2]; };
+    my $sctp = sub { return ipPacket($_[0], 132, pack("nnNN", $_[0] ? (50300, 80) : (80, 50300), $_[2] // 0x100 + 1 - $_[0], 0) . $_[1]); };
+    my @packets = ($sctp->(1, $init->(1, 1, ""), 0), $sctp->(0, $init->(2, 0, pack("nnN", 7, 8, 0))), $sctp->(1, pack("CCnN", 10, 0, 8, 0)), $sctp->(0, pack("CCn", 11, 0, 4)));
+    foreach my $m (@msgs) {
+        my ($c, $stream, $data) = @$m;
+        push(@packets, $sctp->($c, pack("CCnNnnN", 0, 3, 16 + length($data), $tsn[$c]++, $stream, 0, 0) . $data . ("\0" x (-length($data) % 4))));
+    }
+    writePcap($file, @packets);
+}
+sub h2Frame { return substr(pack("N", length($_[3])), 1) . pack("CCN", @_[0..2]) . $_[3]; }
+sub h2Headers { my $out = ""; while (@_) { my $n = shift; my $v = shift; $out .= "\0" . pack("C/aC/a", $n, $v); } return $out; }
+sub h2Get { my ($stream, $path, @more) = @_; return h2Frame(1, 5, $stream, h2Headers(":method", "GET", ":scheme", "http", ":authority", "h2.example", ":path", $path, @more)); }
+sub runMade {
+    my ($extra) = @_;
+    unlink(glob("$dir/*.log"));
+    system("../capture/capture --tests -c config.test.ini -n test -r $dir/made.pcap -o plugins=nsmlog.so -o nsmLogDir=$dir $extra > /dev/null 2>&1");
+}
+my $split = "-o rulesFiles=$dir/rules.yml";
+my $h2Start = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n" . h2Frame(4, 0, 0, "");
+my $h2Settings = h2Frame(4, 0, 0, "") . h2Frame(4, 1, 0, "");
+
+# The response to a request from before the capture started has no events
+my $get = "GET /known HTTP/1.1\r\nHost: made.example\r\n\r\n";
+my @unseen = ([0, "HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nunseen"], [1, $get]);
+tcpPcap("$dir/made.pcap", @unseen, [0, "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nknown"]);
+runMade("");
+is(httpRows(readLog("files.log"), "md5", "is_orig"), join("\n", sort(md5_hex("known") . " F", md5_hex("unseen") . " -")), "files row for a body without events");
+runMade($split);
+is(httpRows(readLog("files.log"), "md5"), join("\n", sort(md5_hex("known"), md5_hex("unseen"))), "files row for a body without events when saved many times");
+
+# An early response, then the rest of the request with a trailer, then a request without that header
+my $put = "PUT /up HTTP/1.1\r\nHost: made.example\r\nTransfer-Encoding: chunked\r\n\r\n";
+tcpPcap("$dir/made.pcap", [1, $put . "6\r\nfirst \r\n"], [0, "HTTP/1.1 413 Too Large\r\nContent-Length: 0\r\n\r\n"], [1, "4\r\nlast\r\n0\r\nX-Forwarded-For: 1.2.3.4\r\n\r\n"],
+        [1, $get], [0, "HTTP/1.1 204 No Content\r\n\r\n"]);
+foreach my $extra ("", $split) {
+    my $name = $extra ? "saved many times" : "saved once";
+    runMade($extra);
+    $http = readLog("http.log");
+    is(httpRows($http, "uri", "status_code", "request_body_len", "proxied"), "/known 204 0 -\n/up 413 10 -", "early response, $name");
+    is(httpRows(readLog("files.log"), "md5"), md5_hex("first last"), "early response has the request's body, $name");
+}
+
+# The type is of the start of a http/2 body, not of its last frame
+tcpPcap("$dir/made.pcap", [1, $h2Start . h2Get(1, "/png")],
+        [0, $h2Settings . h2Frame(1, 4, 1, h2Headers(":status", "200")) . h2Frame(0, 0, 1, "\x89PNG\r\n\x1a\n" . ("\0" x 40)) . h2Frame(0, 0, 1, "<html><body>not html</body></html>") . h2Frame(0, 1, 1, "")]);
+runMade("");
+is(httpRows(readLog("http.log"), "uri", "resp_mime_types"), "/png image/png", "http/2 type of a body in many frames");
+
+# Only 16 streams are followed, the headers of the 17th are its own
+my @gets = map { h2Get($_ * 2 + 1, "/s$_") } (0..15);
+tcpPcap("$dir/made.pcap", [1, $h2Start . join("", @gets)], [0, $h2Settings],
+        [1, h2Get(33, "/untracked", "referer", "http://ref.example/", "x-forwarded-for", "1.2.3.4")],
+        [0, h2Frame(1, 5, 1, h2Headers(":status", "204"))], [1, h2Get(35, "/after")]);
+runMade("");
+is(join("\n", grep { /untracked|after|s0/ } split(/\n/, httpRows(readLog("http.log"), "trans_depth", "uri", "status_code", "referrer", "proxied"))),
+"1 /s0 204 - -
+17 /untracked - http://ref.example/ X-FORWARDED-FOR -> 1.2.3.4
+18 /after - - -", "http/2 request past the most streams keeps its headers to itself");
+
+# CONNECT has no path
+tcpPcap("$dir/made.pcap", [1, $h2Start . h2Frame(1, 4, 1, h2Headers(":method", "CONNECT", ":authority", "t.example:443", "referer", "http://ref.example/")) . h2Get(3, "/next")], [0, $h2Settings]);
+runMade("");
+is(httpRows(readLog("http.log"), "trans_depth", "method", "host", "referrer"), "1 CONNECT t.example:443 http://ref.example/\n2 GET h2.example -", "http/2 CONNECT");
+
+# Each SCTP stream numbers its requests from 1
+my $sreq = sub { return "GET /$_[0] HTTP/1.1\r\nHost: sctp.example\r\nReferer: /r$_[0]\r\n\r\n"; };
+my $sres = sub { return "HTTP/1.1 $_[0]\r\nContent-Length: " . length($_[1]) . "\r\n\r\n$_[1]"; };
+sctpPcap("$dir/made.pcap", [1, 0, $sreq->("a")], [1, 1, $sreq->("b")], [0, 0, $sres->("404 Not Found", "body a")], [0, 1, $sres->("200 OK", "body bb")]);
+runMade("");
+is(httpRows(readLog("http.log"), "uri", "referrer", "status_code", "response_body_len"), "/a /ra 404 6\n/b /rb 200 7", "sctp response is on its stream's request");
+my ($a1, $a2) = ("GET /a HTTP/1.1\r\nReferer: /ra\r\nHost: sctp", ".example\r\n\r\n");
+sctpPcap("$dir/made.pcap", [1, 0, $a1], [1, 1, "GET /b HTTP/1.1\r\nHost: sctp.example\r\n\r\n"], [1, 0, $a2]);
+runMade("");
+is(httpRows(readLog("http.log"), "uri", "referrer"), "/a /ra\n/b -", "sctp headers are on their stream's request");
 
 # ---- json output and a custom log section ----
 remove_tree($dir); make_path($dir);

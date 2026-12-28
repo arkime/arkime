@@ -148,7 +148,7 @@ Run capture with `--debug` to print the final schema of every log at startup.
   because Arkime keeps those as objects, and `http.log` is per request because nsmlog collects
   them from the http events.
 * `http.log` rows are written when the session is saved, not when the response ends. A request
-  still waiting for its response stays until a later save.
+  that isn't finished, or has no response yet, stays until a later save.
 * There are only http events for requests sent by the side that opened the session. A session
   without any, such as one where only the responses were captured, has one `http.log` row with
   the values of the whole session.
@@ -161,6 +161,9 @@ Run capture with `--debug` to print the final schema of every log at startup.
 * The file columns of `http.log` and the HTTP rows of `files.log` are the whole body of each request
   or response, decompressed if it could be. A multipart upload is one file with the first file name,
   Zeek has one for each part. `response_body_len` is the size as sent.
+  Bodies without http events, such as of a response whose request wasn't captured, are only in
+  `files.log`, and not even there when `httpDecompressBodies` is on and another body of the session
+  had a `content-encoding`.
 * `conn_state` and `history` are reconstructed from Arkime's per-session flag counters, not a
   packet-by-packet state machine, so direction letters and edge cases can differ.
 * `dns.log` rows use the query packet time and the query/response flags like Zeek, `http.log` rows

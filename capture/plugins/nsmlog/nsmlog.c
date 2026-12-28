@@ -115,6 +115,7 @@ typedef struct zeek_http {
     uint32_t          bytes;
     uint16_t          statusCode;
     uint16_t          infoCode;
+    uint16_t          stream;         // The SCTP stream, num starts over for each
     uint32_t          checked;        // Bit per value already compared with its field
     uint8_t           numProxied;
     uint8_t           reqDone: 1;
@@ -125,10 +126,11 @@ typedef struct {
     ZeekHttp_t *http_next, *http_prev;
     int         http_count;
     GHashTable *earlier;              // The body types and file names saved while a request was waiting for its response
-    ZeekHttp_t *headers;              // Has the headers of a request whose request event hasn't fired yet
+    ZeekHttp_t *headers;              // The headers of a request whose request event hasn't fired yet, a list by http_next of one per SCTP stream
     uint32_t    depth;
     uint32_t    bytes;
-    uint32_t    pendingBytes;         // Of the requests with no response yet, set at each save
+    uint32_t    pendingBytes;         // Of the requests not finished yet, set at each save
+    gboolean    encoded;              // Had a content-encoding, with httpDecompressBodies http.md5 can have hashes that aren't in an event
 } ZeekHttpSession_t;
 
 typedef struct {
@@ -1265,6 +1267,27 @@ LOCAL void nsmlog_http_free(ZeekHttp_t *http)
     ARKIME_TYPE_FREE(ZeekHttp_t, http);
 }
 /******************************************************************************/
+LOCAL inline uint16_t nsmlog_http_stream(const ArkimeSession_t *session)
+{
+    return session->ipProtocol == IPPROTO_SCTP ? session->sctpData.streamId : 0;
+}
+/******************************************************************************/
+// Unlink and return the headers of the current stream, NULL if there are none
+LOCAL ZeekHttp_t *nsmlog_http_headers_take(const ArkimeSession_t *session, ZeekHttpSession_t *hs)
+{
+    const uint16_t stream = nsmlog_http_stream(session);
+
+    for (ZeekHttp_t **link = &hs->headers; *link; link = &(*link)->http_next) {
+        ZeekHttp_t *http = *link;
+        if (http->stream == stream) {
+            *link = http->http_next;
+            http->http_next = NULL;
+            return http;
+        }
+    }
+    return NULL;
+}
+/******************************************************************************/
 LOCAL void nsmlog_http_session_free(ArkimeSession_t *session)
 {
     ZeekHttpSession_t *hs = session->pluginData[pluginNum];
@@ -1276,8 +1299,10 @@ LOCAL void nsmlog_http_session_free(ArkimeSession_t *session)
     while (DLL_POP_HEAD(http_, hs, http)) {
         nsmlog_http_free(http);
     }
-    if (hs->headers)
-        nsmlog_http_free(hs->headers);
+    while ((http = hs->headers)) {
+        hs->headers = http->http_next;
+        nsmlog_http_free(http);
+    }
     if (hs->earlier)
         g_hash_table_destroy(hs->earlier);
     ARKIME_TYPE_FREE(ZeekHttpSession_t, hs);
@@ -1300,11 +1325,20 @@ LOCAL ZeekHttp_t *nsmlog_http_headers(ArkimeSession_t *session)
 {
     ZeekHttpSession_t *hs = nsmlog_http_session(session);
 
-    if (!hs->headers) {
-        hs->headers = ARKIME_TYPE_ALLOC0(ZeekHttp_t);
-        hs->headers->ts = session->lastPacket;
+    const uint16_t     stream = nsmlog_http_stream(session);
+    ZeekHttp_t        *http;
+
+    for (http = hs->headers; http; http = http->http_next) {
+        if (http->stream == stream)
+            return http;
     }
-    return hs->headers;
+
+    http = ARKIME_TYPE_ALLOC0(ZeekHttp_t);
+    http->ts = session->lastPacket;
+    http->stream = stream;
+    http->http_next = hs->headers;
+    hs->headers = http;
+    return http;
 }
 /******************************************************************************/
 LOCAL void nsmlog_http_set(ZeekHttp_t *http, ZeekHttpValue_t v, const char *str, int len)
@@ -1373,13 +1407,18 @@ LOCAL void nsmlog_http_proxied_cb(ArkimeSession_t *session, int UNUSED(event), c
     http->proxied[http->numProxied++] = value;
 }
 /******************************************************************************/
+LOCAL void nsmlog_http_encoding_cb(ArkimeSession_t *session, int UNUSED(event), const ArkimeEventArg_t *UNUSED(args), int UNUSED(nargs), void *UNUSED(uw))
+{
+    nsmlog_http_session(session)->encoded = TRUE;
+}
+/******************************************************************************/
 // http.request: method,target,uri_path,host_http,version,num
 LOCAL void nsmlog_http_request_cb(ArkimeSession_t *session, int UNUSED(event), const ArkimeEventArg_t *args, int UNUSED(nargs), void *UNUSED(uw))
 {
     ZeekHttp_t        *http = nsmlog_http_headers(session);
     ZeekHttpSession_t *hs = session->pluginData[pluginNum];
 
-    hs->headers = NULL;
+    nsmlog_http_headers_take(session, hs);
     nsmlog_http_set(http, HV_METHOD, args[0].str, args[0].len);
     nsmlog_http_set(http, HV_URI, args[1].str, args[1].len);
     // The event has the host in lowercase, use it as it was sent if that is the only difference
@@ -1408,8 +1447,9 @@ LOCAL ZeekHttp_t *nsmlog_http_find(const ArkimeSession_t *session, int64_t num, 
     if (!hs)
         return NULL;
 
+    const uint16_t stream = nsmlog_http_stream(session);
     for (ZeekHttp_t *http = hs->http_prev; http != (void *)hs; http = http->http_prev) {
-        if (http->num == num && !(isRes ? http->resDone : http->reqDone))
+        if (http->num == num && http->stream == stream && !(isRes ? http->resDone : http->reqDone))
             return http;
     }
     return NULL;
@@ -1458,6 +1498,15 @@ LOCAL void nsmlog_http_body(const ArkimeSession_t *session, ZeekHttp_t *http, Ze
 // http.request.done: bodylen_src,num,md5,sha256,bodymagic,filename
 LOCAL void nsmlog_http_request_done_cb(ArkimeSession_t *session, int UNUSED(event), const ArkimeEventArg_t *args, int UNUSED(nargs), void *UNUSED(uw))
 {
+    ZeekHttpSession_t *hs = session->pluginData[pluginNum];
+    if (!hs)
+        return;
+
+    // Headers since the request event were trailers, they aren't the next request's
+    ZeekHttp_t *trailers = nsmlog_http_headers_take(session, hs);
+    if (trailers)
+        nsmlog_http_free(trailers);
+
     ZeekHttp_t *http = nsmlog_http_find(session, args[1].num, FALSE);
     if (!http)
         return;
@@ -1465,13 +1514,6 @@ LOCAL void nsmlog_http_request_done_cb(ArkimeSession_t *session, int UNUSED(even
     http->reqBodyLen = args[0].num;
     http->reqDone = 1;
     nsmlog_http_body(session, http, HV_ORIG_MD5, args[0].num, args + 2);
-
-    // Headers since the request event were trailers, they aren't the next request's
-    ZeekHttpSession_t *hs = session->pluginData[pluginNum];
-    if (hs->headers) {
-        nsmlog_http_free(hs->headers);
-        hs->headers = NULL;
-    }
 }
 /******************************************************************************/
 // http.response.done: statuscode,bodylen_dst,num,md5,sha256,bodymagic,filename
@@ -2604,10 +2646,11 @@ LOCAL gboolean nsmlog_log_matches(const ZeekLog_t *log, ArkimeSession_t *session
 }
 /******************************************************************************/
 // Should the request be written in this save, left is how many there are from it to the newest
-// Unanswered requests using too much memory aren't kept, or every packet after this would mid save
+// The response can be over before the request is, such as an early 413
+// Unfinished requests using too much memory aren't kept, or every packet after this would mid save
 LOCAL inline gboolean nsmlog_http_ready(const ZeekHttpSession_t *hs, const ZeekHttp_t *http, int left, int final)
 {
-    return final || http->resDone || left > NSMLOG_HTTP_MAX_PENDING || hs->pendingBytes > NSMLOG_HTTP_MAX_BYTES / 2;
+    return final || (http->resDone && http->reqDone) || left > NSMLOG_HTTP_MAX_PENDING || hs->pendingBytes > NSMLOG_HTTP_MAX_BYTES / 2;
 }
 /******************************************************************************/
 // A row for each body of the requests being written
@@ -2639,6 +2682,22 @@ LOCAL void nsmlog_http_files(ZeekLog_t *log, ZeekRow_t *row, const ZeekHttpSessi
     row->file.isOrig = -1;
 }
 /******************************************************************************/
+// Is this the hash of a body in a files.log row, now or once its request is finished
+LOCAL gboolean nsmlog_http_has_md5(const ZeekHttpSession_t *hs, const char *md5)
+{
+    const ZeekHttp_t *http;
+
+    // An empty http/2 body, which isn't a file
+    if (strcmp(md5, "d41d8cd98f00b204e9800998ecf8427e") == 0)
+        return TRUE;
+
+    DLL_FOREACH(http_, hs, http) {
+        if (g_strcmp0(http->values[HV_ORIG_MD5], md5) == 0 || g_strcmp0(http->values[HV_RESP_MD5], md5) == 0)
+            return TRUE;
+    }
+    return FALSE;
+}
+/******************************************************************************/
 // Forget the requests every log has now written
 LOCAL void nsmlog_http_saved(ArkimeSession_t *session, int final)
 {
@@ -2667,6 +2726,8 @@ LOCAL void nsmlog_http_saved(ArkimeSession_t *session, int final)
     // Nothing is waiting, so nothing can be from before this save
     if (hs->http_count == 0) {
         g_clear_pointer(&hs->earlier, g_hash_table_destroy);
+        if (!hs->headers)
+            hs->encoded = FALSE;
         return;
     }
 
@@ -2701,12 +2762,12 @@ LOCAL uint32_t nsmlog_session_save(ArkimeSession_t *session, const uint8_t *UNUS
         ZeekHttp_t *http;
         hs->pendingBytes = 0;
         DLL_FOREACH(http_, hs, http) {
-            if (!http->resDone)
+            if (!http->resDone || !http->reqDone)
                 hs->pendingBytes += sizeof(ZeekHttp_t) + http->bytes;
             nsmlog_http_check(session, http, &zeekThreads[session->thread]->scratch);
         }
-        if (hs->headers)
-            nsmlog_http_check(session, hs->headers, &zeekThreads[session->thread]->scratch);
+        for (http = hs->headers; http; http = http->http_next)
+            nsmlog_http_check(session, http, &zeekThreads[session->thread]->scratch);
     }
 
     for (guint l = 0; l < nsmLogs->len; l++) {
@@ -2777,9 +2838,12 @@ LOCAL uint32_t nsmlog_session_save(ArkimeSession_t *session, const uint8_t *UNUS
             ZeekThread_t *td = zeekThreads[session->thread];
             for (int f = 0; f < ARRAY_LEN(zeekFileSources); f++) {
                 ZeekFileSource_t *fs = &zeekFileSources[f];
-                if (f == ZEEK_FILE_HTTP && hs && hs->depth > 0) {
+                const gboolean httpEvents = f == ZEEK_FILE_HTTP && hs && hs->depth > 0;
+                if (httpEvents) {
                     nsmlog_http_files(log, &row, hs, final);
-                    continue;
+                    // Can't tell the hash of a compressed body as it was sent from that of a body without an event
+                    if (hs->encoded)
+                        continue;
                 }
                 nsmlog_items_reset(&td->scratch);
                 if (!nsmlog_field_items(&td->scratch, session, fs->md5Pos, ZB_STRING) || td->scratch.num == 0)
@@ -2799,6 +2863,9 @@ LOCAL uint32_t nsmlog_session_save(ArkimeSession_t *session, const uint8_t *UNUS
                 row.file.filename = num == 1 ? g_strdup(nsmlog_single_item(&td->scratch, session, fs->filenamePos)) : NULL;
 
                 for (int i = 0; i < num; i++) {
+                    // What is left are bodies without an event, such as of a response whose request wasn't captured
+                    if (httpEvents && nsmlog_http_has_md5(hs, md5s[i]))
+                        continue;
                     row.file.md5 = md5s[i];
                     nsmlog_write_row(log, &row);
                 }
@@ -3264,6 +3331,12 @@ LOCAL void nsmlog_http_init()
     nsmlog_http_subscribe_header("origin", nsmlog_http_header_cb, (void *)(long)HV_ORIGIN);
     nsmlog_http_subscribe_header("authorization", nsmlog_http_auth_cb, NULL);
     nsmlog_http_subscribe_header("proxy-authorization", nsmlog_http_auth_cb, NULL);
+    if (arkime_config_boolean(NULL, "httpDecompressBodies", FALSE)) {
+        const char *arg = "name";
+        const char *encoding = "content-encoding";
+        nsmlog_http_subscribe_header(encoding, nsmlog_http_encoding_cb, NULL);
+        arkime_event_subscribe("http.response.header", 1, &arg, &encoding, nsmlog_http_encoding_cb, NULL);
+    }
     for (int i = 0; i < ARRAY_LEN(proxyHeaders); i++) {
         nsmlog_http_subscribe_header(proxyHeaders[i], nsmlog_http_proxied_cb, (void *)proxyHeaders[i]);
     }
