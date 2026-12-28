@@ -84,7 +84,8 @@ Arkime supports internationalization to make the application accessible to users
 2. Add all required translation keys with accurate translations
 3. Update the shared LanguageSwitcher component to include the new language
 4. Add the language to the i18n configuration in each application's `main.js`
-5. Test thoroughly across different UI components and applications
+5. Add the language to the field name files (`*.i18n.json`) and the system dashboards' `i18n` blocks, see [Adding a Language](INTERNATIONALIZATION.md#-adding-a-language)
+6. Test thoroughly across different UI components and applications
 
 **Translation quality guidelines:**
 * Use native speakers or professional translators when possible

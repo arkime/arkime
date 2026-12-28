@@ -1,0 +1,216 @@
+{
+  "en": {
+    "groups": {
+      "tds": "TDS"
+    },
+    "fields": {
+      "tds.encryption": {
+        "name": "Encryption"
+      },
+      "tds.instance": {
+        "name": "Instance"
+      },
+      "tds.version": {
+        "name": "Version"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "tds": "TDS"
+    },
+    "fields": {
+      "tds.encryption": {
+        "name": "Verschlüsselung",
+        "help": "TDS-PRELOGIN-Verschlüsselungsaushandlung (off, on, not-supported, required)"
+      },
+      "tds.instance": {
+        "name": "Instanz",
+        "help": "Benannte SQL Server-Instanz aus der TDS-PRELOGIN-Option INSTOPT"
+      },
+      "tds.version": {
+        "name": "Version",
+        "help": "Produkt-Build-Version aus der PRELOGIN-Option VERSION, im Klartext vor jeglichem TLS. Client-Treiber und Server senden jeweils eine, daher kann eine Sitzung beide enthalten"
+      }
+    },
+    "strings": {
+      "tds.title": "TDS"
+    }
+  },
+  "es": {
+    "groups": {
+      "tds": "TDS"
+    },
+    "fields": {
+      "tds.encryption": {
+        "name": "Cifrado",
+        "help": "Negociación de cifrado de TDS PRELOGIN (off, on, not-supported, required)"
+      },
+      "tds.instance": {
+        "name": "Instancia",
+        "help": "Instancia con nombre de SQL Server de la opción INSTOPT de TDS PRELOGIN"
+      },
+      "tds.version": {
+        "name": "Versión",
+        "help": "Versión de build del producto de la opción VERSION de PRELOGIN, en claro antes de cualquier TLS. El controlador del cliente y el servidor envían una cada uno, por lo que una sesión puede contener ambas"
+      }
+    },
+    "strings": {
+      "tds.title": "TDS"
+    }
+  },
+  "et": {
+    "groups": {
+      "tds": "TDS"
+    },
+    "fields": {
+      "tds.encryption": {
+        "name": "Krüpteerimine",
+        "help": "TDS PRELOGIN krüpteerimise läbirääkimine (off, on, not-supported, required)"
+      },
+      "tds.instance": {
+        "name": "Eksemplar",
+        "help": "SQL Serveri nimega eksemplar TDS PRELOGIN INSTOPT valikust"
+      },
+      "tds.version": {
+        "name": "Versioon",
+        "help": "Toote järguversioon PRELOGIN VERSION valikust, avatekstina enne TLS-i. Kliendidraiver ja server saadavad kumbki ühe, seega võib seanss sisaldada mõlemat"
+      }
+    },
+    "strings": {
+      "tds.title": "TDS"
+    }
+  },
+  "fr": {
+    "groups": {
+      "tds": "TDS"
+    },
+    "fields": {
+      "tds.encryption": {
+        "name": "Chiffrement",
+        "help": "Négociation du chiffrement TDS PRELOGIN (off, on, not-supported, required)"
+      },
+      "tds.instance": {
+        "name": "Instance",
+        "help": "Instance nommée SQL Server issue de l'option INSTOPT du PRELOGIN TDS"
+      },
+      "tds.version": {
+        "name": "Version",
+        "help": "Version de build du produit issue de l'option VERSION du PRELOGIN, en clair avant tout TLS. Le pilote client et le serveur en envoient chacun une, une session peut donc contenir les deux"
+      }
+    },
+    "strings": {
+      "tds.title": "TDS"
+    }
+  },
+  "ja": {
+    "groups": {
+      "tds": "TDS"
+    },
+    "fields": {
+      "tds.encryption": {
+        "name": "暗号化",
+        "help": "TDS PRELOGIN 暗号化ネゴシエーション（off、on、not-supported、required）"
+      },
+      "tds.instance": {
+        "name": "インスタンス",
+        "help": "TDS PRELOGIN INSTOPT オプションからの SQL Server 名前付きインスタンス"
+      },
+      "tds.version": {
+        "name": "バージョン",
+        "help": "PRELOGIN VERSION オプションからの製品ビルドバージョン（TLS より前に平文で送信）。クライアントドライバーとサーバーがそれぞれ送信するため、1 つのセッションに両方が含まれることがあります"
+      }
+    },
+    "strings": {
+      "tds.title": "TDS"
+    }
+  },
+  "ko": {
+    "groups": {
+      "tds": "TDS"
+    },
+    "fields": {
+      "tds.encryption": {
+        "name": "암호화",
+        "help": "TDS PRELOGIN 암호화 협상 (off, on, not-supported, required)"
+      },
+      "tds.instance": {
+        "name": "인스턴스",
+        "help": "TDS PRELOGIN INSTOPT 옵션의 SQL Server 명명된 인스턴스"
+      },
+      "tds.version": {
+        "name": "버전",
+        "help": "TLS 이전에 평문으로 전송되는 PRELOGIN VERSION 옵션의 제품 빌드 버전. 클라이언트 드라이버와 서버가 각각 하나씩 보내므로 한 세션에 둘 다 있을 수 있음"
+      }
+    },
+    "strings": {
+      "tds.title": "TDS"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "tds": "TDS"
+    },
+    "fields": {
+      "tds.encryption": {
+        "name": "Criptografia",
+        "help": "Negociação de criptografia do PRELOGIN TDS (off, on, not-supported, required)"
+      },
+      "tds.instance": {
+        "name": "Instância",
+        "help": "Instância nomeada do SQL Server da opção INSTOPT do PRELOGIN TDS"
+      },
+      "tds.version": {
+        "name": "Versão",
+        "help": "Versão de build do produto da opção VERSION do PRELOGIN, em claro antes de qualquer TLS. O driver cliente e o servidor enviam um cada, então uma sessão pode conter ambos"
+      }
+    },
+    "strings": {
+      "tds.title": "TDS"
+    }
+  },
+  "zh": {
+    "groups": {
+      "tds": "TDS"
+    },
+    "fields": {
+      "tds.encryption": {
+        "name": "加密",
+        "help": "TDS PRELOGIN 加密协商（off、on、not-supported、required）"
+      },
+      "tds.instance": {
+        "name": "实例",
+        "help": "TDS PRELOGIN INSTOPT 选项中的 SQL Server 命名实例"
+      },
+      "tds.version": {
+        "name": "版本",
+        "help": "PRELOGIN VERSION 选项中的产品内部版本号，在任何 TLS 之前以明文传输。客户端驱动程序和服务器各发送一个，因此一个会话可能同时包含两者"
+      }
+    },
+    "strings": {
+      "tds.title": "TDS"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "tds": "TDSay"
+    },
+    "fields": {
+      "tds.encryption": {
+        "name": "Encryptionway",
+        "help": "TDSay ELOGINpray encryptionway egotiationnay (offway, onway, otnay-upportedsay, equiredray)"
+      },
+      "tds.instance": {
+        "name": "Instanceway",
+        "help": "SQLay Erversay amednay instanceway omfray ethay TDSay ELOGINpray INSTOPTway optionway"
+      },
+      "tds.version": {
+        "name": "Ersionvay",
+        "help": "Oductpray uildbay ersionvay omfray ethay ELOGINpray ERSIONvay optionway, inway ethay earclay eforebay anyway TLSay. Ethay ientclay iverdray andway ethay erversay eachway endsay oneway, osay away essionsay ancay oldhay othbay"
+      }
+    },
+    "strings": {
+      "tds.title": "TDSay"
+    }
+  }
+}

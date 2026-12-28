@@ -6,6 +6,14 @@
     "client" : {
      "bytes" : 3256
     },
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
+    },
     "destination" : {
      "as" : {
       "full" : "AS3320 Deutsche Telekom AG",
@@ -165,6 +173,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "isakmp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 3056

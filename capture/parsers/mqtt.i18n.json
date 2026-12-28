@@ -1,0 +1,450 @@
+{
+  "en": {
+    "groups": {
+      "mqtt": "MQTT"
+    },
+    "fields": {
+      "mqtt.clientId": {
+        "name": "Client ID"
+      },
+      "mqtt.connackCode": {
+        "name": "CONNACK Code"
+      },
+      "mqtt.flags": {
+        "name": "Flags"
+      },
+      "mqtt.payloadLen": {
+        "name": "Payload Length"
+      },
+      "mqtt.qos": {
+        "name": "QoS"
+      },
+      "mqtt.topic": {
+        "name": "Topic"
+      },
+      "mqtt.type": {
+        "name": "Type"
+      },
+      "mqtt.version": {
+        "name": "Version"
+      },
+      "mqtt.willTopic": {
+        "name": "Will Topic"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "mqtt": "MQTT"
+    },
+    "fields": {
+      "mqtt.clientId": {
+        "name": "Client-ID",
+        "help": "MQTT-Client-Kennung"
+      },
+      "mqtt.connackCode": {
+        "name": "CONNACK-Code",
+        "help": "MQTT-CONNACK-Rückgabe-/Ursachencode (0=Akzeptiert; ungleich null=abgelehnt/Fehler)"
+      },
+      "mqtt.flags": {
+        "name": "Flags",
+        "help": "MQTT-Verbindungsflags"
+      },
+      "mqtt.payloadLen": {
+        "name": "Nutzlastlänge",
+        "help": "Länge der MQTT-Publish-Nutzlast in Bytes"
+      },
+      "mqtt.qos": {
+        "name": "QoS",
+        "help": "MQTT-Quality-of-Service-Stufe"
+      },
+      "mqtt.topic": {
+        "name": "Topic",
+        "help": "MQTT-Topic"
+      },
+      "mqtt.type": {
+        "name": "Typ",
+        "help": "MQTT-Pakettyp"
+      },
+      "mqtt.version": {
+        "name": "Version",
+        "help": "MQTT-Protokollversion"
+      },
+      "mqtt.willTopic": {
+        "name": "Will-Topic",
+        "help": "MQTT-Last-Will-Topic"
+      }
+    },
+    "strings": {
+      "mqtt.title": "MQTT"
+    }
+  },
+  "es": {
+    "groups": {
+      "mqtt": "MQTT"
+    },
+    "fields": {
+      "mqtt.clientId": {
+        "name": "ID de cliente",
+        "help": "Identificador de cliente MQTT"
+      },
+      "mqtt.connackCode": {
+        "name": "Código CONNACK",
+        "help": "Código de retorno/motivo CONNACK de MQTT (0=aceptado; distinto de cero=rechazado/error)"
+      },
+      "mqtt.flags": {
+        "name": "Flags",
+        "help": "Flags de conexión de MQTT"
+      },
+      "mqtt.payloadLen": {
+        "name": "Longitud de carga útil",
+        "help": "Longitud de la carga útil de publicación MQTT en bytes"
+      },
+      "mqtt.qos": {
+        "name": "QoS",
+        "help": "Nivel de calidad de servicio de MQTT"
+      },
+      "mqtt.topic": {
+        "name": "Tema",
+        "help": "Tema de MQTT"
+      },
+      "mqtt.type": {
+        "name": "Tipo",
+        "help": "Tipo de paquete MQTT"
+      },
+      "mqtt.version": {
+        "name": "Versión",
+        "help": "Versión del protocolo MQTT"
+      },
+      "mqtt.willTopic": {
+        "name": "Tema de última voluntad",
+        "help": "Tema de última voluntad (last will) de MQTT"
+      }
+    },
+    "strings": {
+      "mqtt.title": "MQTT"
+    }
+  },
+  "et": {
+    "groups": {
+      "mqtt": "MQTT"
+    },
+    "fields": {
+      "mqtt.clientId": {
+        "name": "Kliendi ID",
+        "help": "MQTT kliendi identifikaator"
+      },
+      "mqtt.connackCode": {
+        "name": "CONNACK kood",
+        "help": "MQTT CONNACK tagastus-/põhjusekood (0=aktsepteeritud; nullist erinev=tagasi lükatud/viga)"
+      },
+      "mqtt.flags": {
+        "name": "Lipud",
+        "help": "MQTT ühenduse lipud"
+      },
+      "mqtt.payloadLen": {
+        "name": "Kasuliku koormuse pikkus",
+        "help": "MQTT publish-sõnumi kasuliku koormuse pikkus baitides"
+      },
+      "mqtt.qos": {
+        "name": "QoS",
+        "help": "MQTT teenusekvaliteedi (Quality of Service) tase"
+      },
+      "mqtt.topic": {
+        "name": "Teema",
+        "help": "MQTT teema"
+      },
+      "mqtt.type": {
+        "name": "Tüüp",
+        "help": "MQTT paketi tüüp"
+      },
+      "mqtt.version": {
+        "name": "Versioon",
+        "help": "MQTT protokolli versioon"
+      },
+      "mqtt.willTopic": {
+        "name": "Viimse tahte teema",
+        "help": "MQTT viimse tahte (last will) teema"
+      }
+    },
+    "strings": {
+      "mqtt.title": "MQTT"
+    }
+  },
+  "fr": {
+    "groups": {
+      "mqtt": "MQTT"
+    },
+    "fields": {
+      "mqtt.clientId": {
+        "name": "ID client",
+        "help": "Identifiant client MQTT"
+      },
+      "mqtt.connackCode": {
+        "name": "Code CONNACK",
+        "help": "Code de retour/motif CONNACK MQTT (0=accepté ; non nul=rejeté/erreur)"
+      },
+      "mqtt.flags": {
+        "name": "Drapeaux",
+        "help": "Drapeaux de connexion MQTT"
+      },
+      "mqtt.payloadLen": {
+        "name": "Longueur de charge utile",
+        "help": "Longueur de la charge utile de publication MQTT en octets"
+      },
+      "mqtt.qos": {
+        "name": "QoS",
+        "help": "Niveau de qualité de service MQTT"
+      },
+      "mqtt.topic": {
+        "name": "Sujet",
+        "help": "Sujet MQTT"
+      },
+      "mqtt.type": {
+        "name": "Type",
+        "help": "Type de paquet MQTT"
+      },
+      "mqtt.version": {
+        "name": "Version",
+        "help": "Version du protocole MQTT"
+      },
+      "mqtt.willTopic": {
+        "name": "Sujet du testament",
+        "help": "Sujet du dernier testament (last will) MQTT"
+      }
+    },
+    "strings": {
+      "mqtt.title": "MQTT"
+    }
+  },
+  "ja": {
+    "groups": {
+      "mqtt": "MQTT"
+    },
+    "fields": {
+      "mqtt.clientId": {
+        "name": "クライアント ID",
+        "help": "MQTT クライアント識別子"
+      },
+      "mqtt.connackCode": {
+        "name": "CONNACK コード",
+        "help": "MQTT CONNACK リターン/理由コード（0=受理、0 以外=拒否/エラー）"
+      },
+      "mqtt.flags": {
+        "name": "フラグ",
+        "help": "MQTT 接続フラグ"
+      },
+      "mqtt.payloadLen": {
+        "name": "ペイロード長",
+        "help": "MQTT パブリッシュのペイロード長（バイト）"
+      },
+      "mqtt.qos": {
+        "name": "QoS",
+        "help": "MQTT サービス品質（QoS）レベル"
+      },
+      "mqtt.topic": {
+        "name": "トピック",
+        "help": "MQTT トピック"
+      },
+      "mqtt.type": {
+        "name": "タイプ",
+        "help": "MQTT パケットタイプ"
+      },
+      "mqtt.version": {
+        "name": "バージョン",
+        "help": "MQTT プロトコルバージョン"
+      },
+      "mqtt.willTopic": {
+        "name": "Will トピック",
+        "help": "MQTT ラストウィルトピック"
+      }
+    },
+    "strings": {
+      "mqtt.title": "MQTT"
+    }
+  },
+  "ko": {
+    "groups": {
+      "mqtt": "MQTT"
+    },
+    "fields": {
+      "mqtt.clientId": {
+        "name": "클라이언트 ID",
+        "help": "MQTT 클라이언트 식별자"
+      },
+      "mqtt.connackCode": {
+        "name": "CONNACK 코드",
+        "help": "MQTT CONNACK 반환/사유 코드 (0=수락됨, 0이 아니면 거부/오류)"
+      },
+      "mqtt.flags": {
+        "name": "플래그",
+        "help": "MQTT 연결 플래그"
+      },
+      "mqtt.payloadLen": {
+        "name": "페이로드 길이",
+        "help": "MQTT 게시 페이로드 길이(바이트)"
+      },
+      "mqtt.qos": {
+        "name": "QoS",
+        "help": "MQTT 서비스 품질(QoS) 수준"
+      },
+      "mqtt.topic": {
+        "name": "토픽",
+        "help": "MQTT 토픽"
+      },
+      "mqtt.type": {
+        "name": "유형",
+        "help": "MQTT 패킷 유형"
+      },
+      "mqtt.version": {
+        "name": "버전",
+        "help": "MQTT 프로토콜 버전"
+      },
+      "mqtt.willTopic": {
+        "name": "Will 토픽",
+        "help": "MQTT Last Will 토픽"
+      }
+    },
+    "strings": {
+      "mqtt.title": "MQTT"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "mqtt": "MQTT"
+    },
+    "fields": {
+      "mqtt.clientId": {
+        "name": "ID do cliente",
+        "help": "Identificador do cliente MQTT"
+      },
+      "mqtt.connackCode": {
+        "name": "Código CONNACK",
+        "help": "Código de retorno/motivo do CONNACK MQTT (0=Accepted; diferente de zero=rejeitado/erro)"
+      },
+      "mqtt.flags": {
+        "name": "Flags",
+        "help": "Flags de conexão MQTT"
+      },
+      "mqtt.payloadLen": {
+        "name": "Tamanho do payload",
+        "help": "Tamanho do payload de publicação MQTT em bytes"
+      },
+      "mqtt.qos": {
+        "name": "QoS",
+        "help": "Nível de qualidade de serviço (QoS) MQTT"
+      },
+      "mqtt.topic": {
+        "name": "Tópico",
+        "help": "Tópico MQTT"
+      },
+      "mqtt.type": {
+        "name": "Tipo",
+        "help": "Tipo de pacote MQTT"
+      },
+      "mqtt.version": {
+        "name": "Versão",
+        "help": "Versão do protocolo MQTT"
+      },
+      "mqtt.willTopic": {
+        "name": "Tópico do will",
+        "help": "Tópico do last will MQTT"
+      }
+    },
+    "strings": {
+      "mqtt.title": "MQTT"
+    }
+  },
+  "zh": {
+    "groups": {
+      "mqtt": "MQTT"
+    },
+    "fields": {
+      "mqtt.clientId": {
+        "name": "客户端 ID",
+        "help": "MQTT 客户端标识符"
+      },
+      "mqtt.connackCode": {
+        "name": "CONNACK 代码",
+        "help": "MQTT CONNACK 返回/原因代码（0=已接受；非零=拒绝/错误）"
+      },
+      "mqtt.flags": {
+        "name": "标志",
+        "help": "MQTT 连接标志"
+      },
+      "mqtt.payloadLen": {
+        "name": "负载长度",
+        "help": "MQTT 发布负载长度（字节）"
+      },
+      "mqtt.qos": {
+        "name": "QoS",
+        "help": "MQTT 服务质量等级"
+      },
+      "mqtt.topic": {
+        "name": "主题",
+        "help": "MQTT 主题"
+      },
+      "mqtt.type": {
+        "name": "类型",
+        "help": "MQTT 数据包类型"
+      },
+      "mqtt.version": {
+        "name": "版本",
+        "help": "MQTT 协议版本"
+      },
+      "mqtt.willTopic": {
+        "name": "遗嘱主题",
+        "help": "MQTT 遗嘱主题"
+      }
+    },
+    "strings": {
+      "mqtt.title": "MQTT"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "mqtt": "MQTTay"
+    },
+    "fields": {
+      "mqtt.clientId": {
+        "name": "Ientclay IDway",
+        "help": "MQTTay ientclay identifierway"
+      },
+      "mqtt.connackCode": {
+        "name": "ONNACKcay Odecay",
+        "help": "MQTTay ONNACKcay eturnray/easonray odecay (0=Acceptedway; onnay-erozay=ejectedray/errorway)"
+      },
+      "mqtt.flags": {
+        "name": "Agsflay",
+        "help": "MQTTay onnectioncay agsflay"
+      },
+      "mqtt.payloadLen": {
+        "name": "Ayloadpay Engthlay",
+        "help": "MQTTay ublishpay ayloadpay engthlay inway esbytay"
+      },
+      "mqtt.qos": {
+        "name": "OSqay",
+        "help": "MQTTay Ualityqay ofway Ervicesay evellay"
+      },
+      "mqtt.topic": {
+        "name": "Opictay",
+        "help": "MQTTay opictay"
+      },
+      "mqtt.type": {
+        "name": "Etypay",
+        "help": "MQTTay acketpay etypay"
+      },
+      "mqtt.version": {
+        "name": "Ersionvay",
+        "help": "MQTTay otocolpray ersionvay"
+      },
+      "mqtt.willTopic": {
+        "name": "Illway Opictay",
+        "help": "MQTTay astlay illway opictay"
+      }
+    },
+    "strings": {
+      "mqtt.title": "MQTTay"
+    }
+  }
+}

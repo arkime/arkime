@@ -1,0 +1,12 @@
+if (session.hartip)
+  +sectionTitle("hartip.title", "HART-IP")
+  dl.sessionDetailMeta
+    +arrayList(session.hartip, "version", "Versions", "hartip.version")
+    +arrayList(session.hartip, "messageType", "Message Types", "hartip.messageType")
+    +arrayList(session.hartip, "messageTypeName", "Message Type Names", "hartip.messageTypeName")
+    +arrayList(session.hartip, "messageId", "Message IDs", "hartip.messageId")
+    +arrayList(session.hartip, "messageIdName", "Message ID Names", "hartip.messageIdName")
+    +arrayList(session.hartip, "status", "Status Codes", "hartip.status")
+    +arrayList(session.hartip, "statusName", "Status Names", "hartip.statusName")
+    +arrayList(session.hartip, "hostType", "Host Types", "hartip.hostType")
+    +arrayList(session.hartip, "errorCode", "Error Codes", "hartip.errorCode")

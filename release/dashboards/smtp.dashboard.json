@@ -1,0 +1,265 @@
+{
+  "name": "SMTP",
+  "description": "SMTP sessions: protocols == smtp",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == smtp",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "host.email",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "SMTP sessions by host.email"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "SMTP sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "SMTP bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "email.subject",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20
+      },
+      {
+        "id": "w5",
+        "field": "email.content-type",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true
+      },
+      {
+        "id": "w6",
+        "field": "email.src",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Senders"
+      },
+      {
+        "id": "w7",
+        "field": "email.dst",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Recipients"
+      },
+      {
+        "id": "w8",
+        "field": "email.fn",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Attachments"
+      },
+      {
+        "id": "w9",
+        "field": "email.x-mailer",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Mailers"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w11",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w12",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "email.src",
+          "email.dst",
+          "email.subject",
+          "email.fn"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "SMTP": "SMTP",
+      "SMTP sessions: protocols == smtp": "SMTP-Sitzungen: protocols == smtp",
+      "Protocols": "Protokolle",
+      "SMTP sessions by host.email": "SMTP-Sitzungen nach host.email",
+      "SMTP sessions": "SMTP-Sitzungen",
+      "SMTP bytes": "SMTP-Bytes",
+      "Senders": "Absender",
+      "Recipients": "Empfänger",
+      "Attachments": "Anhänge",
+      "Mailers": "Mailer",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "SMTP": "SMTP",
+      "SMTP sessions: protocols == smtp": "Sesiones SMTP: protocols == smtp",
+      "Protocols": "Protocolos",
+      "SMTP sessions by host.email": "Sesiones SMTP por host.email",
+      "SMTP sessions": "Sesiones SMTP",
+      "SMTP bytes": "Bytes SMTP",
+      "Senders": "Remitentes",
+      "Recipients": "Destinatarios",
+      "Attachments": "Adjuntos",
+      "Mailers": "Clientes de correo",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "SMTP": "SMTP",
+      "SMTP sessions: protocols == smtp": "SMTP-seansid: protocols == smtp",
+      "Protocols": "Protokollid",
+      "SMTP sessions by host.email": "SMTP-seansid host.email järgi",
+      "SMTP sessions": "SMTP-seansid",
+      "SMTP bytes": "SMTP-baidid",
+      "Senders": "Saatjad",
+      "Recipients": "Saajad",
+      "Attachments": "Manused",
+      "Mailers": "Meiliprogrammid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "SMTP": "SMTP",
+      "SMTP sessions: protocols == smtp": "Sessions SMTP : protocols == smtp",
+      "Protocols": "Protocoles",
+      "SMTP sessions by host.email": "Sessions SMTP par host.email",
+      "SMTP sessions": "Sessions SMTP",
+      "SMTP bytes": "Octets SMTP",
+      "Senders": "Expéditeurs",
+      "Recipients": "Destinataires",
+      "Attachments": "Pièces jointes",
+      "Mailers": "Clients de messagerie",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "SMTP": "SMTP",
+      "SMTP sessions: protocols == smtp": "SMTP セッション: protocols == smtp",
+      "Protocols": "プロトコル",
+      "SMTP sessions by host.email": "host.email 別 SMTP セッション",
+      "SMTP sessions": "SMTP セッション",
+      "SMTP bytes": "SMTP バイト",
+      "Senders": "送信者",
+      "Recipients": "受信者",
+      "Attachments": "添付ファイル",
+      "Mailers": "メーラー",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "SMTP": "SMTP",
+      "SMTP sessions: protocols == smtp": "SMTP 세션: protocols == smtp",
+      "Protocols": "프로토콜",
+      "SMTP sessions by host.email": "host.email별 SMTP 세션",
+      "SMTP sessions": "SMTP 세션",
+      "SMTP bytes": "SMTP 바이트",
+      "Senders": "발신자",
+      "Recipients": "수신자",
+      "Attachments": "첨부 파일",
+      "Mailers": "메일러",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "SMTP": "SMTP",
+      "SMTP sessions: protocols == smtp": "Sessões SMTP: protocols == smtp",
+      "Protocols": "Protocolos",
+      "SMTP sessions by host.email": "Sessões SMTP por host.email",
+      "SMTP sessions": "Sessões SMTP",
+      "SMTP bytes": "Bytes SMTP",
+      "Senders": "Remetentes",
+      "Recipients": "Destinatários",
+      "Attachments": "Anexos",
+      "Mailers": "Programas de e-mail",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "SMTP": "SMTP",
+      "SMTP sessions: protocols == smtp": "SMTP 会话：protocols == smtp",
+      "Protocols": "协议",
+      "SMTP sessions by host.email": "按 host.email 的 SMTP 会话",
+      "SMTP sessions": "SMTP 会话",
+      "SMTP bytes": "SMTP 字节",
+      "Senders": "发件人",
+      "Recipients": "收件人",
+      "Attachments": "附件",
+      "Mailers": "邮件客户端",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "SMTP": "SMTPay",
+      "SMTP sessions: protocols == smtp": "SMTPay essionssay: otocolspray == smtpay",
+      "Protocols": "Otocolspray",
+      "SMTP sessions by host.email": "SMTPay essionssay byay osthay.emailway",
+      "SMTP sessions": "SMTPay essionssay",
+      "SMTP bytes": "SMTPay esbytay",
+      "Senders": "Enderssay",
+      "Recipients": "Ecipientsray",
+      "Attachments": "Attachmentsway",
+      "Mailers": "Ailersmay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
+  }
+}

@@ -1,0 +1,479 @@
+{
+  "de": {
+    "slack": {
+      "fields": {
+        "slackWebhookUrl": {
+          "help": "Incoming Webhooks sind ein einfacher Weg, Nachrichten aus externen Quellen in Slack zu posten."
+        }
+      }
+    },
+    "twilio": {
+      "fields": {
+        "accountSid": {
+          "help": "Twilio-Konto-ID"
+        },
+        "authToken": {
+          "help": "Twilio-Authentifizierungstoken"
+        },
+        "toNumber": {
+          "help": "Die Nummer, an die der Alarm gesendet wird"
+        },
+        "fromNumber": {
+          "help": "Die Nummer, von der der Alarm gesendet wird"
+        }
+      }
+    },
+    "email": {
+      "fields": {
+        "secure": {
+          "help": "Die E-Mail sicher senden"
+        },
+        "host": {
+          "help": "E-Mail-Host"
+        },
+        "port": {
+          "help": "E-Mail-Port"
+        },
+        "user": {
+          "help": "Der Benutzername des Benutzers, der die E-Mail sendet"
+        },
+        "password": {
+          "help": "Passwort des Benutzers, der die E-Mail sendet"
+        },
+        "from": {
+          "help": "Die E-Mail von dieser Adresse senden"
+        },
+        "to": {
+          "help": "Die E-Mail an diese Adresse senden"
+        },
+        "subject": {
+          "help": "Der Betreff der E-Mail (Standard: \"Parliament Alert\")"
+        }
+      }
+    }
+  },
+  "es": {
+    "slack": {
+      "fields": {
+        "slackWebhookUrl": {
+          "help": "Los Incoming Webhooks son una forma sencilla de publicar en Slack mensajes de fuentes externas."
+        }
+      }
+    },
+    "twilio": {
+      "fields": {
+        "accountSid": {
+          "help": "ID de la cuenta de Twilio"
+        },
+        "authToken": {
+          "help": "Token de autenticación de Twilio"
+        },
+        "toNumber": {
+          "help": "El número al que se envía la alerta"
+        },
+        "fromNumber": {
+          "help": "El número desde el que se envía la alerta"
+        }
+      }
+    },
+    "email": {
+      "fields": {
+        "secure": {
+          "help": "Enviar el correo de forma segura"
+        },
+        "host": {
+          "help": "Host de correo"
+        },
+        "port": {
+          "help": "Puerto de correo"
+        },
+        "user": {
+          "help": "El nombre de usuario de quien envía el correo"
+        },
+        "password": {
+          "help": "Contraseña del usuario que envía el correo"
+        },
+        "from": {
+          "help": "Enviar el correo desde esta dirección"
+        },
+        "to": {
+          "help": "Enviar el correo a esta dirección"
+        },
+        "subject": {
+          "help": "El asunto del correo (por defecto \"Parliament Alert\")"
+        }
+      }
+    }
+  },
+  "et": {
+    "slack": {
+      "fields": {
+        "slackWebhookUrl": {
+          "help": "Incoming Webhooks on lihtne viis väliste allikate sõnumite postitamiseks Slacki."
+        }
+      }
+    },
+    "twilio": {
+      "fields": {
+        "accountSid": {
+          "help": "Twilio konto ID"
+        },
+        "authToken": {
+          "help": "Twilio autentimistõend"
+        },
+        "toNumber": {
+          "help": "Number, millele hoiatus saadetakse"
+        },
+        "fromNumber": {
+          "help": "Number, millelt hoiatus saadetakse"
+        }
+      }
+    },
+    "email": {
+      "fields": {
+        "secure": {
+          "help": "Saada e-kiri turvaliselt"
+        },
+        "host": {
+          "help": "E-posti host"
+        },
+        "port": {
+          "help": "E-posti port"
+        },
+        "user": {
+          "help": "E-kirja saatva kasutaja kasutajanimi"
+        },
+        "password": {
+          "help": "E-kirja saatva kasutaja parool"
+        },
+        "from": {
+          "help": "Saada e-kiri sellelt aadressilt"
+        },
+        "to": {
+          "help": "Saada e-kiri sellele aadressile"
+        },
+        "subject": {
+          "help": "E-kirja teema (vaikimisi \"Parliament Alert\")"
+        }
+      }
+    }
+  },
+  "fr": {
+    "slack": {
+      "fields": {
+        "slackWebhookUrl": {
+          "help": "Les Incoming Webhooks sont un moyen simple de publier dans Slack des messages provenant de sources externes."
+        }
+      }
+    },
+    "twilio": {
+      "fields": {
+        "accountSid": {
+          "help": "ID du compte Twilio"
+        },
+        "authToken": {
+          "help": "Jeton d'authentification Twilio"
+        },
+        "toNumber": {
+          "help": "Le numéro auquel envoyer l'alerte"
+        },
+        "fromNumber": {
+          "help": "Le numéro depuis lequel envoyer l'alerte"
+        }
+      }
+    },
+    "email": {
+      "fields": {
+        "secure": {
+          "help": "Envoyer l'e-mail de manière sécurisée"
+        },
+        "host": {
+          "help": "Hôte de messagerie"
+        },
+        "port": {
+          "help": "Port de messagerie"
+        },
+        "user": {
+          "help": "Le nom d'utilisateur de l'expéditeur de l'e-mail"
+        },
+        "password": {
+          "help": "Mot de passe de l'expéditeur de l'e-mail"
+        },
+        "from": {
+          "help": "Envoyer l'e-mail depuis cette adresse"
+        },
+        "to": {
+          "help": "Envoyer l'e-mail à cette adresse"
+        },
+        "subject": {
+          "help": "L'objet de l'e-mail (par défaut « Parliament Alert »)"
+        }
+      }
+    }
+  },
+  "ja": {
+    "slack": {
+      "fields": {
+        "slackWebhookUrl": {
+          "help": "Incoming Webhooks は、外部ソースからのメッセージを Slack に投稿する簡単な方法です。"
+        }
+      }
+    },
+    "twilio": {
+      "fields": {
+        "accountSid": {
+          "help": "Twilio アカウント ID"
+        },
+        "authToken": {
+          "help": "Twilio 認証トークン"
+        },
+        "toNumber": {
+          "help": "アラートの送信先番号"
+        },
+        "fromNumber": {
+          "help": "アラートの送信元番号"
+        }
+      }
+    },
+    "email": {
+      "fields": {
+        "secure": {
+          "help": "メールを安全に送信する"
+        },
+        "host": {
+          "help": "メールホスト"
+        },
+        "port": {
+          "help": "メールポート"
+        },
+        "user": {
+          "help": "メールを送信するユーザーのユーザー名"
+        },
+        "password": {
+          "help": "メールを送信するユーザーのパスワード"
+        },
+        "from": {
+          "help": "このアドレスからメールを送信する"
+        },
+        "to": {
+          "help": "このアドレスにメールを送信する"
+        },
+        "subject": {
+          "help": "メールの件名 (デフォルトは \"Parliament Alert\")"
+        }
+      }
+    }
+  },
+  "ko": {
+    "slack": {
+      "fields": {
+        "slackWebhookUrl": {
+          "help": "Incoming Webhooks는 외부 소스의 메시지를 Slack에 게시하는 간단한 방법입니다."
+        }
+      }
+    },
+    "twilio": {
+      "fields": {
+        "accountSid": {
+          "help": "Twilio 계정 ID"
+        },
+        "authToken": {
+          "help": "Twilio 인증 토큰"
+        },
+        "toNumber": {
+          "help": "알림을 받을 번호"
+        },
+        "fromNumber": {
+          "help": "알림을 보내는 번호"
+        }
+      }
+    },
+    "email": {
+      "fields": {
+        "secure": {
+          "help": "이메일을 안전하게 전송"
+        },
+        "host": {
+          "help": "이메일 호스트"
+        },
+        "port": {
+          "help": "이메일 포트"
+        },
+        "user": {
+          "help": "이메일을 보내는 사용자의 사용자 이름"
+        },
+        "password": {
+          "help": "이메일을 보내는 사용자의 비밀번호"
+        },
+        "from": {
+          "help": "이 주소에서 이메일 전송"
+        },
+        "to": {
+          "help": "이 주소로 이메일 전송"
+        },
+        "subject": {
+          "help": "이메일 제목 (기본값: \"Parliament Alert\")"
+        }
+      }
+    }
+  },
+  "pt-BR": {
+    "slack": {
+      "fields": {
+        "slackWebhookUrl": {
+          "help": "Os Incoming Webhooks são uma forma simples de publicar no Slack mensagens de fontes externas."
+        }
+      }
+    },
+    "twilio": {
+      "fields": {
+        "accountSid": {
+          "help": "ID da conta Twilio"
+        },
+        "authToken": {
+          "help": "Token de autenticação do Twilio"
+        },
+        "toNumber": {
+          "help": "O número para o qual o alerta é enviado"
+        },
+        "fromNumber": {
+          "help": "O número a partir do qual o alerta é enviado"
+        }
+      }
+    },
+    "email": {
+      "fields": {
+        "secure": {
+          "help": "Enviar o e-mail com segurança"
+        },
+        "host": {
+          "help": "Host de e-mail"
+        },
+        "port": {
+          "help": "Porta de e-mail"
+        },
+        "user": {
+          "help": "O nome de usuário de quem envia o e-mail"
+        },
+        "password": {
+          "help": "Senha do usuário que envia o e-mail"
+        },
+        "from": {
+          "help": "Enviar o e-mail a partir deste endereço"
+        },
+        "to": {
+          "help": "Enviar o e-mail para este endereço"
+        },
+        "subject": {
+          "help": "O assunto do e-mail (o padrão é \"Parliament Alert\")"
+        }
+      }
+    }
+  },
+  "zh": {
+    "slack": {
+      "fields": {
+        "slackWebhookUrl": {
+          "help": "Incoming Webhooks 是将外部来源的消息发布到 Slack 的简单方式。"
+        }
+      }
+    },
+    "twilio": {
+      "fields": {
+        "accountSid": {
+          "help": "Twilio 账户 ID"
+        },
+        "authToken": {
+          "help": "Twilio 身份验证令牌"
+        },
+        "toNumber": {
+          "help": "接收告警的号码"
+        },
+        "fromNumber": {
+          "help": "发送告警的号码"
+        }
+      }
+    },
+    "email": {
+      "fields": {
+        "secure": {
+          "help": "安全地发送电子邮件"
+        },
+        "host": {
+          "help": "邮件主机"
+        },
+        "port": {
+          "help": "邮件端口"
+        },
+        "user": {
+          "help": "发送电子邮件的用户的用户名"
+        },
+        "password": {
+          "help": "发送电子邮件的用户的密码"
+        },
+        "from": {
+          "help": "从此地址发送电子邮件"
+        },
+        "to": {
+          "help": "将电子邮件发送到此地址"
+        },
+        "subject": {
+          "help": "电子邮件的主题（默认为 \"Parliament Alert\"）"
+        }
+      }
+    }
+  },
+  "x-pl": {
+    "slack": {
+      "fields": {
+        "slackWebhookUrl": {
+          "help": "Incomingway Ebhooksway areway away implesay ayway otay ostpay essagesmay omfray externalway ourcessay intoway Ackslay."
+        }
+      }
+    },
+    "twilio": {
+      "fields": {
+        "accountSid": {
+          "help": "Iliotway accountway IDway"
+        },
+        "authToken": {
+          "help": "Iliotway authenticationway okentay"
+        },
+        "toNumber": {
+          "help": "Ethay umbernay otay endsay ethay alertway otay"
+        },
+        "fromNumber": {
+          "help": "Ethay umbernay otay endsay ethay alertway omfray"
+        }
+      }
+    },
+    "email": {
+      "fields": {
+        "secure": {
+          "help": "Endsay ethay emailway ecurelysay"
+        },
+        "host": {
+          "help": "Emailway osthay"
+        },
+        "port": {
+          "help": "Emailway ortpay"
+        },
+        "user": {
+          "help": "Ethay usernameway ofway ethay userway endingsay ethay emailway"
+        },
+        "password": {
+          "help": "Asswordpay ofway ethay userway endingsay ethay emailway"
+        },
+        "from": {
+          "help": "Endsay ethay emailway omfray isthay addressway"
+        },
+        "to": {
+          "help": "Endsay ethay emailway otay isthay addressway"
+        },
+        "subject": {
+          "help": "Ethay ubjectsay ofway ethay emailway (efaultsday otay \"Arliamentpay Alertway\")"
+        }
+      }
+    }
+  }
+}

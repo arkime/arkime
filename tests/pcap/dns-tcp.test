@@ -311,6 +311,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "dns"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 342
@@ -611,6 +614,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "dns"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 258

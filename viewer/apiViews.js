@@ -112,15 +112,15 @@ class ViewAPIs {
     }
 
     if (req.body.roles !== undefined && !ArkimeUtil.isStringArray(req.body.roles)) {
-      return res.serverError(403, 'Roles field must be an array of strings');
+      return res.serverError(403, 'Roles field must be an array of strings', 'api.views.rolesMustBeArray');
     }
 
     if (req.body.editRoles !== undefined && !ArkimeUtil.isStringArray(req.body.editRoles)) {
-      return res.serverError(403, 'Edit roles field must be an array of strings');
+      return res.serverError(403, 'Edit roles field must be an array of strings', 'api.views.editRolesMustBeArray');
     }
 
     if (req.body.users !== undefined && !ArkimeUtil.isString(req.body.users, 0)) {
-      return res.serverError(403, 'Users field must be a string');
+      return res.serverError(403, 'Users field must be a string', 'api.views.usersMustBeString');
     }
 
     const user = req.settingUser;
@@ -140,7 +140,7 @@ class ViewAPIs {
 
     if (req.body.sessionsColConfig !== undefined) {
       if (typeof req.body.sessionsColConfig !== 'object' || Array.isArray(req.body.sessionsColConfig) || req.body.sessionsColConfig === null) {
-        return res.serverError(403, 'sessionsColConfig must be an object');
+        return res.serverError(403, 'sessionsColConfig must be an object', 'api.views.colConfigMustBeObject');
       }
       doc.sessionsColConfig = req.body.sessionsColConfig;
     }
@@ -206,19 +206,19 @@ class ViewAPIs {
     }
 
     if (req.body.roles !== undefined && !ArkimeUtil.isStringArray(req.body.roles)) {
-      return res.serverError(403, 'Roles field must be an array of strings');
+      return res.serverError(403, 'Roles field must be an array of strings', 'api.views.rolesMustBeArray');
     }
 
     if (req.body.editRoles !== undefined && !ArkimeUtil.isStringArray(req.body.editRoles)) {
-      return res.serverError(403, 'Edit roles field must be an array of strings');
+      return res.serverError(403, 'Edit roles field must be an array of strings', 'api.views.editRolesMustBeArray');
     }
 
     if (req.body.users !== undefined && !ArkimeUtil.isString(req.body.users, 0)) {
-      return res.serverError(403, 'Users field must be a string');
+      return res.serverError(403, 'Users field must be a string', 'api.views.usersMustBeString');
     }
 
     if (req.body.user !== undefined && !ArkimeUtil.isString(req.body.user)) {
-      return res.serverError(403, 'User field must be a string');
+      return res.serverError(403, 'User field must be a string', 'api.views.userMustBeString');
     }
 
     try {
@@ -235,7 +235,7 @@ class ViewAPIs {
 
       if (req.body.sessionsColConfig !== undefined) {
         if (typeof req.body.sessionsColConfig !== 'object' || Array.isArray(req.body.sessionsColConfig) || req.body.sessionsColConfig === null) {
-          return res.serverError(403, 'sessionsColConfig must be an object');
+          return res.serverError(403, 'sessionsColConfig must be an object', 'api.views.colConfigMustBeObject');
         }
         doc.sessionsColConfig = req.body.sessionsColConfig;
       } else if (dbViewSource.sessionsColConfig !== undefined) {

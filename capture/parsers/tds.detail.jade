@@ -1,0 +1,6 @@
+if (session.tds)
+  +sectionTitle("tds.title", "TDS")
+  dl.sessionDetailMeta
+    +arrayList(session.tds, "version", "Versions", "tds.version")
+    +arrayList(session.tds, "encryption", "Encryption", "tds.encryption")
+    +arrayList(session.tds, "instance", "Instances", "tds.instance")

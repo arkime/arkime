@@ -13,7 +13,6 @@
 #include "glib-object.h"
 #include "pcap.h"
 #include "arkime.h"
-extern ArkimePcapFileHdr_t   pcapFileHeader;
 extern ArkimeConfig_t        config;
 
 LOCAL uint64_t              dropped;
@@ -36,16 +35,19 @@ LOCAL void *tzsp_thread(gpointer UNUSED(uw))
     socket = g_socket_new(G_SOCKET_FAMILY_IPV4, G_SOCKET_TYPE_DATAGRAM, G_SOCKET_PROTOCOL_UDP, &error);
 
     if (!socket || error) {
-        CONFIGEXIT("Error creating tzsp: %s", error ? error->message : "unknown error");
+        CONFIGEXIT("Error creating tzsp: %s", arkime_gerror_message(error));
     }
 
     addr = g_inet_socket_address_new(g_inet_address_new_any(G_SOCKET_FAMILY_IPV4), tzspPort);
 
     if (!g_socket_bind(socket, addr, TRUE, &error)) {
-        CONFIGEXIT("Error binding tzsp: %s", error ? error->message : "unknown error");
+        CONFIGEXIT("Error binding tzsp: %s", arkime_gerror_message(error));
     }
 
     g_object_unref(addr);
+
+    // Timeout the receive so the loop notices config.quitting on a quiet link
+    g_socket_set_timeout(socket, 1);
 
     ArkimePacketBatch_t   batch;
     arkime_packet_batch_init(&batch);
@@ -54,7 +56,11 @@ LOCAL void *tzsp_thread(gpointer UNUSED(uw))
 
         gsize len = g_socket_receive(socket, buf, sizeof(buf), NULL, &error);
         if (error) {
-            LOG("Error: %s", error->message);
+            if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_TIMED_OUT)) {
+                g_clear_error(&error);
+                continue;
+            }
+            LOG("Error: %s", arkime_gerror_message(error));
             g_clear_error(&error);
             dropped++;
             continue;
@@ -153,5 +159,5 @@ void reader_tzsp_init(const char *UNUSED(name))
         arkime_readers_compile_bpf("TZSP", DLT_EN10MB, config.snapLen, config.bpf, &bpfp);
     }
 
-    arkime_packet_set_dltsnap(DLT_EN10MB, config.snapLen);
+    arkime_packet_set_interface(0, 0, DLT_EN10MB, config.snapLen);
 }

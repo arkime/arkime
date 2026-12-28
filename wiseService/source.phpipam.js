@@ -1,6 +1,10 @@
 /******************************************************************************/
 /* source.phpipam.js  -- WISE source for phpIPAM IP address management
  *
+ * Copyright Yahoo Inc.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
  * Enriches IPs with hostname, subnet, VLAN, and VRF data from phpIPAM.
  *
  * Lookup behaviour:
@@ -34,6 +38,7 @@
 
 const WISESource = require('./wiseSource.js');
 const axios = require('axios');
+const net = require('net');
 const iptrie = require('arkime-iptrie');
 const ArkimeUtil = require('../common/arkimeUtil');
 
@@ -70,7 +75,7 @@ class PHPIPAMSource extends WISESource {
     }
 
     // Normalise base URL – strip trailing slash
-    this.url = this.url.replace(/\/+$/, '');
+    this.url = ArkimeUtil.removeTrailingSlashes(this.url);
 
     // ---- Field definitions -------------------------------------------------
     // Base fields: used by WISE when encoding results. The capture plugin
@@ -213,6 +218,11 @@ class PHPIPAMSource extends WISESource {
   // -------------------------------------------------------------------------
 
   async apiGet (path) {
+    // A . or .. segment would move the request to another api path
+    if (path.split('/').some(seg => /^(\.|%2e){1,2}$/i.test(seg))) {
+      throw new Error(`Refusing dot segment in ${path}`);
+    }
+
     // Ensure we have a session token if needed
     if (this.useSessionAuth && !this.sessionToken) {
       const ok = await this.authenticate();
@@ -427,6 +437,11 @@ class PHPIPAMSource extends WISESource {
   // -------------------------------------------------------------------------
 
   async getIp (ip, cb) {
+    // Only single ips, anything else could change the live lookup's api path
+    if (!net.isIP(ip)) {
+      return cb(null, undefined);
+    }
+
     try {
       if (this.preloadAddresses) {
         // -----------------------------------------------------------------
@@ -490,17 +505,17 @@ exports.initSource = function (api) {
     link: 'https://phpipam.net/api/api-documentation/',
     types: ['ip'],
     fields: [
-      { name: 'url', required: true, help: 'phpIPAM base URL, e.g. https://ipam.example.com' },
+      { name: 'url', kind: 'url', required: true, help: 'phpIPAM base URL, e.g. https://ipam.example.com' },
       { name: 'appId', required: true, help: 'phpIPAM Application ID' },
       { name: 'appCode', required: true, password: true, help: 'phpIPAM Application Security Code (used as static token for App Code auth)' },
-      { name: 'verifyTLS', required: false, help: 'Set false to disable TLS certificate verification (for self-signed/internal certs). Default true.' },
+      { name: 'verifyTLS', kind: 'tls', required: false, help: 'Set false to disable TLS certificate verification (for self-signed/internal certs). Default true.' },
       { name: 'useSessionAuth', required: false, help: 'Set true to use user-token auth (POST /user/ to get session token). Default false.' },
       { name: 'username', required: false, help: 'Username for useSessionAuth=true. Defaults to appId.' },
       { name: 'password', required: false, password: true, help: 'Password for useSessionAuth=true. Defaults to appCode.' },
       { name: 'preloadAddresses', required: false, help: 'Bulk-load all registered addresses per subnet at startup/reload (default true). Set false to do live per-IP lookups instead.' },
       { name: 'addrConcurrency', required: false, help: 'Max parallel subnet address-fetch requests during preload. Default 10.' },
       { name: 'reload', required: false, help: 'Minutes between full cache refresh. Default 60.' },
-      { name: 'searchUrl', required: false, help: 'Override the base URL for right-click search actions. Default: <phpIPAM base>/tools/search/. Example: https://arkime.example.com/?tab=ipam&goto=/ipam/tools/search/' }
+      { name: 'searchUrl', kind: 'url', required: false, help: 'Override the base URL for right-click search actions. Default: <phpIPAM base>/tools/search/. Example: https://arkime.example.com/?tab=ipam&goto=/ipam/tools/search/' }
     ]
   });
 

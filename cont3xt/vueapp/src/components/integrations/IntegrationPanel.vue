@@ -15,7 +15,7 @@ SPDX-License-Identifier: Apache-2.0
       <div
         role="button"
         @click="toggleSidebar"
-        class="sidebar-btn py-1 pr-1 mt-2 cursor-pointer">
+        class="sidebar-btn py-1 pe-1 mt-2 cursor-pointer">
         <v-icon icon="mdi-chevron-right" />
       </div>
     </div>
@@ -27,21 +27,20 @@ SPDX-License-Identifier: Apache-2.0
         <div
           v-if="sidebarOpen"
           style="width: 250px;"
-          class="d-flex flex-column justify-space-between h-100 pa-1 integration-panel bg-integration-panel">
+          class="d-flex flex-column justify-space-between h-100 pa-1 integration-panel">
           <div class="pa-1 d-flex flex-column h-100">
             <!-- header/toggle open -->
             <div class="d-flex flex-row justify-space-between">
               <h4>
-                Integrations
+                {{ $t('cont3xt.settings.integrations') }}
               </h4>
               <v-btn
                 size="small"
                 tabindex="-1"
                 variant="text"
                 color="primary"
-                class="bg-integration-panel"
                 @click="toggleSidebar"
-                title="Toggle integration panel visibility">
+                :title="$t('cont3xt.card.togglePanel')">
                 <v-icon :icon="sidebarKeepOpen ? 'mdi-chevron-left' : 'mdi-chevron-right'" />
               </v-btn>
             </div> <!-- /header/toggle open -->
@@ -55,7 +54,7 @@ SPDX-License-Identifier: Apache-2.0
                 tabindex="-1"
                 color="success"
                 @click="$emit('create-view')"
-                v-tooltip:top="'Save these integrations as a view'">
+                v-tooltip:top="$t('cont3xt.card.saveAsView')">
                 <v-icon icon="mdi-plus-circle" />
               </v-btn>
             </div>
@@ -68,7 +67,7 @@ SPDX-License-Identifier: Apache-2.0
                 :indeterminate="indeterminate"
                 :model-value="allSelected">
                 <template #label>
-                  <strong>Select All</strong>
+                  <strong>{{ $t('common.selectAll') }}</strong>
                 </template>
               </v-checkbox>
               <template
@@ -86,7 +85,7 @@ SPDX-License-Identifier: Apache-2.0
                 :indeterminate="indeterminate"
                 :model-value="allSelected">
                 <template #label>
-                  <strong>Select All</strong>
+                  <strong>{{ $t('common.selectAll') }}</strong>
                 </template>
               </v-checkbox>
               <!-- /select integrations -->
@@ -95,7 +94,7 @@ SPDX-License-Identifier: Apache-2.0
             <v-text-field
               variant="outlined"
               class="small-input mt-2"
-              label="Hover Delay"
+              :label="$t('cont3xt.card.hoverDelay')"
               v-model="hoverDelay"
               type="number"
               step="100">
@@ -103,7 +102,6 @@ SPDX-License-Identifier: Apache-2.0
                 ms
               </template>
             </v-text-field>
-          <!-- </b-sidebar> -->
           </div>
         </div>
       </transition>
@@ -243,6 +241,7 @@ export default {
 }
 
 .integration-panel {
+  background-color: rgb(var(--v-theme-surface-panel));
   box-shadow: 4px 0px 5px 0px rgba(0,0,0,0.1);
 }
 

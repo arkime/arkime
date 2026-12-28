@@ -153,7 +153,8 @@ class SimpleSource extends WISESource {
 
     this.simpleSourceLoad((err, body) => {
       if (err) {
-        console.log('ERROR loading', this.section, err);
+        // Not err itself, one from axios has the request with its password and headers
+        console.log('ERROR loading', this.section, err?.message ?? err);
         return;
       }
 

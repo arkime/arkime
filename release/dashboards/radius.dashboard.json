@@ -1,0 +1,285 @@
+{
+  "name": "RADIUS",
+  "description": "RADIUS sessions: protocols == radius",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == radius",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "radius.msgType",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "RADIUS sessions by radius.msgType"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "RADIUS sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "RADIUS bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "radius.user",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Users"
+      },
+      {
+        "id": "w5",
+        "field": "radius.msgType",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Message types"
+      },
+      {
+        "id": "w6",
+        "field": "radius.nasIp",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "NAS IPs"
+      },
+      {
+        "id": "w7",
+        "field": "radius.framed-ip",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Framed IPs"
+      },
+      {
+        "id": "w8",
+        "field": "radius.mac",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Client MACs"
+      },
+      {
+        "id": "w9",
+        "field": "radius.endpoint-ip",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Endpoint IPs"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w11",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w12",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "radius.user",
+          "radius.msgType",
+          "radius.nasIp",
+          "radius.framed-ip"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "RADIUS": "RADIUS",
+      "RADIUS sessions: protocols == radius": "RADIUS-Sitzungen: protocols == radius",
+      "Protocols": "Protokolle",
+      "RADIUS sessions by radius.msgType": "RADIUS-Sitzungen nach radius.msgType",
+      "RADIUS sessions": "RADIUS-Sitzungen",
+      "RADIUS bytes": "RADIUS-Bytes",
+      "Users": "Benutzer",
+      "Message types": "Nachrichtentypen",
+      "NAS IPs": "NAS-IPs",
+      "Framed IPs": "Framed-IPs",
+      "Client MACs": "Client-MACs",
+      "Endpoint IPs": "Endpunkt-IPs",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "RADIUS": "RADIUS",
+      "RADIUS sessions: protocols == radius": "Sesiones RADIUS: protocols == radius",
+      "Protocols": "Protocolos",
+      "RADIUS sessions by radius.msgType": "Sesiones RADIUS por radius.msgType",
+      "RADIUS sessions": "Sesiones RADIUS",
+      "RADIUS bytes": "Bytes RADIUS",
+      "Users": "Usuarios",
+      "Message types": "Tipos de mensaje",
+      "NAS IPs": "IPs de NAS",
+      "Framed IPs": "IPs Framed",
+      "Client MACs": "MACs de cliente",
+      "Endpoint IPs": "IPs de extremo",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "RADIUS": "RADIUS",
+      "RADIUS sessions: protocols == radius": "RADIUS-seansid: protocols == radius",
+      "Protocols": "Protokollid",
+      "RADIUS sessions by radius.msgType": "RADIUS-seansid radius.msgType järgi",
+      "RADIUS sessions": "RADIUS-seansid",
+      "RADIUS bytes": "RADIUS-baidid",
+      "Users": "Kasutajad",
+      "Message types": "Sõnumitüübid",
+      "NAS IPs": "NAS-i IP-d",
+      "Framed IPs": "Framed IP-d",
+      "Client MACs": "Kliendi MAC-id",
+      "Endpoint IPs": "Otspunktide IP-d",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "RADIUS": "RADIUS",
+      "RADIUS sessions: protocols == radius": "Sessions RADIUS : protocols == radius",
+      "Protocols": "Protocoles",
+      "RADIUS sessions by radius.msgType": "Sessions RADIUS par radius.msgType",
+      "RADIUS sessions": "Sessions RADIUS",
+      "RADIUS bytes": "Octets RADIUS",
+      "Users": "Utilisateurs",
+      "Message types": "Types de message",
+      "NAS IPs": "IP des NAS",
+      "Framed IPs": "IP Framed",
+      "Client MACs": "MAC des clients",
+      "Endpoint IPs": "IP des terminaux",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "RADIUS": "RADIUS",
+      "RADIUS sessions: protocols == radius": "RADIUS セッション: protocols == radius",
+      "Protocols": "プロトコル",
+      "RADIUS sessions by radius.msgType": "radius.msgType 別 RADIUS セッション",
+      "RADIUS sessions": "RADIUS セッション",
+      "RADIUS bytes": "RADIUS バイト",
+      "Users": "ユーザー",
+      "Message types": "メッセージタイプ",
+      "NAS IPs": "NAS IP",
+      "Framed IPs": "Framed IP",
+      "Client MACs": "クライアント MAC",
+      "Endpoint IPs": "エンドポイント IP",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "RADIUS": "RADIUS",
+      "RADIUS sessions: protocols == radius": "RADIUS 세션: protocols == radius",
+      "Protocols": "프로토콜",
+      "RADIUS sessions by radius.msgType": "radius.msgType별 RADIUS 세션",
+      "RADIUS sessions": "RADIUS 세션",
+      "RADIUS bytes": "RADIUS 바이트",
+      "Users": "사용자",
+      "Message types": "메시지 유형",
+      "NAS IPs": "NAS IP",
+      "Framed IPs": "Framed IP",
+      "Client MACs": "클라이언트 MAC",
+      "Endpoint IPs": "엔드포인트 IP",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "RADIUS": "RADIUS",
+      "RADIUS sessions: protocols == radius": "Sessões RADIUS: protocols == radius",
+      "Protocols": "Protocolos",
+      "RADIUS sessions by radius.msgType": "Sessões RADIUS por radius.msgType",
+      "RADIUS sessions": "Sessões RADIUS",
+      "RADIUS bytes": "Bytes RADIUS",
+      "Users": "Usuários",
+      "Message types": "Tipos de mensagem",
+      "NAS IPs": "IPs de NAS",
+      "Framed IPs": "IPs Framed",
+      "Client MACs": "MACs de cliente",
+      "Endpoint IPs": "IPs de endpoint",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "RADIUS": "RADIUS",
+      "RADIUS sessions: protocols == radius": "RADIUS 会话：protocols == radius",
+      "Protocols": "协议",
+      "RADIUS sessions by radius.msgType": "按 radius.msgType 的 RADIUS 会话",
+      "RADIUS sessions": "RADIUS 会话",
+      "RADIUS bytes": "RADIUS 字节",
+      "Users": "用户",
+      "Message types": "消息类型",
+      "NAS IPs": "NAS IP",
+      "Framed IPs": "Framed IP",
+      "Client MACs": "客户端 MAC",
+      "Endpoint IPs": "端点 IP",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "RADIUS": "ADIUSray",
+      "RADIUS sessions: protocols == radius": "ADIUSray essionssay: otocolspray == adiusray",
+      "Protocols": "Otocolspray",
+      "RADIUS sessions by radius.msgType": "ADIUSray essionssay byay adiusray.emsgtypay",
+      "RADIUS sessions": "ADIUSray essionssay",
+      "RADIUS bytes": "ADIUSray esbytay",
+      "Users": "Usersway",
+      "Message types": "Essagemay estypay",
+      "NAS IPs": "ASnay IPsway",
+      "Framed IPs": "Amedfray IPsway",
+      "Client MACs": "Ientclay ACsmay",
+      "Endpoint IPs": "Endpointway IPsway",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
+  }
+}

@@ -155,6 +155,9 @@ LOCAL int opcua_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, 
             opcua_parse_hel(session, p, msgLen);
         else if (p[0] == 'O' && p[3] == 'F')
             opcua_parse_opn(session, p, msgLen);
+        else if ((p[0] == 'A' && p[3] == 'F' && msgLen >= OPCUA_HEADER_LEN + 20) ||
+                 (p[0] == 'E' && p[3] == 'F' && msgLen >= OPCUA_HEADER_LEN + 8))
+            arkime_session_confirm_protocol(session, "opcua"); /* ACK or ERR from the server */
 
         arkime_parser_buf_del(info, which, msgLen);
         info->state[which]++;

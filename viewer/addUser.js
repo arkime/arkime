@@ -29,11 +29,17 @@ function help (msg) {
   console.log('  --admin                   Has admin privileges');
   console.log('  --apionly                 Can only use api, not web pages');
   console.log('  --createOnly              Only create the user if it doesn\'t exist');
+  console.log('  --disableCron             Cannot use periodic queries, the ones they own do not run');
+  console.log('  --no-disableCron          Can use periodic queries');
   console.log('  --disablePcapDownload     The user can see the pcap but not download it');
   console.log('  --no-disablePcapDownload  The user can download the pcap');
   console.log('  --email                   Can do email searches');
   console.log('  --no-email                Cannot do email searches');
   console.log('  --expression <expr>       Forced user expression');
+  console.log('  --hideDetections          Hide the detections page from this user');
+  console.log('  --no-hideDetections       Show the detections page to this user');
+  console.log('  --hideFeatherprint        Hide the featherprint page from this user');
+  console.log('  --no-hideFeatherprint     Show the featherprint page to this user');
   console.log('  --hideFiles               Hide the files page from this user');
   console.log('  --no-hideFiles            Show the files page to this user');
   console.log('  --hidePcap                Hide the pcap from this user, only metadata is shown');
@@ -154,6 +160,22 @@ function mainWithPassword (password) {
       i++;
       break;
 
+    case '--hideDetections':
+      nuser.hideDetections = true;
+      break;
+
+    case '--no-hideDetections':
+      nuser.hideDetections = false;
+      break;
+
+    case '--hideFeatherprint':
+      nuser.hideFeatherprint = true;
+      break;
+
+    case '--no-hideFeatherprint':
+      nuser.hideFeatherprint = false;
+      break;
+
     case '--hideFiles':
       nuser.hideFiles = true;
       break;
@@ -184,6 +206,14 @@ function mainWithPassword (password) {
 
     case '--no-disablePcapDownload':
       nuser.disablePcapDownload = false;
+      break;
+
+    case '--disableCron':
+      nuser.disableCron = true;
+      break;
+
+    case '--no-disableCron':
+      nuser.disableCron = false;
       break;
 
     case '--timeLimit':
@@ -234,35 +264,35 @@ async function premain () {
   await Config.initialize({ initAuth: true });
 
   if (Config.nodeName() === 'cont3xt') {
-    const usersUrl = Config.get('usersUrl');
-    const usersEs = Config.getArray('usersElasticsearch', Config.get('elasticsearch', 'http://localhost:9200'));
+    const usersEs = ArkimeConfig.usersDbUrls() ?? ArkimeConfig.dbUrls();
     User.initialize({
-      insecure: ArkimeConfig.isInsecure([usersUrl, usersEs]),
+      insecure: ArkimeConfig.isInsecure([usersEs]),
       requestTimeout: Config.get('elasticsearchTimeout', 300),
-      url: usersUrl,
       node: usersEs,
       caTrustFile: Config.get('caTrustFile'),
       clientKey: Config.get('esClientKey'),
       clientCert: Config.get('esClientCert'),
       clientKeyPass: Config.get('esClientKeyPass'),
-      prefix: Config.get('usersPrefix'),
+      prefix: ArkimeConfig.usersPrefix(),
       apiKey: Config.get('usersElasticsearchAPIKey'),
       basicAuth: Config.get('usersElasticsearchBasicAuth', Config.get('elasticsearchBasicAuth')),
       noUsersCheck: true
     });
     main();
   } else {
-    const escInfo = Config.getArray('elasticsearch', 'http://localhost:9200');
+    const escInfo = ArkimeConfig.sessionsEsUrls();
     await Db.initialize({
       host: escInfo,
-      prefix: Config.get('prefix', 'arkime_'),
+      prefix: ArkimeConfig.sessionsDbPrefix(),
+      clusterPrefix: ArkimeConfig.dbPrefix(),
       esClientKey: Config.get('esClientKey', null),
       esClientCert: Config.get('esClientCert', null),
       esClientKeyPass: Config.get('esClientKeyPass', null),
-      insecure: ArkimeConfig.isInsecure([escInfo, Config.getArray('usersElasticsearch')]),
+      insecure: ArkimeConfig.insecure,
       caTrustFile: Config.getFull(Config.nodeName(), 'caTrustFile'),
-      usersHost: Config.getArray('usersElasticsearch'),
-      usersPrefix: Config.get('usersPrefix'),
+      usersHost: ArkimeConfig.usersDbUrls(),
+      usersFallbackHost: ArkimeConfig.dbUrls(),
+      usersPrefix: ArkimeConfig.usersPrefix(),
       esApiKey: Config.get('elasticsearchAPIKey', null),
       usersEsApiKey: Config.get('usersElasticsearchAPIKey', null),
       esBasicAuth: Config.get('elasticsearchBasicAuth', null),

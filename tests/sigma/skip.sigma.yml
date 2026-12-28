@@ -1,0 +1,88 @@
+# Copyright Andy Wick
+# SPDX-License-Identifier: Apache-2.0
+#
+# Sigma rules detections.t expects capture to skip, and one that shows the conversions
+title: Endpoint process
+logsource:
+    product: windows
+    category: process_creation
+detection:
+    selection:
+        Image|endswith: '\cmd.exe'
+    condition: selection
+---
+title: Unmapped field
+logsource:
+    category: proxy
+detection:
+    selection:
+        cs-cookie|contains: 'session'
+    condition: selection
+---
+title: Aggregation
+logsource:
+    category: proxy
+detection:
+    selection:
+        cs-host: 'a'
+    condition: selection | count() > 5
+---
+title: Keywords
+logsource:
+    category: proxy
+detection:
+    keywords:
+        - 'evil'
+    condition: keywords
+---
+title: Conversions
+logsource:
+    category: webserver
+detection:
+    b64:
+        cs-uri-query|base64offset|contains: 'whoami'
+    re:
+        cs-uri-query|re|i: '/etc/passwd$'
+    wild:
+        cs-user-agent: 'Mozilla?5.0*'
+    cased:
+        cs-method|cased: 'POST'
+    nulls:
+        cs-referer: null
+    ips:
+        c-ip|cidr: 10.0.0.0/8
+    num:
+        sc-status|gte: 500
+    hostre:
+        cs-host|re|i: '^www\.'
+    lit:
+        cs-uri-stem|contains|all:
+            - '\*'
+            - '"q"'
+    _ignored:
+        c-ip|exists: true
+    condition: 1 of them and not _ignored
+---
+title: Expand
+logsource:
+    category: firewall
+detection:
+    inside:
+        dst_ip|expand: '%capnetsnever%'
+    condition: inside
+---
+title: Expand string
+logsource:
+    category: proxy
+detection:
+    selection:
+        cs-host|expand: '%hosts%'
+    condition: selection
+---
+title: Dollar brace
+logsource:
+    category: proxy
+detection:
+    selection:
+        c-useragent: '${env:path}'
+    condition: selection

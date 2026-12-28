@@ -136,7 +136,7 @@ class ThreatFoxIntegration extends Integration {
       return result.data;
     } catch (err) {
       if (Integration.debug <= 1 && err?.response?.status === 404) { return null; }
-      console.log(this.name, body, err);
+      this.logError(body, err);
       return null;
     }
   }

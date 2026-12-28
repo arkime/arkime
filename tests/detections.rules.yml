@@ -1,0 +1,13 @@
+version: 1
+rules:
+  - name: "Redirect from a web server"
+    when: "beforeFinalSave"
+    fields:
+      http.statuscode: 301
+    detect:
+      id: test.redirect
+      severity: medium
+      category: policy-violation
+      ruleset: test
+      scope: dst
+      message: "A web server answered with a redirect"

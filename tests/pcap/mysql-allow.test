@@ -83,6 +83,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "mysql"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 185

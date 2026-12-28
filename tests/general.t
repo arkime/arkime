@@ -1,4 +1,4 @@
-use Test::More tests => 746;
+use Test::More tests => 767;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -29,6 +29,19 @@ my $pwd = "*/pcap";
     countTest(5, "date=-1&expression=file=$pwd/bt-*.pcap");
     countTest(5, "date=-1&expression=file=/.*\\/bt-.*.pcap/");
     errTest("date=-1&expression=file=[$pwd/bt-udp.pcap,$pwd/bt-tcp.pcap]");
+
+# A wildcard or regex file is every file it matches, it used to be just the 10 newest
+    my $smtpFiles = 0;
+    my $smtpSessions = 0;
+    foreach my $file (@{viewerGet("/api/files?length=1000")->{data}}) {
+        next if ($file->{name} !~ m|/pcap/(smtp[^/]*\.pcap)$|);
+        $smtpFiles++;
+        $smtpSessions += viewerGet("/api/sessions?date=-1&length=1&expression=" . uri_escape("file == $pwd/$1"))->{recordsFiltered};
+    }
+    cmp_ok($smtpFiles, '>', 10, "more than 10 smtp pcap files");
+    cmp_ok($smtpSessions, '>', 10, "the smtp pcap files have sessions");
+    is(viewerGet("/api/sessions?date=-1&length=1&expression=" . uri_escape("file == $pwd/smtp*.pcap"))->{recordsFiltered}, $smtpSessions, "wildcard file matches the sessions of every smtp file");
+    is(viewerGet("/api/sessions?date=-1&length=1&expression=" . uri_escape("file == /.*\\/pcap\\/smtp.*\\.pcap/"))->{recordsFiltered}, $smtpSessions, "regex file matches the sessions of every smtp file");
     countTest(2, "date=-1&expression=file=$pwd/dns-tcp.pcap");
     countTest(4, "date=-1&expression=" . uri_escape("(file=$pwd/bt-udp.pcap||file=$pwd/smtp-starttls.pcap)"));
 # node tests
@@ -204,6 +217,16 @@ my $pwd = "*/pcap";
     countTest(3, "date=-1&expression=" . uri_escape("(file=$pwd/sctp-www.pcap||file=$pwd/bt-tcp.pcap)&&ip.protocol=132"));
     countTest(3, "date=-1&expression=" . uri_escape("(file=$pwd/sctp-www.pcap||file=$pwd/bt-tcp.pcap)&&ip.protocol=sctp"));
     countTest(24, "date=-1&expression=" . uri_escape("(file=$pwd/wireshark-esp.pcap||file=$pwd/bt-tcp.pcap)&&ip.protocol=esp"));
+    countTest(2, "date=-1&expression=" . uri_escape("file=$pwd/cloudshark-arp.pcap&&ip.protocol=not-ip"));
+    countTest(1, "date=-1&expression=" . uri_escape("file=$pwd/cloudshark-arp.pcap&&ip.protocol!=not-ip"));
+    countTest(3, "date=-1&expression=" . uri_escape("file=$pwd/cloudshark-arp.pcap&&ip.protocol=[not-ip,icmp]"));
+
+# ethertype
+    my $json = countTest(2, "date=-1&fields=ethertype&expression=" . uri_escape("file=$pwd/cloudshark-arp.pcap&&ethertype=2054"));
+    is($json->{data}->[0]->{ethertype}, 2054, "ethertype is a single value");
+    countTest(2, "date=-1&expression=" . uri_escape("file=$pwd/cloudshark-arp.pcap&&ethertype=arp"));
+    countTest(3, "date=-1&expression=" . uri_escape("file=$pwd/cloudshark-arp.pcap&&ethertype=[arp,ipv4]"));
+
 # IP:Port tests
     countTest(1, "date=-1&expression=" . uri_escape("file=$pwd/bt-udp.pcap&&ip.src=10.0.0.2:50759"));
     countTest(1, "date=-1&expression=" . uri_escape("file=$pwd/bt-udp.pcap&&ip.src=10.0.0:50759"));
@@ -421,20 +444,20 @@ if (0) {
 
 #gre
     countTest(6, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-sample.pcap)&&outerip.src==172.27.1.66"));
-    countTest(5, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-sample.pcap)&&outerip.dst==172.27.1.66"));
+    countTest(0, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-sample.pcap)&&outerip.dst==172.27.1.66"));
 
-    countTest(5, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-sample.pcap)&&outerip.src==66.59.109.137"));
+    countTest(0, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-sample.pcap)&&outerip.src==66.59.109.137"));
     countTest(6, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-sample.pcap)&&outerip.dst==66.59.109.137"));
 
-    countTest(5, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-sample.pcap)&&outerip.src.cnt==2"));
-    countTest(1, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-sample.pcap)&&outerip.src.cnt==1"));
+    countTest(0, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-sample.pcap)&&outerip.src.cnt==2"));
+    countTest(6, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-sample.pcap)&&outerip.src.cnt==1"));
     countTest(6, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-sample.pcap)&&outerip.src.rir==ARIN"));
 
     countTest(1, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-erspan-vxlan.pcap)&&outerip.src.rir==ARIN"));
     countTest(1, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-erspan-vxlan.pcap)&&outerip.src==172.16.27.131"));
     countTest(1, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-erspan-vxlan.pcap)&&outerip.dst==172.16.27.121"));
-    countTest(1, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-erspan-vxlan.pcap)&&outermac.dst==ee:ee:ee:ee:ee:e1"));
-    countTest(1, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-erspan-vxlan.pcap)&&outermac.src==ff:dd:ff:ff:ff:f1"));
+    countTest(1, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-erspan-vxlan.pcap)&&outermac.src==ee:ee:ee:ee:ee:e1"));
+    countTest(1, "date=-1&expression=" . uri_escape("(file=$pwd/dns-flags0110.pcap||file=$pwd/gre-erspan-vxlan.pcap)&&outermac.dst==ff:dd:ff:ff:ff:f1"));
 
 #tcpflags
     countTest(9, "date=-1&expression=" . uri_escape("(file=$pwd/socks-http-pass.pcap||file=$pwd/gre-sample.pcap)"));
@@ -450,6 +473,9 @@ if (0) {
     countTest(3, "date=-1&expression=" . uri_escape("(file=$pwd/socks-http-pass.pcap||file=$pwd/gre-sample.pcap)&&tcpflags.cwr==0"));
     countTest(1, "date=-1&expression=" . uri_escape("(file=$pwd/socks-http-pass.pcap||file=$pwd/gre-sample.pcap)&&tcpflags.cwr==1"));
     countTest(4, "date=-1&expression=" . uri_escape("(file=$pwd/socks-http-pass.pcap||file=$pwd/gre-sample.pcap)&&tcpflags.ae==0"));
+    # zero receive windows each way, not counting RSTs
+    countTest(1, "date=-1&expression=" . uri_escape("file=$pwd/wireshark-retrans.pcap&&tcpflags.dstZero==4"));
+    countTest(1, "date=-1&expression=" . uri_escape("file=$pwd/tcpseq_synthetic.pcap&&tcpflags.srcZero>0"));
 
 # Check startTime parsing
     countTest(3, "startTime=0&stopTime=1387258118&expression=" . uri_escape("file=$pwd/bt-udp.pcap"));

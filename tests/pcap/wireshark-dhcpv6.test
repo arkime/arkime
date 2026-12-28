@@ -104,6 +104,14 @@
       "100874"
      ],
      "idCnt" : 1,
+     "leaseTime" : [
+      7200
+     ],
+     "leaseTimeCnt" : 1,
+     "prefix" : [
+      "2001:0:0:fe00::/64"
+     ],
+     "prefixCnt" : 1,
      "type" : [
       "ADVERTISE",
       "SOLICIT"
@@ -146,6 +154,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "dhcpv6"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 85
@@ -371,6 +382,14 @@
       "49174e"
      ],
      "idCnt" : 1,
+     "leaseTime" : [
+      7200
+     ],
+     "leaseTimeCnt" : 1,
+     "prefix" : [
+      "2001:0:0:fe00::/64"
+     ],
+     "prefixCnt" : 1,
      "type" : [
       "REPLY",
       "REQUEST"
@@ -413,6 +432,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "dhcpv6"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 85
@@ -507,6 +529,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "dhcpv6"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 63

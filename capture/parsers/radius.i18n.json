@@ -1,0 +1,372 @@
+{
+  "en": {
+    "groups": {
+      "radius": "RADIUS"
+    },
+    "fields": {
+      "radius.endpoint-ip": {
+        "name": "Endpoint IP"
+      },
+      "radius.framed-ip": {
+        "name": "Framed IP"
+      },
+      "radius.mac": {
+        "name": "MAC"
+      },
+      "radius.msgType": {
+        "name": "Msg Type"
+      },
+      "radius.nasIp": {
+        "name": "NAS IP"
+      },
+      "radius.nasPort": {
+        "name": "NAS Port"
+      },
+      "radius.user": {
+        "name": "User"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "radius": "RADIUS"
+    },
+    "fields": {
+      "radius.endpoint-ip": {
+        "name": "Endpunkt-IP",
+        "help": "RADIUS-Endpunkt-IP-Adressen der Sitzung"
+      },
+      "radius.framed-ip": {
+        "name": "Framed-IP",
+        "help": "RADIUS-Framed-IP-Adressen der Sitzung"
+      },
+      "radius.mac": {
+        "name": "MAC",
+        "help": "RADIUS-MAC"
+      },
+      "radius.msgType": {
+        "name": "Nachrichtentyp",
+        "help": "RADIUS-Nachrichtentyp"
+      },
+      "radius.nasIp": {
+        "name": "NAS-IP",
+        "help": "RADIUS-NAS-IP-Adresse"
+      },
+      "radius.nasPort": {
+        "name": "NAS-Port",
+        "help": "RADIUS-NAS-Port"
+      },
+      "radius.user": {
+        "name": "Benutzer",
+        "help": "RADIUS-Benutzer"
+      }
+    },
+    "strings": {
+      "radius.title": "RADIUS"
+    }
+  },
+  "es": {
+    "groups": {
+      "radius": "RADIUS"
+    },
+    "fields": {
+      "radius.endpoint-ip": {
+        "name": "IP del extremo",
+        "help": "Direcciones IP del extremo RADIUS de la sesión"
+      },
+      "radius.framed-ip": {
+        "name": "Framed IP",
+        "help": "Direcciones Framed IP de RADIUS de la sesión"
+      },
+      "radius.mac": {
+        "name": "MAC",
+        "help": "MAC de RADIUS"
+      },
+      "radius.msgType": {
+        "name": "Tipo de mensaje",
+        "help": "Tipo de mensaje RADIUS"
+      },
+      "radius.nasIp": {
+        "name": "IP del NAS",
+        "help": "Dirección IP del NAS de RADIUS"
+      },
+      "radius.nasPort": {
+        "name": "Puerto del NAS",
+        "help": "Puerto del NAS de RADIUS"
+      },
+      "radius.user": {
+        "name": "Usuario",
+        "help": "Usuario de RADIUS"
+      }
+    },
+    "strings": {
+      "radius.title": "RADIUS"
+    }
+  },
+  "et": {
+    "groups": {
+      "radius": "RADIUS"
+    },
+    "fields": {
+      "radius.endpoint-ip": {
+        "name": "Lõpp-punkti IP",
+        "help": "Seansi RADIUS lõpp-punktide IP-aadressid"
+      },
+      "radius.framed-ip": {
+        "name": "Framed IP",
+        "help": "Seansi RADIUS framed IP-aadressid"
+      },
+      "radius.mac": {
+        "name": "MAC",
+        "help": "RADIUS MAC"
+      },
+      "radius.msgType": {
+        "name": "Sõnumi tüüp",
+        "help": "RADIUS sõnumi tüüp"
+      },
+      "radius.nasIp": {
+        "name": "NAS IP",
+        "help": "RADIUS NAS IP-aadress"
+      },
+      "radius.nasPort": {
+        "name": "NAS port",
+        "help": "RADIUS NAS port"
+      },
+      "radius.user": {
+        "name": "Kasutaja",
+        "help": "RADIUS kasutaja"
+      }
+    },
+    "strings": {
+      "radius.title": "RADIUS"
+    }
+  },
+  "fr": {
+    "groups": {
+      "radius": "RADIUS"
+    },
+    "fields": {
+      "radius.endpoint-ip": {
+        "name": "IP du point de terminaison",
+        "help": "Adresses IP des points de terminaison RADIUS pour la session"
+      },
+      "radius.framed-ip": {
+        "name": "IP Framed",
+        "help": "Adresses IP Framed RADIUS pour la session"
+      },
+      "radius.mac": {
+        "name": "MAC",
+        "help": "MAC RADIUS"
+      },
+      "radius.msgType": {
+        "name": "Type de msg",
+        "help": "Type de message RADIUS"
+      },
+      "radius.nasIp": {
+        "name": "IP NAS",
+        "help": "Adresse IP NAS RADIUS"
+      },
+      "radius.nasPort": {
+        "name": "Port NAS",
+        "help": "Port NAS RADIUS"
+      },
+      "radius.user": {
+        "name": "Utilisateur",
+        "help": "Utilisateur RADIUS"
+      }
+    },
+    "strings": {
+      "radius.title": "RADIUS"
+    }
+  },
+  "ja": {
+    "groups": {
+      "radius": "RADIUS"
+    },
+    "fields": {
+      "radius.endpoint-ip": {
+        "name": "エンドポイント IP",
+        "help": "セッションの RADIUS エンドポイント IP アドレス"
+      },
+      "radius.framed-ip": {
+        "name": "Framed IP",
+        "help": "セッションの RADIUS Framed IP アドレス"
+      },
+      "radius.mac": {
+        "name": "MAC",
+        "help": "RADIUS MAC"
+      },
+      "radius.msgType": {
+        "name": "メッセージタイプ",
+        "help": "RADIUS メッセージタイプ"
+      },
+      "radius.nasIp": {
+        "name": "NAS IP",
+        "help": "RADIUS NAS IP アドレス"
+      },
+      "radius.nasPort": {
+        "name": "NAS ポート",
+        "help": "RADIUS NAS ポート"
+      },
+      "radius.user": {
+        "name": "ユーザー",
+        "help": "RADIUS ユーザー"
+      }
+    },
+    "strings": {
+      "radius.title": "RADIUS"
+    }
+  },
+  "ko": {
+    "groups": {
+      "radius": "RADIUS"
+    },
+    "fields": {
+      "radius.endpoint-ip": {
+        "name": "엔드포인트 IP",
+        "help": "세션의 RADIUS 엔드포인트 IP 주소"
+      },
+      "radius.framed-ip": {
+        "name": "Framed IP",
+        "help": "세션의 RADIUS Framed IP 주소"
+      },
+      "radius.mac": {
+        "name": "MAC",
+        "help": "RADIUS MAC"
+      },
+      "radius.msgType": {
+        "name": "메시지 유형",
+        "help": "RADIUS 메시지 유형"
+      },
+      "radius.nasIp": {
+        "name": "NAS IP",
+        "help": "RADIUS NAS IP 주소"
+      },
+      "radius.nasPort": {
+        "name": "NAS 포트",
+        "help": "RADIUS NAS 포트"
+      },
+      "radius.user": {
+        "name": "사용자",
+        "help": "RADIUS 사용자"
+      }
+    },
+    "strings": {
+      "radius.title": "RADIUS"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "radius": "RADIUS"
+    },
+    "fields": {
+      "radius.endpoint-ip": {
+        "name": "IP do endpoint",
+        "help": "Endereços IP de endpoint RADIUS da sessão"
+      },
+      "radius.framed-ip": {
+        "name": "IP framed",
+        "help": "Endereços IP framed RADIUS da sessão"
+      },
+      "radius.mac": {
+        "name": "MAC",
+        "help": "MAC RADIUS"
+      },
+      "radius.msgType": {
+        "name": "Tipo de mensagem",
+        "help": "Tipo de mensagem RADIUS"
+      },
+      "radius.nasIp": {
+        "name": "IP do NAS",
+        "help": "Endereço IP do NAS RADIUS"
+      },
+      "radius.nasPort": {
+        "name": "Porta do NAS",
+        "help": "Porta do NAS RADIUS"
+      },
+      "radius.user": {
+        "name": "Usuário",
+        "help": "Usuário RADIUS"
+      }
+    },
+    "strings": {
+      "radius.title": "RADIUS"
+    }
+  },
+  "zh": {
+    "groups": {
+      "radius": "RADIUS"
+    },
+    "fields": {
+      "radius.endpoint-ip": {
+        "name": "端点 IP",
+        "help": "会话的 RADIUS 端点 IP 地址"
+      },
+      "radius.framed-ip": {
+        "name": "Framed IP",
+        "help": "会话的 RADIUS Framed IP 地址"
+      },
+      "radius.mac": {
+        "name": "MAC",
+        "help": "RADIUS MAC"
+      },
+      "radius.msgType": {
+        "name": "消息类型",
+        "help": "RADIUS 消息类型"
+      },
+      "radius.nasIp": {
+        "name": "NAS IP",
+        "help": "RADIUS NAS IP 地址"
+      },
+      "radius.nasPort": {
+        "name": "NAS 端口",
+        "help": "RADIUS NAS 端口"
+      },
+      "radius.user": {
+        "name": "用户",
+        "help": "RADIUS 用户"
+      }
+    },
+    "strings": {
+      "radius.title": "RADIUS"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "radius": "ADIUSray"
+    },
+    "fields": {
+      "radius.endpoint-ip": {
+        "name": "Endpointway IPway",
+        "help": "ADIUSray endpointway IPway addressesway orfay essionsay"
+      },
+      "radius.framed-ip": {
+        "name": "Amedfray IPway",
+        "help": "ADIUSray amedfray IPway addressesway orfay essionsay"
+      },
+      "radius.mac": {
+        "name": "ACmay",
+        "help": "ADIUSray ACmay"
+      },
+      "radius.msgType": {
+        "name": "Msgay Etypay",
+        "help": "ADIUSray essagemay etypay"
+      },
+      "radius.nasIp": {
+        "name": "ASnay IPway",
+        "help": "ADIUSray ASnay IPway addressway"
+      },
+      "radius.nasPort": {
+        "name": "ASnay Ortpay",
+        "help": "ADIUSray ASnay ortpay"
+      },
+      "radius.user": {
+        "name": "Userway",
+        "help": "ADIUSray userway"
+      }
+    },
+    "strings": {
+      "radius.title": "ADIUSray"
+    }
+  }
+}

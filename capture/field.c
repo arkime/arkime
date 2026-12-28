@@ -12,6 +12,7 @@
 #include "patricia.h"
 
 extern ArkimeConfig_t        config;
+extern ArkimeProtocol_t      mProtocols[ARKIME_MPROTOCOL_MAX];
 
 LOCAL HASH_VAR(d_, fieldsByDb, ArkimeFieldInfo_t, 307);
 LOCAL HASH_VAR(e_, fieldsByExp, ArkimeFieldInfo_t, 307);
@@ -30,7 +31,8 @@ LOCAL HASH_VAR(e_, fieldsByExp, ArkimeFieldInfo_t, 307);
 
 LOCAL va_list empty_va_list;
 
-#define ARKIME_FIELD_MAX_ELEMENT_SIZE 16384
+// A byte that isn't valid UTF-8 is saved as 2, and Lucene rejects a document with a term over 32766 bytes
+#define ARKIME_FIELD_MAX_ELEMENT_SIZE 16383
 
 GHashTable *groupName2Num;
 
@@ -105,6 +107,36 @@ LOCAL int arkime_field_exp_cmp(const char *key, const ArkimeFieldInfo_t *element
     return strcmp(key, element->expression) == 0;
 }
 /******************************************************************************/
+// Same JSON array text, ignoring whitespace outside strings since Postgres jsonb adds a space after commas
+LOCAL gboolean arkime_field_json_same(const char *a, const char *b)
+{
+    gboolean inString = FALSE;
+    while (1) {
+        if (!inString) {
+            while (*a == ' ')
+                a++;
+            while (*b == ' ')
+                b++;
+        }
+        if (*a != *b)
+            return FALSE;
+        if (!*a)
+            return TRUE;
+        if (*a == '\\' && inString) {
+            a++;
+            b++;
+            if (*a != *b)
+                return FALSE;
+            if (!*a)
+                return TRUE;
+        } else if (*a == '"') {
+            inString = !inString;
+        }
+        a++;
+        b++;
+    }
+}
+/******************************************************************************/
 LOCAL void arkime_field_free_info(ArkimeFieldInfo_t *info)
 {
     g_free(info->dbFieldFull);
@@ -126,6 +158,7 @@ void arkime_field_define_json(const uint8_t *expression, int expression_len, con
     ArkimeFieldInfo_t *info = ARKIME_TYPE_ALLOC0(ArkimeFieldInfo_t);
     uint32_t           out[4 * 100]; // Can have up to 100 elements at any level
     int                disabled = 0;
+    int                fieldECS = -1;
 
     if (js0n(data, data_len, out, sizeof(out)) != 0) {
         LOGEXIT("ERROR - Parse error for >%.*s<\n", data_len, data);
@@ -141,9 +174,8 @@ void arkime_field_define_json(const uint8_t *expression, int expression_len, con
             info->dbFieldFull = info->dbField = g_strndup((char *)data + out[i + 2], out[i + 3]);
             info->dbFieldLen  = out[i + 3];
         } else if (FIELD_KEY_IS("fieldECS")) {
-            g_free(info->dbFieldFull);
-            info->dbFieldFull = info->dbField = g_strndup((char *)data + out[i + 2], out[i + 3]);
-            info->dbFieldLen  = out[i + 3];
+            // The viewer uses fieldECS over dbField2, applied after the loop so key order can't matter
+            fieldECS = i;
         } else if (FIELD_KEY_IS("type")) {
             g_free(info->kind);
             info->kind = g_strndup((char *)data + out[i + 2], out[i + 3]);
@@ -164,6 +196,12 @@ void arkime_field_define_json(const uint8_t *expression, int expression_len, con
                 disabled = 1;
             }
         }
+    }
+
+    if (fieldECS >= 0) {
+        g_free(info->dbFieldFull);
+        info->dbFieldFull = info->dbField = g_strndup((char *)data + out[fieldECS + 2], out[fieldECS + 3]);
+        info->dbFieldLen  = out[fieldECS + 3];
     }
 
     if (!info->dbField) {
@@ -287,7 +325,9 @@ int arkime_field_define_text_full(const char *field, const char *text, int *shor
     }
 
     if (strstr(kind, "termfield") != 0 && strstr(db, "-term") != 0) {
-        LOGEXIT("ERROR - db field %s for %s should NOT end with -term in '%s' with Arkime 1.0", kind, db, text);
+        LOG("ERROR - db field %s for %s should NOT end with -term in '%s' with Arkime 1.0", kind, db, text);
+        g_strfreev(elements);
+        return -1;
     }
 
     char groupbuf[100];
@@ -339,6 +379,16 @@ int arkime_field_define_text_full(const char *field, const char *text, int *shor
 
     if (fake)
         flags |= ARKIME_FIELD_FLAG_FAKE;
+
+    // The definition can come from WISE or a tagger list, so running out of fields can't be fatal here
+    // Only look, arkime_field_by_exp_ignore_error would give a field from the db a position and a guessed type
+    ArkimeFieldInfo_t *info = 0;
+    HASH_FIND(d_, fieldsByDb, db, info);
+    if (!fake && (!info || info->pos == -1) && ARKIME_THREAD_ATOMIC_LOAD(config.maxDbField) + 1 >= config.minInternalField) {
+        LOG_RATE(60, "ERROR - Too many fields %d, ignoring field '%s'", config.maxDbField, field);
+        g_strfreev(elements);
+        return -1;
+    }
 
     int pos =  arkime_field_define(group, kind, field, friendly, db, help, type, flags, "category", category, "transform", transform, "aliases", aliases, (char *)NULL);
     g_strfreev(elements);
@@ -468,9 +518,25 @@ int arkime_field_define(const char *group, const char *kind, const char *express
         }
 
         if (strcmp(kind, minfo->kind) != 0) {
-            LOG("WARNING - Field kind in db '%s' doesn't match field kind '%s' in capture for field '%s'", minfo->kind, kind, expression);
+            // termfield, lotermfield and uptermfield only differ in how the search value is cased,
+            // the stored mapping is the same, so that switch is safe to make
+            if (g_str_has_suffix(kind, "termfield") && g_str_has_suffix(minfo->kind, "termfield")) {
+                LOG("UPDATING - Field type to '%s' from '%s' for field '%s'", kind, minfo->kind, expression);
+                arkime_db_update_field(expression, "type", kind);
+                g_free(minfo->kind);
+                minfo->kind = g_strdup(kind);
+                if (strncmp(kind, "lo", 2) == 0) {
+                    minfo->strKind = ARKIME_FIELD_STRKIND_LOWER;
+                } else if (strncmp(kind, "up", 2) == 0) {
+                    minfo->strKind = ARKIME_FIELD_STRKIND_UPPER;
+                } else {
+                    minfo->strKind = ARKIME_FIELD_STRKIND_NORMAL;
+                }
+            } else {
+                LOG("WARNING - Field kind in db '%s' doesn't match field kind '%s' in capture for field '%s'", minfo->kind, kind, expression);
+            }
         }
-        if (category && (!minfo->category || strcmp(category, minfo->category) != 0)) {
+        if (category && (!minfo->category || !arkime_field_json_same(category, minfo->category))) {
             LOG("UPDATING - Field category to '%s' from '%s' for field '%s'", category, minfo->category, expression);
             arkime_db_update_field(expression, "category", category);
         }
@@ -478,7 +544,7 @@ int arkime_field_define(const char *group, const char *kind, const char *express
             LOG("UPDATING - Field transform to '%s' from '%s' for field '%s'", transform, minfo->transform, expression);
             arkime_db_update_field(expression, "transform", transform);
         }
-        if (aliases && (!minfo->aliases || strcmp(aliases, minfo->aliases) != 0)) {
+        if (aliases && (!minfo->aliases || !arkime_field_json_same(aliases, minfo->aliases))) {
             LOG("UPDATING - Field aliases to '%s' from '%s' for field '%s'", aliases, minfo->aliases, expression);
             arkime_db_update_field(expression, "aliases", aliases);
         }
@@ -549,6 +615,23 @@ int arkime_field_define(const char *group, const char *kind, const char *express
     }
 
     if (flags & ARKIME_FIELD_FLAG_FAKE) {
+        // A fake *Tokens field is the analyzed copy of its source field (ES
+        // fills it via copy_to); record the pairing so db.c can emit the
+        // tokens itself for sessions stores without that machinery. The
+        // source field must be defined before its Tokens field.
+        if (g_str_has_suffix(dbField, "Tokens")) {
+            const int srcLen = (int)strlen(dbField) - 6;
+            for (int p = 0; p < config.maxDbField; p++) {
+                if (config.fields[p] &&
+                    strncmp(config.fields[p]->dbFieldFull, dbField, srcLen) == 0 &&
+                    config.fields[p]->dbFieldFull[srcLen] == 0) {
+
+                    const char *lastDot = strrchr(dbField, '.');
+                    arkime_db_set_tokens_field(p, lastDot ? lastDot + 1 : dbField);
+                    break;
+                }
+            }
+        }
         HASH_REMOVE(d_, fieldsByDb, minfo);
         HASH_REMOVE(e_, fieldsByExp, minfo);
         arkime_field_free_info(minfo);
@@ -616,6 +699,26 @@ int arkime_field_define(const char *group, const char *kind, const char *express
         }
     }
     return minfo->pos;
+}
+/******************************************************************************/
+/* Mark an internal field whose parser calls ARKIME_RULES_RUN_FIELD_SET when it
+ * gets a value, so fieldSet expression rules can trigger on it. */
+void arkime_field_internal_sets_rules(int pos)
+{
+    // The types rules can read from an internal field's getCb
+    switch (config.fields[pos]->type) {
+    case ARKIME_FIELD_TYPE_INT:
+    case ARKIME_FIELD_TYPE_INT_ARRAY:
+    case ARKIME_FIELD_TYPE_INT_ARRAY_UNIQUE:
+    case ARKIME_FIELD_TYPE_STR:
+    case ARKIME_FIELD_TYPE_STR_ARRAY:
+    case ARKIME_FIELD_TYPE_STR_GHASH:
+    case ARKIME_FIELD_TYPE_IP:
+        break;
+    default:
+        LOGEXIT("ERROR - rules can't read internal field %s, its type %d isn't supported", config.fields[pos]->expression, config.fields[pos]->type);
+    }
+    config.fields[pos]->runsFieldSet = 1;
 }
 /******************************************************************************/
 int arkime_field_by_db(const char *dbField)
@@ -694,6 +797,7 @@ const char *arkime_field_string_add(int pos, ArkimeSession_t *session, const cha
     ArkimeField_t                    *field;
     ArkimeStringHashStd_t            *hash;
     ArkimeString_t                   *hstring;
+    gboolean                          truncated = FALSE;
 
     if (pos < 0 || pos >= session->maxFields)
         return NULL;
@@ -711,7 +815,7 @@ const char *arkime_field_string_add(int pos, ArkimeSession_t *session, const cha
 
         if (len > ARKIME_FIELD_MAX_ELEMENT_SIZE) {
             len = ARKIME_FIELD_MAX_ELEMENT_SIZE;
-            arkime_field_truncated(session, info);
+            truncated = TRUE; // Tag once this field is set up, the tag could be going in this field
         }
 
         field->jsonSize = info->dbFieldLen;
@@ -726,6 +830,7 @@ const char *arkime_field_string_add(int pos, ArkimeSession_t *session, const cha
             g_ptr_array_add(field->sarray, (char *)string);
             goto added;
         case ARKIME_FIELD_TYPE_STR_HASH:
+            // Not keyed, plugins look up s_hash in their own tables and the saved order must not be random
             hash = ARKIME_TYPE_ALLOC(ArkimeStringHashStd_t);
             HASH_INIT(s_, *hash, arkime_string_hash, arkime_string_ncmp);
             field->shash = hash;
@@ -737,7 +842,7 @@ const char *arkime_field_string_add(int pos, ArkimeSession_t *session, const cha
             HASH_ADD_HASH(s_, *hash, arkime_string_hash_len(hstring->str, hstring->len), hstring->str, hstring);
             goto added;
         case ARKIME_FIELD_TYPE_STR_GHASH:
-            field->ghash = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+            field->ghash = g_hash_table_new_full(arkime_string_hash_keyed, g_str_equal, g_free, NULL);
             g_hash_table_add(field->ghash, (gpointer)string);
             goto added;
         default:
@@ -809,6 +914,8 @@ const char *arkime_field_string_add(int pos, ArkimeSession_t *session, const cha
 
 added:
     JSON_SIZE_INCR(6 + 2 * len);
+    if (truncated)
+        arkime_field_truncated(session, info);
     if (info->ruleEnabled)
         arkime_rules_run_field_set(session, pos, (const gpointer) string);
 
@@ -918,9 +1025,10 @@ const char *arkime_field_string_uw_add(int pos, ArkimeSession_t *session, const 
         session->fields[pos] = field;
         if (len < 0)
             len = strlen(string);
+        gboolean truncated = FALSE;
         if (len > ARKIME_FIELD_MAX_ELEMENT_SIZE) {
             len = ARKIME_FIELD_MAX_ELEMENT_SIZE;
-            arkime_field_truncated(session, info);
+            truncated = TRUE; // Tag once this field is set up, the tag could be going in this field
         }
         field->jsonSize = 6 + info->dbFieldLen + 2 * len;
         if (copy)
@@ -936,6 +1044,8 @@ const char *arkime_field_string_uw_add(int pos, ArkimeSession_t *session, const 
             hstring->utf8 = 0;
             hstring->uw = uw;
             HASH_ADD_HASH(s_, *hash, arkime_string_hash_len(hstring->str, hstring->len), hstring->str, hstring);
+            if (truncated)
+                arkime_field_truncated(session, info);
             if (info->ruleEnabled)
                 arkime_rules_run_field_set(session, pos, (const gpointer) string);
             return string;
@@ -1063,6 +1173,17 @@ added:
         arkime_rules_run_field_set(session, pos, (gpointer)(long)i);
 
     return TRUE;
+}
+/******************************************************************************/
+// Add to the total in an ARKIME_FIELD_TYPE_INT field, for counts several parsers of a session can have
+gboolean arkime_field_int_sum(int pos, ArkimeSession_t *session, uint64_t i)
+{
+    if (pos < 0 || pos >= session->maxFields)
+        return FALSE;
+
+    if (session->fields[pos])
+        i += session->fields[pos]->i;
+    return arkime_field_int_add(pos, session, (int)MIN(i, 0x7fffffff));
 }
 /******************************************************************************/
 gboolean arkime_field_float_add(int pos, ArkimeSession_t *session, float f)
@@ -1369,6 +1490,29 @@ void arkime_field_macoui_add(ArkimeSession_t *session, int macField, int ouiFiel
         arkime_db_oui_lookup(ouiField, session, mac);
 }
 /******************************************************************************/
+// Whether a mac field arkime_field_macoui_add fills already has the mac
+gboolean arkime_field_mac_has(int pos, ArkimeSession_t *session, const uint8_t *mac)
+{
+    if (pos < 0 || pos >= session->maxFields || !session->fields[pos] || config.fields[pos]->type != ARKIME_FIELD_TYPE_STR_HASH)
+        return FALSE;
+
+    char str[20];
+    snprintf(str, sizeof(str), "%02x:%02x:%02x:%02x:%02x:%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+
+    ArkimeString_t *hstring;
+    HASH_FIND_HASH(s_, *(session->fields[pos]->shash), arkime_string_hash_len(str, 17), str, hstring);
+    return hstring != NULL;
+}
+/******************************************************************************/
+// Whether an ip hash field already has the address, IPv4 is looked up v4 mapped like it is stored
+gboolean arkime_field_ip_has(int pos, ArkimeSession_t *session, const struct in6_addr *ip)
+{
+    if (pos < 0 || pos >= session->maxFields || !session->fields[pos] || config.fields[pos]->type != ARKIME_FIELD_TYPE_IP_GHASH)
+        return FALSE;
+
+    return g_hash_table_contains(session->fields[pos]->ghash, ip);
+}
+/******************************************************************************/
 void arkime_field_free(ArkimeSession_t *session)
 {
     ArkimeString_t             *hstring;
@@ -1583,10 +1727,9 @@ gboolean arkime_field_object_add(int pos, ArkimeSession_t *session, ArkimeFieldO
     switch (info->type) {
     case ARKIME_FIELD_TYPE_OBJECT:
         HASH_FIND(o_, *(field->ohash), object->object, ho);
-        if (ho) {
-            field->jsonSize += len;
+        // A duplicate isn't stored, so it adds nothing to the record, the caller frees it
+        if (ho)
             return FALSE;
-        }
         // 3 for braces and comma
         // len should be the length of contents of the object
         field->jsonSize += 3 + len;
@@ -1634,6 +1777,23 @@ int arkime_field_count(int pos, ArkimeSession_t *session)
     }
 }
 /******************************************************************************/
+void arkime_field_swap(int pos1, int pos2, ArkimeSession_t *session)
+{
+    if (pos1 < 0 || pos2 < 0 || pos1 >= session->maxFields || pos2 >= session->maxFields)
+        return;
+
+    ArkimeField_t *field = session->fields[pos1];
+    session->fields[pos1] = session->fields[pos2];
+    session->fields[pos2] = field;
+
+    // jsonSize includes the db field name, which can differ in length across the pair
+    const int diff = (int)config.fields[pos1]->dbFieldLen - (int)config.fields[pos2]->dbFieldLen;
+    if (session->fields[pos1])
+        session->fields[pos1]->jsonSize += diff;
+    if (session->fields[pos2])
+        session->fields[pos2]->jsonSize -= diff;
+}
+/******************************************************************************/
 LOCAL int arkime_field_ops_should_run_int_op(const ArkimeFieldOp_t *op, int value)
 {
     switch (op->set) {
@@ -1653,7 +1813,7 @@ LOCAL int arkime_field_ops_should_run_int_op(const ArkimeFieldOp_t *op, int valu
     return 0;
 }
 /******************************************************************************/
-void arkime_field_ops_run_match(ArkimeSession_t *session, ArkimeFieldOps_t *ops, int matchPos)
+LOCAL void arkime_field_ops_run_match_special(ArkimeSession_t *session, ArkimeFieldOps_t *ops, int matchPos, gboolean special)
 {
     for (int i = 0; i < ops->num; i++) {
         const ArkimeFieldOp_t *op = &(ops->ops[i]);
@@ -1661,13 +1821,20 @@ void arkime_field_ops_run_match(ArkimeSession_t *session, ArkimeFieldOps_t *ops,
 
         // Special field pos that really are setting a field in sessions
         if (fieldPos < 0) {
+            if (!special)
+                continue;
             switch (fieldPos) {
             case ARKIME_FIELD_SPECIAL_STOP_SPI:
                 if (arkime_field_ops_should_run_int_op(op, session->stopSPI))
                     arkime_session_set_stop_spi(session, op->strLenOrInt);
                 break;
             case ARKIME_FIELD_SPECIAL_STOP_PCAP:
-                if (arkime_field_ops_should_run_int_op(op, session->stopSaving)) {
+                if (op->set == ARKIME_FIELD_OP_SET_FROM_NOW) {
+                    // Only lowers the limit, packet.c adds truncated-pcap when a packet isn't saved
+                    const uint32_t value = session->packets[0] + session->packets[1] + op->strLenOrInt;
+                    if (value < session->stopSaving)
+                        session->stopSaving = value;
+                } else if (arkime_field_ops_should_run_int_op(op, session->stopSaving)) {
                     session->stopSaving = op->strLenOrInt;
                     if (session->packets[0] + session->packets[1] >= session->stopSaving)
                         arkime_session_add_tag(session, "truncated-pcap");
@@ -1752,6 +1919,21 @@ void arkime_field_ops_run_match(ArkimeSession_t *session, ArkimeFieldOps_t *ops,
             break;
         }
     }
+}
+/******************************************************************************/
+void arkime_field_ops_run_match(ArkimeSession_t *session, ArkimeFieldOps_t *ops, int matchPos)
+{
+    arkime_field_ops_run_match_special(session, ops, matchPos, TRUE);
+}
+/******************************************************************************/
+/* The match was on a value the traffic claims, like an X-Forwarded-For ip or
+ * an ip used as a Host, so only the tags and fields are added. The special
+ * ops, like _dontSaveSPI or _dropByDst, would let anyone who names a listed
+ * value change how their own session, or others, are saved.
+ */
+void arkime_field_ops_run_match_claimed(ArkimeSession_t *session, ArkimeFieldOps_t *ops, int matchPos)
+{
+    arkime_field_ops_run_match_special(session, ops, matchPos, FALSE);
 }
 /******************************************************************************/
 void arkime_field_ops_run(ArkimeSession_t *session, ArkimeFieldOps_t *ops)
@@ -1882,7 +2064,12 @@ void arkime_field_ops_add_match(ArkimeFieldOps_t *ops, int fieldPos, char *value
             op->str = 0;
             break;
         case ARKIME_FIELD_SPECIAL_STOP_PCAP:
-            arkime_field_ops_int_parse(op, value);
+            if (value[0] == '+') {
+                op->set = ARKIME_FIELD_OP_SET_FROM_NOW;
+                op->strLenOrInt = atoi(value + 1);
+            } else {
+                arkime_field_ops_int_parse(op, value);
+            }
             if (op->strLenOrInt > 0xffff) op->strLenOrInt = 0xffff;
             if (op->strLenOrInt < 0) op->strLenOrInt = 0;
             op->str = 0;
@@ -2106,6 +2293,16 @@ LOCAL void *arkime_field_getcb_tcpflags_ae(const ArkimeSession_t *session, int U
     return (void *)(long)session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_AE];
 }
 /******************************************************************************/
+LOCAL void *arkime_field_getcb_tcpflags_srcZero(const ArkimeSession_t *session, int UNUSED(pos))
+{
+    return (void *)(long)session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_SRC_ZERO];
+}
+/******************************************************************************/
+LOCAL void *arkime_field_getcb_tcpflags_dstZero(const ArkimeSession_t *session, int UNUSED(pos))
+{
+    return (void *)(long)session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_DST_ZERO];
+}
+/******************************************************************************/
 LOCAL void *arkime_field_getcb_tcp_synSet(const ArkimeSession_t *session, int UNUSED(pos))
 {
     return (void *)(long)session->synSet;
@@ -2134,14 +2331,14 @@ LOCAL void *arkime_field_getcb_databytes_dst(const ArkimeSession_t *session, int
 LOCAL void *arkime_field_getcb_community_id(const ArkimeSession_t *session, int UNUSED(pos))
 {
 
-    if (session->ses == SESSION_OTHER) {
-        return NULL;
-    }
+    const uint32_t mflags = mProtocols[session->mProtocol].flags;
     char *communityId;
-    if (session->ses == SESSION_ICMP) {
+    if (mflags & ARKIME_MPROTOCOL_FLAG_COMMUNITYID_ICMP) {
         communityId = arkime_db_community_id_icmp(session);
-    } else {
+    } else if (mflags & ARKIME_MPROTOCOL_FLAG_COMMUNITYID) {
         communityId = arkime_db_community_id(session);
+    } else {
+        return NULL;
     }
     arkime_free_later(communityId, g_free);
 
@@ -2201,6 +2398,8 @@ void arkime_field_init()
     arkime_field_by_exp_add_internal("tcpflags.ece", ARKIME_FIELD_TYPE_INT, arkime_field_getcb_tcpflags_ece, NULL);
     arkime_field_by_exp_add_internal("tcpflags.cwr", ARKIME_FIELD_TYPE_INT, arkime_field_getcb_tcpflags_cwr, NULL);
     arkime_field_by_exp_add_internal("tcpflags.ae", ARKIME_FIELD_TYPE_INT, arkime_field_getcb_tcpflags_ae, NULL);
+    arkime_field_by_exp_add_internal("tcpflags.srcZero", ARKIME_FIELD_TYPE_INT, arkime_field_getcb_tcpflags_srcZero, NULL);
+    arkime_field_by_exp_add_internal("tcpflags.dstZero", ARKIME_FIELD_TYPE_INT, arkime_field_getcb_tcpflags_dstZero, NULL);
     arkime_field_by_exp_add_internal("tcp.synSet", ARKIME_FIELD_TYPE_INT, arkime_field_getcb_tcp_synSet, NULL);
 
     arkime_field_by_exp_add_internal("packets.src", ARKIME_FIELD_TYPE_INT, arkime_field_getcb_packets_src, NULL);

@@ -1,0 +1,177 @@
+{
+  "en": {
+    "groups": {
+      "ptp": "PTP"
+    },
+    "fields": {
+      "ptp.clockId": {
+        "name": "Clock ID"
+      },
+      "ptp.msgType": {
+        "name": "Message Type"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "ptp": "PTP"
+    },
+    "fields": {
+      "ptp.clockId": {
+        "name": "Uhr-ID",
+        "help": "PTP-Identität der Quelluhr"
+      },
+      "ptp.msgType": {
+        "name": "Nachrichtentyp",
+        "help": "PTP-Nachrichtentyp"
+      }
+    },
+    "strings": {
+      "ptp.title": "PTP"
+    }
+  },
+  "es": {
+    "groups": {
+      "ptp": "PTP"
+    },
+    "fields": {
+      "ptp.clockId": {
+        "name": "ID de reloj",
+        "help": "Identidad del reloj de origen PTP"
+      },
+      "ptp.msgType": {
+        "name": "Tipo de mensaje",
+        "help": "Tipo de mensaje PTP"
+      }
+    },
+    "strings": {
+      "ptp.title": "PTP"
+    }
+  },
+  "et": {
+    "groups": {
+      "ptp": "PTP"
+    },
+    "fields": {
+      "ptp.clockId": {
+        "name": "Kella ID",
+        "help": "PTP lähtekella identiteet"
+      },
+      "ptp.msgType": {
+        "name": "Sõnumi tüüp",
+        "help": "PTP sõnumi tüüp"
+      }
+    },
+    "strings": {
+      "ptp.title": "PTP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "ptp": "PTP"
+    },
+    "fields": {
+      "ptp.clockId": {
+        "name": "ID d'horloge",
+        "help": "Identité de l'horloge source PTP"
+      },
+      "ptp.msgType": {
+        "name": "Type de message",
+        "help": "Type de message PTP"
+      }
+    },
+    "strings": {
+      "ptp.title": "PTP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "ptp": "PTP"
+    },
+    "fields": {
+      "ptp.clockId": {
+        "name": "クロック ID",
+        "help": "PTP ソースクロック識別子"
+      },
+      "ptp.msgType": {
+        "name": "メッセージタイプ",
+        "help": "PTP メッセージタイプ"
+      }
+    },
+    "strings": {
+      "ptp.title": "PTP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "ptp": "PTP"
+    },
+    "fields": {
+      "ptp.clockId": {
+        "name": "클록 ID",
+        "help": "PTP 소스 클록 ID"
+      },
+      "ptp.msgType": {
+        "name": "메시지 유형",
+        "help": "PTP 메시지 유형"
+      }
+    },
+    "strings": {
+      "ptp.title": "PTP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "ptp": "PTP"
+    },
+    "fields": {
+      "ptp.clockId": {
+        "name": "ID do relógio",
+        "help": "Identidade do relógio de origem PTP"
+      },
+      "ptp.msgType": {
+        "name": "Tipo de mensagem",
+        "help": "Tipo de mensagem PTP"
+      }
+    },
+    "strings": {
+      "ptp.title": "PTP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "ptp": "PTP"
+    },
+    "fields": {
+      "ptp.clockId": {
+        "name": "时钟 ID",
+        "help": "PTP 源时钟标识"
+      },
+      "ptp.msgType": {
+        "name": "消息类型",
+        "help": "PTP 消息类型"
+      }
+    },
+    "strings": {
+      "ptp.title": "PTP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "ptp": "PTPay"
+    },
+    "fields": {
+      "ptp.clockId": {
+        "name": "Ockclay IDway",
+        "help": "PTPay ourcesay ockclay identityway"
+      },
+      "ptp.msgType": {
+        "name": "Essagemay Etypay",
+        "help": "PTPay essagemay etypay"
+      }
+    },
+    "strings": {
+      "ptp.title": "PTPay"
+    }
+  }
+}

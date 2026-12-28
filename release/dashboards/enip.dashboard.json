@@ -1,0 +1,284 @@
+{
+  "name": "EtherNet/IP",
+  "description": "EtherNet/IP sessions: protocols == enip",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == enip",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "enip.command",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "EtherNet/IP sessions by enip.command"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "EtherNet/IP sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "EtherNet/IP bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "enip.product",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Products"
+      },
+      {
+        "id": "w5",
+        "field": "enip.status",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Statuses"
+      },
+      {
+        "id": "w6",
+        "field": "enip.vendor",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Vendors"
+      },
+      {
+        "id": "w7",
+        "field": "enip.device-type",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Device types"
+      },
+      {
+        "id": "w8",
+        "field": "enip.service",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Services"
+      },
+      {
+        "id": "w9",
+        "field": "enip.class",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Classes"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w11",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w12",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "enip.command",
+          "enip.product",
+          "enip.vendor"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "EtherNet/IP": "EtherNet/IP",
+      "EtherNet/IP sessions: protocols == enip": "EtherNet/IP-Sitzungen: protocols == enip",
+      "Protocols": "Protokolle",
+      "EtherNet/IP sessions by enip.command": "EtherNet/IP-Sitzungen nach enip.command",
+      "EtherNet/IP sessions": "EtherNet/IP-Sitzungen",
+      "EtherNet/IP bytes": "EtherNet/IP-Bytes",
+      "Products": "Produkte",
+      "Statuses": "Status",
+      "Vendors": "Hersteller",
+      "Device types": "Gerätetypen",
+      "Services": "Dienste",
+      "Classes": "Klassen",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "EtherNet/IP": "EtherNet/IP",
+      "EtherNet/IP sessions: protocols == enip": "Sesiones EtherNet/IP: protocols == enip",
+      "Protocols": "Protocolos",
+      "EtherNet/IP sessions by enip.command": "Sesiones EtherNet/IP por enip.command",
+      "EtherNet/IP sessions": "Sesiones EtherNet/IP",
+      "EtherNet/IP bytes": "Bytes EtherNet/IP",
+      "Products": "Productos",
+      "Statuses": "Estados",
+      "Vendors": "Fabricantes",
+      "Device types": "Tipos de dispositivo",
+      "Services": "Servicios",
+      "Classes": "Clases",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "EtherNet/IP": "EtherNet/IP",
+      "EtherNet/IP sessions: protocols == enip": "EtherNet/IP-seansid: protocols == enip",
+      "Protocols": "Protokollid",
+      "EtherNet/IP sessions by enip.command": "EtherNet/IP-seansid enip.command järgi",
+      "EtherNet/IP sessions": "EtherNet/IP-seansid",
+      "EtherNet/IP bytes": "EtherNet/IP-baidid",
+      "Products": "Tooted",
+      "Statuses": "Olekud",
+      "Vendors": "Tootjad",
+      "Device types": "Seadmetüübid",
+      "Services": "Teenused",
+      "Classes": "Klassid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "EtherNet/IP": "EtherNet/IP",
+      "EtherNet/IP sessions: protocols == enip": "Sessions EtherNet/IP : protocols == enip",
+      "Protocols": "Protocoles",
+      "EtherNet/IP sessions by enip.command": "Sessions EtherNet/IP par enip.command",
+      "EtherNet/IP sessions": "Sessions EtherNet/IP",
+      "EtherNet/IP bytes": "Octets EtherNet/IP",
+      "Products": "Produits",
+      "Statuses": "Statuts",
+      "Vendors": "Fabricants",
+      "Device types": "Types d'appareil",
+      "Services": "Services",
+      "Classes": "Classes",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "EtherNet/IP": "EtherNet/IP",
+      "EtherNet/IP sessions: protocols == enip": "EtherNet/IP セッション: protocols == enip",
+      "Protocols": "プロトコル",
+      "EtherNet/IP sessions by enip.command": "enip.command 別 EtherNet/IP セッション",
+      "EtherNet/IP sessions": "EtherNet/IP セッション",
+      "EtherNet/IP bytes": "EtherNet/IP バイト",
+      "Products": "製品",
+      "Statuses": "ステータス",
+      "Vendors": "ベンダー",
+      "Device types": "デバイスタイプ",
+      "Services": "サービス",
+      "Classes": "クラス",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "EtherNet/IP": "EtherNet/IP",
+      "EtherNet/IP sessions: protocols == enip": "EtherNet/IP 세션: protocols == enip",
+      "Protocols": "프로토콜",
+      "EtherNet/IP sessions by enip.command": "enip.command별 EtherNet/IP 세션",
+      "EtherNet/IP sessions": "EtherNet/IP 세션",
+      "EtherNet/IP bytes": "EtherNet/IP 바이트",
+      "Products": "제품",
+      "Statuses": "상태",
+      "Vendors": "제조사",
+      "Device types": "장치 유형",
+      "Services": "서비스",
+      "Classes": "클래스",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "EtherNet/IP": "EtherNet/IP",
+      "EtherNet/IP sessions: protocols == enip": "Sessões EtherNet/IP: protocols == enip",
+      "Protocols": "Protocolos",
+      "EtherNet/IP sessions by enip.command": "Sessões EtherNet/IP por enip.command",
+      "EtherNet/IP sessions": "Sessões EtherNet/IP",
+      "EtherNet/IP bytes": "Bytes EtherNet/IP",
+      "Products": "Produtos",
+      "Statuses": "Status",
+      "Vendors": "Fabricantes",
+      "Device types": "Tipos de dispositivo",
+      "Services": "Serviços",
+      "Classes": "Classes",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "EtherNet/IP": "EtherNet/IP",
+      "EtherNet/IP sessions: protocols == enip": "EtherNet/IP 会话：protocols == enip",
+      "Protocols": "协议",
+      "EtherNet/IP sessions by enip.command": "按 enip.command 的 EtherNet/IP 会话",
+      "EtherNet/IP sessions": "EtherNet/IP 会话",
+      "EtherNet/IP bytes": "EtherNet/IP 字节",
+      "Products": "产品",
+      "Statuses": "状态",
+      "Vendors": "厂商",
+      "Device types": "设备类型",
+      "Services": "服务",
+      "Classes": "类",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "EtherNet/IP": "EtherNetway/IPway",
+      "EtherNet/IP sessions: protocols == enip": "EtherNetway/IPway essionssay: otocolspray == enipway",
+      "Protocols": "Otocolspray",
+      "EtherNet/IP sessions by enip.command": "EtherNetway/IPway essionssay byay enipway.ommandcay",
+      "EtherNet/IP sessions": "EtherNetway/IPway essionssay",
+      "EtherNet/IP bytes": "EtherNetway/IPway esbytay",
+      "Products": "Oductspray",
+      "Statuses": "Atusesstay",
+      "Vendors": "Endorsvay",
+      "Device types": "Eviceday estypay",
+      "Services": "Ervicessay",
+      "Classes": "Assesclay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
+  }
+}

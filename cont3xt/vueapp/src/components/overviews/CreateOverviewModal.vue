@@ -12,7 +12,7 @@ SPDX-License-Identifier: Apache-2.0
       <!-- header -->
       <template #title>
         <h4 class="mb-0">
-          Create New Overview
+          {{ $t('cont3xt.overviews.createNew') }}
         </h4>
       </template> <!-- /header -->
       <!-- form -->
@@ -27,25 +27,25 @@ SPDX-License-Identifier: Apache-2.0
           <v-btn
             @click="closeModal"
             color="warning">
-            Cancel
+            {{ $t('common.cancel') }}
           </v-btn>
           <v-alert
             height="40px"
             color="error"
             v-if="!!error.length"
-            class="mb-0 alert-sm mr-1 ml-1">
+            class="mb-0 me-1 ms-1">
             {{ error }}
           </v-alert>
           <v-btn
             color="warning"
             @click="rawEditMode = !rawEditMode"
-            v-tooltip="'Edit the raw config for this link group'">
+            v-tooltip="$t('cont3xt.overviews.editRawTip')">
             <v-icon icon="mdi-pencil mdi-fw" />
           </v-btn>
           <v-btn
             @click="create"
             color="success">
-            Create
+            {{ $t('common.create') }}
           </v-btn>
         </div>
       </template> <!-- /footer -->
@@ -56,8 +56,10 @@ SPDX-License-Identifier: Apache-2.0
 <script setup>
 
 import OverviewForm from './OverviewForm.vue';
+import { resolveMessage } from '@common/resolveI18nMessage';
 import OverviewService from '../services/OverviewService';
 import { ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 
 const defaultOverview = {
   name: '',
@@ -67,6 +69,8 @@ const defaultOverview = {
   viewRoles: [],
   editRoles: []
 };
+
+const { t } = useI18n();
 
 const modalOpen = defineModel({ required: false, default: false, type: Boolean });
 
@@ -91,7 +95,7 @@ function create () {
   OverviewService.createOverview(overview.value).then(() => {
     closeModal();
   }).catch(err => {
-    error.value = err.text || err;
+    error.value = resolveMessage(err, t) || err;
   });
 }
 </script>

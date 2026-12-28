@@ -7,6 +7,7 @@
 const Integration = require('../../integration.js');
 const ArkimeConfig = require('../../../common/arkimeConfig');
 const ArkimeUtil = require('../../../common/arkimeUtil');
+const ArkimeDb = require('../../../common/arkimeDb');
 const { Client } = require('@elastic/elasticsearch');
 
 class ArkimeIntegration extends Integration {
@@ -109,6 +110,7 @@ class ArkimeIntegration extends Integration {
 
   #prefix;
   #client;
+  #sessionsDb; // the sessions when they aren't in OpenSearch/Elasticsearch, instead of #client
   #arkimeUrl;
   #searchDays;
   #maxResults;
@@ -169,7 +171,20 @@ class ArkimeIntegration extends Integration {
       name: `Search ${this.name} for Email: %{query}`
     }];
 
-    const elasticsearch = ArkimeConfig.getFullArray(section, 'elasticsearch', 'http://localhost:9200');
+    // like the viewer, sessionsDbUrl or else elasticsearch
+    const sessionsDbUrls = ArkimeConfig.getFullArray(section, 'sessionsDbUrl', undefined, ',')?.map(u => ArkimeConfig.esUrl(u));
+    if (sessionsDbUrls?.length && !ArkimeConfig.isEsUrl(sessionsDbUrls[0])) {
+      try {
+        this.#sessionsDb = ArkimeDb.openSessions(sessionsDbUrls[0], { section, prefix: this.#prefix, tlsOptions: this.tlsOptions(sessionsDbUrls[0]) });
+      } catch (err) {
+        console.log(section, 'ERROR - opening the sessions db', err.message);
+        return;
+      }
+      Integration.register(this);
+      return;
+    }
+
+    const elasticsearch = sessionsDbUrls?.length ? sessionsDbUrls : ArkimeConfig.getFullArray(section, 'elasticsearch', 'http://localhost:9200');
     const elasticsearchAPIKey = ArkimeConfig.getFull(section, 'elasticsearchAPIKey');
     let elasticsearchBasicAuth = ArkimeConfig.getFull(section, 'elasticsearchBasicAuth');
 
@@ -177,9 +192,8 @@ class ArkimeIntegration extends Integration {
       node: elasticsearch,
       requestTimeout: 300000,
       maxRetries: 2,
-      ssl: {
-        rejectUnauthorized: !ArkimeConfig.getFull(section, 'insecure', false)
-      }
+      // insecure, caTrustFile and the clientKey/clientCert (mTLS) settings
+      ssl: this.tlsOptions(elasticsearch)
     };
 
     if (elasticsearchAPIKey) {
@@ -200,15 +214,21 @@ class ArkimeIntegration extends Integration {
     try {
       this.#client = new Client(options);
     } catch (err) {
-      if (ArkimeConfig.debug) {
-        console.log(section, 'ERROR - creating Elasticsearch client for new Arkime integration', err, options);
-      } else {
-        console.log(section, 'ERROR - creating Elasticsearch client for new Arkime integration', err.message);
-      }
+      // Not err or the options, they have the credentials
+      console.log(section, 'ERROR - creating Elasticsearch client for new Arkime integration', err.message);
       return;
     }
 
     Integration.register(this);
+  }
+
+  // ----------------------------------------------------------------------------
+  // Every sessions db takes an OpenSearch/Elasticsearch query and answers like it
+  async #search (query) {
+    const index = `${this.#prefix}sessions3-*`;
+    if (this.#sessionsDb) { return this.#sessionsDb.searchSessions(index, query); }
+    const { body } = await this.#client.search({ index, body: query, rest_total_hits_as_int: true });
+    return body;
   }
 
   // ----------------------------------------------------------------------------
@@ -226,28 +246,25 @@ class ArkimeIntegration extends Integration {
         protocols: { terms: { field: 'protocol' } }
       },
       sort: { lastPacket: { order: 'desc' } },
-      size: this.#maxResults
+      size: this.#maxResults,
+      _source: true
     };
 
     if (this.#searchDays === -1) {
       query.query.bool.must.shift();
     }
 
-    const results = await this.#client.search({
-      index: `${this.#prefix}sessions3-*`,
-      body: query,
-      rest_total_hits_as_int: true
-    });
+    const results = await this.#search(query);
 
-    if (results.statusCode !== 200 || results.body.hits.hits.length === 0) {
+    if (results.hits.hits.length === 0) {
       return Integration.NoResult;
     }
 
     return {
-      protocols: results.body.aggregations.protocols.buckets,
-      hits: results.body.hits.hits.map(i => ({ ...i._source, id: i._id })),
+      protocols: results.aggregations.protocols.buckets,
+      hits: results.hits.hits.map(i => ({ ...i._source, id: i._id })),
       _cont3xt: {
-        count: results.body.hits.total
+        count: results.hits.total
       }
     };
   }
@@ -259,7 +276,6 @@ class ArkimeIntegration extends Integration {
       'dns.host',
       'dns.mailserverHost',
       'dns.nameserverHost',
-      'dns.hostTokens',
       'http.host',
       'quic.host',
       'smb.host',

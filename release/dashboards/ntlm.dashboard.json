@@ -1,0 +1,308 @@
+{
+  "name": "NTLM",
+  "description": "NTLM sessions: protocols == ntlm",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == ntlm",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "ntlm.type",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "NTLM sessions by ntlm.type"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "NTLM sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "NTLM bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "ntlm.host",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Hosts"
+      },
+      {
+        "id": "w5",
+        "field": "ntlm.domain",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Domains"
+      },
+      {
+        "id": "w6",
+        "field": "ntlm.targetName",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Target names"
+      },
+      {
+        "id": "w7",
+        "field": "ntlm.version",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Versions"
+      },
+      {
+        "id": "w8",
+        "field": "ntlm.dnsDomainName",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "DNS domains"
+      },
+      {
+        "id": "w9",
+        "field": "ntlm.nbComputerName",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "NetBIOS computer names"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w11",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w12",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "ip.dst"
+        ],
+        "viewMode": "tree",
+        "width": 4,
+        "height": 3,
+        "length": 500,
+        "treeDepth": 3,
+        "title": "NTLM tree: who authenticated where (click a host to re-root)"
+      },
+      {
+        "id": "w13",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "ntlm.domain",
+          "ntlm.host",
+          "ntlm.targetName",
+          "ntlm.type"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "NTLM": "NTLM",
+      "NTLM sessions: protocols == ntlm": "NTLM-Sitzungen: protocols == ntlm",
+      "Protocols": "Protokolle",
+      "NTLM sessions by ntlm.type": "NTLM-Sitzungen nach ntlm.type",
+      "NTLM sessions": "NTLM-Sitzungen",
+      "NTLM bytes": "NTLM-Bytes",
+      "Hosts": "Hosts",
+      "Domains": "Domänen",
+      "Target names": "Zielnamen",
+      "Versions": "Versionen",
+      "DNS domains": "DNS-Domänen",
+      "NetBIOS computer names": "NetBIOS-Computernamen",
+      "Clients": "Clients",
+      "Servers": "Server",
+      "NTLM tree: who authenticated where (click a host to re-root)": "NTLM-Baum: wer sich wo authentifiziert hat (Host anklicken, um ihn zur Wurzel zu machen)"
+    },
+    "es": {
+      "NTLM": "NTLM",
+      "NTLM sessions: protocols == ntlm": "Sesiones NTLM: protocols == ntlm",
+      "Protocols": "Protocolos",
+      "NTLM sessions by ntlm.type": "Sesiones NTLM por ntlm.type",
+      "NTLM sessions": "Sesiones NTLM",
+      "NTLM bytes": "Bytes NTLM",
+      "Hosts": "Hosts",
+      "Domains": "Dominios",
+      "Target names": "Nombres de destino",
+      "Versions": "Versiones",
+      "DNS domains": "Dominios DNS",
+      "NetBIOS computer names": "Nombres de equipo NetBIOS",
+      "Clients": "Clientes",
+      "Servers": "Servidores",
+      "NTLM tree: who authenticated where (click a host to re-root)": "Árbol NTLM: quién se autenticó dónde (haz clic en un host para cambiar la raíz)"
+    },
+    "et": {
+      "NTLM": "NTLM",
+      "NTLM sessions: protocols == ntlm": "NTLM-seansid: protocols == ntlm",
+      "Protocols": "Protokollid",
+      "NTLM sessions by ntlm.type": "NTLM-seansid ntlm.type järgi",
+      "NTLM sessions": "NTLM-seansid",
+      "NTLM bytes": "NTLM-baidid",
+      "Hosts": "Hostid",
+      "Domains": "Domeenid",
+      "Target names": "Sihtnimed",
+      "Versions": "Versioonid",
+      "DNS domains": "DNS-domeenid",
+      "NetBIOS computer names": "NetBIOS-arvutinimed",
+      "Clients": "Kliendid",
+      "Servers": "Serverid",
+      "NTLM tree: who authenticated where (click a host to re-root)": "NTLM-puu: kes kus autentis (juure muutmiseks klõpsa hostil)"
+    },
+    "fr": {
+      "NTLM": "NTLM",
+      "NTLM sessions: protocols == ntlm": "Sessions NTLM : protocols == ntlm",
+      "Protocols": "Protocoles",
+      "NTLM sessions by ntlm.type": "Sessions NTLM par ntlm.type",
+      "NTLM sessions": "Sessions NTLM",
+      "NTLM bytes": "Octets NTLM",
+      "Hosts": "Hôtes",
+      "Domains": "Domaines",
+      "Target names": "Noms de cible",
+      "Versions": "Versions",
+      "DNS domains": "Domaines DNS",
+      "NetBIOS computer names": "Noms d'ordinateur NetBIOS",
+      "Clients": "Clients",
+      "Servers": "Serveurs",
+      "NTLM tree: who authenticated where (click a host to re-root)": "Arbre NTLM : qui s'est authentifié où (cliquez sur un hôte pour en faire la racine)"
+    },
+    "ja": {
+      "NTLM": "NTLM",
+      "NTLM sessions: protocols == ntlm": "NTLM セッション: protocols == ntlm",
+      "Protocols": "プロトコル",
+      "NTLM sessions by ntlm.type": "ntlm.type 別 NTLM セッション",
+      "NTLM sessions": "NTLM セッション",
+      "NTLM bytes": "NTLM バイト",
+      "Hosts": "ホスト",
+      "Domains": "ドメイン",
+      "Target names": "ターゲット名",
+      "Versions": "バージョン",
+      "DNS domains": "DNS ドメイン",
+      "NetBIOS computer names": "NetBIOS コンピューター名",
+      "Clients": "クライアント",
+      "Servers": "サーバー",
+      "NTLM tree: who authenticated where (click a host to re-root)": "NTLM ツリー: 誰がどこで認証したか (ホストをクリックでルート変更)"
+    },
+    "ko": {
+      "NTLM": "NTLM",
+      "NTLM sessions: protocols == ntlm": "NTLM 세션: protocols == ntlm",
+      "Protocols": "프로토콜",
+      "NTLM sessions by ntlm.type": "ntlm.type별 NTLM 세션",
+      "NTLM sessions": "NTLM 세션",
+      "NTLM bytes": "NTLM 바이트",
+      "Hosts": "호스트",
+      "Domains": "도메인",
+      "Target names": "대상 이름",
+      "Versions": "버전",
+      "DNS domains": "DNS 도메인",
+      "NetBIOS computer names": "NetBIOS 컴퓨터 이름",
+      "Clients": "클라이언트",
+      "Servers": "서버",
+      "NTLM tree: who authenticated where (click a host to re-root)": "NTLM 트리: 누가 어디에서 인증했는지 (호스트를 클릭해 루트 변경)"
+    },
+    "pt-BR": {
+      "NTLM": "NTLM",
+      "NTLM sessions: protocols == ntlm": "Sessões NTLM: protocols == ntlm",
+      "Protocols": "Protocolos",
+      "NTLM sessions by ntlm.type": "Sessões NTLM por ntlm.type",
+      "NTLM sessions": "Sessões NTLM",
+      "NTLM bytes": "Bytes NTLM",
+      "Hosts": "Hosts",
+      "Domains": "Domínios",
+      "Target names": "Nomes de destino",
+      "Versions": "Versões",
+      "DNS domains": "Domínios DNS",
+      "NetBIOS computer names": "Nomes de computador NetBIOS",
+      "Clients": "Clientes",
+      "Servers": "Servidores",
+      "NTLM tree: who authenticated where (click a host to re-root)": "Árvore NTLM: quem se autenticou onde (clique em um host para torná-lo a raiz)"
+    },
+    "zh": {
+      "NTLM": "NTLM",
+      "NTLM sessions: protocols == ntlm": "NTLM 会话：protocols == ntlm",
+      "Protocols": "协议",
+      "NTLM sessions by ntlm.type": "按 ntlm.type 的 NTLM 会话",
+      "NTLM sessions": "NTLM 会话",
+      "NTLM bytes": "NTLM 字节",
+      "Hosts": "主机",
+      "Domains": "域",
+      "Target names": "目标名称",
+      "Versions": "版本",
+      "DNS domains": "DNS 域",
+      "NetBIOS computer names": "NetBIOS 计算机名",
+      "Clients": "客户端",
+      "Servers": "服务器",
+      "NTLM tree: who authenticated where (click a host to re-root)": "NTLM 树：谁在哪里认证（点击主机可重设根节点）"
+    },
+    "x-pl": {
+      "NTLM": "NTLMay",
+      "NTLM sessions: protocols == ntlm": "NTLMay essionssay: otocolspray == ntlmay",
+      "Protocols": "Otocolspray",
+      "NTLM sessions by ntlm.type": "NTLMay essionssay byay ntlmay.etypay",
+      "NTLM sessions": "NTLMay essionssay",
+      "NTLM bytes": "NTLMay esbytay",
+      "Hosts": "Ostshay",
+      "Domains": "Omainsday",
+      "Target names": "Argettay amesnay",
+      "Versions": "Ersionsvay",
+      "DNS domains": "DNSay omainsday",
+      "NetBIOS computer names": "EtBIOSnay omputercay amesnay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay",
+      "NTLM tree: who authenticated where (click a host to re-root)": "NTLMay eetray: owhay authenticatedway erewhay (ickclay away osthay otay eray-ootray)"
+    }
+  }
+}

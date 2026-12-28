@@ -32,6 +32,11 @@
       "hasPassword"
      ],
      "flagsCnt" : 2,
+     "payloadLen" : [
+      "3",
+      "4"
+     ],
+     "payloadLenCnt" : 2,
      "qos" : [
       "0",
       "1"
@@ -191,6 +196,10 @@
       "hasWill"
      ],
      "flagsCnt" : 2,
+     "payloadLen" : [
+      11
+     ],
+     "payloadLenCnt" : 1,
      "qos" : [
       "1",
       "2"
@@ -485,6 +494,11 @@
       "cleanSession"
      ],
      "flagsCnt" : 1,
+     "payloadLen" : [
+      "13",
+      "5"
+     ],
+     "payloadLenCnt" : 2,
      "qos" : [
       "0",
       "1"
@@ -638,6 +652,10 @@
       "hasPassword"
      ],
      "flagsCnt" : 2,
+     "payloadLen" : [
+      22
+     ],
+     "payloadLenCnt" : 1,
      "qos" : [
       1
      ],
@@ -932,6 +950,10 @@
       "cleanSession"
      ],
      "flagsCnt" : 1,
+     "payloadLen" : [
+      0
+     ],
+     "payloadLenCnt" : 1,
      "qos" : [
       0
      ],
@@ -1325,6 +1347,435 @@
      "gateway_user"
     ],
     "userCnt" : 1,
+    "zeekintel" : [
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.dst"
+     }
+    ],
+    "zeekintelCnt" : 1
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 110
+    },
+    "destination" : {
+     "bytes" : 160,
+     "ip" : "10.0.0.100",
+     "packets" : 4,
+     "port" : 1883
+    },
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "fileId" : [],
+    "firstPacket" : 1700000300000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700000300400,
+    "length" : 400,
+    "mqtt" : {
+     "clientId" : [
+      "v5-will-client"
+     ],
+     "clientIdCnt" : 1,
+     "flags" : [
+      "cleanSession",
+      "hasPassword",
+      "hasWill",
+      "willRetain"
+     ],
+     "flagsCnt" : 4,
+     "payloadLen" : [
+      5
+     ],
+     "payloadLenCnt" : 1,
+     "qos" : [
+      "0",
+      "1"
+     ],
+     "qosCnt" : 2,
+     "topic" : [
+      "devices/v5/temp"
+     ],
+     "topicCnt" : 1,
+     "type" : [
+      "CONNECT",
+      "DISCONNECT",
+      "PUBLISH"
+     ],
+     "typeCnt" : 3,
+     "version" : [
+      "5.0"
+     ],
+     "versionCnt" : 1,
+     "willTopic" : [
+      "devices/v5/status"
+     ],
+     "willTopicCnt" : 1
+    },
+    "network" : {
+     "bytes" : 470,
+     "community_id" : "1:nW1SkWa2kSfukyMiD1++B8v4fLA=",
+     "packets" : 9
+    },
+    "node" : "test",
+    "packetLen" : [
+     56,
+     56,
+     56,
+     140,
+     56,
+     80,
+     56,
+     58,
+     56
+    ],
+    "packetPos" : [
+     30948,
+     31004,
+     31060,
+     31116,
+     31256,
+     31312,
+     31392,
+     31448,
+     31506
+    ],
+    "packetRange" : {
+     "gte" : 1700000300000,
+     "lte" : 1700000300400
+    },
+    "protocol" : [
+     "mqtt",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 310,
+     "ip" : "192.168.1.64",
+     "packets" : 5,
+     "port" : 55560
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "105200044d515454",
+    "srcRIR" : "ARIN",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "zeek:intel"
+    ],
+    "tagsCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 4,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 0,
+     "psh" : 3,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 28672
+    },
+    "totDataBytes" : 110,
+    "user" : [
+     "v5user"
+    ],
+    "userCnt" : 1,
+    "zeekintel" : [
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.dst"
+     }
+    ],
+    "zeekintelCnt" : 1
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 29
+    },
+    "destination" : {
+     "bytes" : 120,
+     "ip" : "10.0.0.100",
+     "packets" : 3,
+     "port" : 1883
+    },
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "fileId" : [],
+    "firstPacket" : 1700000310000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700000310300,
+    "length" : 300,
+    "mqtt" : {
+     "clientId" : [
+      "v6-client"
+     ],
+     "clientIdCnt" : 1,
+     "flags" : [
+      "cleanSession"
+     ],
+     "flagsCnt" : 1,
+     "type" : [
+      "CONNECT"
+     ],
+     "typeCnt" : 1,
+     "version" : [
+      "unknown"
+     ],
+     "versionCnt" : 1
+    },
+    "network" : {
+     "bytes" : 309,
+     "community_id" : "1:NuorwQLFRWHgfm8TnSMyzkagKME=",
+     "packets" : 7
+    },
+    "node" : "test",
+    "packetLen" : [
+     56,
+     56,
+     56,
+     79,
+     56,
+     62,
+     56
+    ],
+    "packetPos" : [
+     31562,
+     31618,
+     31674,
+     31730,
+     31809,
+     31865,
+     31927
+    ],
+    "packetRange" : {
+     "gte" : 1700000310000,
+     "lte" : 1700000310300
+    },
+    "protocol" : [
+     "mqtt",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 189,
+     "ip" : "192.168.1.65",
+     "packets" : 4,
+     "port" : 55561
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "101500044d515454",
+    "srcRIR" : "ARIN",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "mqtt:bad-varint",
+     "zeek:intel"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 3,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 0,
+     "psh" : 2,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 28672
+    },
+    "totDataBytes" : 29,
+    "zeekintel" : [
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.dst"
+     }
+    ],
+    "zeekintelCnt" : 1
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-23m11"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 39
+    },
+    "destination" : {
+     "bytes" : 120,
+     "ip" : "10.0.0.100",
+     "packets" : 3,
+     "port" : 1883
+    },
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "fileId" : [],
+    "firstPacket" : 1700000320000,
+    "initRTT" : 50,
+    "ipProtocol" : 6,
+    "lastPacket" : 1700000320300,
+    "length" : 300,
+    "mqtt" : {
+     "clientId" : [
+      "bad-publish-client"
+     ],
+     "clientIdCnt" : 1,
+     "flags" : [
+      "cleanSession"
+     ],
+     "flagsCnt" : 1,
+     "type" : [
+      "CONNECT",
+      "PUBLISH"
+     ],
+     "typeCnt" : 2,
+     "version" : [
+      "3.1.1"
+     ],
+     "versionCnt" : 1
+    },
+    "network" : {
+     "bytes" : 319,
+     "community_id" : "1:aL/V6CaU+uswqYIEJErcJt0Pd5Q=",
+     "packets" : 7
+    },
+    "node" : "test",
+    "packetLen" : [
+     56,
+     56,
+     56,
+     88,
+     56,
+     63,
+     56
+    ],
+    "packetPos" : [
+     31983,
+     32039,
+     32095,
+     32151,
+     32239,
+     32295,
+     32358
+    ],
+    "packetRange" : {
+     "gte" : 1700000320000,
+     "lte" : 1700000320300
+    },
+    "protocol" : [
+     "mqtt",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "bytes" : 199,
+     "ip" : "192.168.1.66",
+     "packets" : 4,
+     "port" : 55562
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "101e00044d515454",
+    "srcRIR" : "ARIN",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "mqtt:bad-publish",
+     "zeek:intel"
+    ],
+    "tagsCnt" : 2,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 3,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 0,
+     "psh" : 2,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 28672
+    },
+    "totDataBytes" : 39,
     "zeekintel" : [
      {
       "desc" : "matches 10.0.0.x test traffic",

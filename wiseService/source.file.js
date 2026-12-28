@@ -63,6 +63,12 @@ class FileSource extends SimpleSource {
   }
 
   // ----------------------------------------------------------------------------
+  // The file the web page reads and writes, it checks it first
+  get rawFile () {
+    return this.file;
+  }
+
+  // ----------------------------------------------------------------------------
   getSourceRaw (cb) {
     fs.readFile(this.file, (err, body) => {
       if (err) {
@@ -92,7 +98,7 @@ exports.initSource = function (api) {
     editable: true,
     displayable: true,
     fields: [
-      { name: 'file', required: true, help: 'The path of the file to load' },
+      { name: 'file', kind: 'path', required: true, help: 'The path of the file to load' },
       { name: 'type', required: false, help: 'The wise query type this source supports' },
       { name: 'tags', required: false, help: 'Comma separated list of tags to set for matches', regex: '^[-a-z0-9,]+' },
       { name: 'format', required: false, help: 'The format data is in: csv (default), tagger, jsonl, or json', regex: '^(csv|tagger|jsonl|json)$' },

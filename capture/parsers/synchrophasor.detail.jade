@@ -1,5 +1,5 @@
 if (session.synchrophasor)
-  div.sessionDetailMeta.bold Synchrophasor
+  +sectionTitle("synchrophasor.title", "Synchrophasor")
   dl.sessionDetailMeta
     +arrayList(session.synchrophasor, "frameType", "Frame Type", "synchrophasor.frameType")
     +arrayList(session.synchrophasor, "idcode", "ID Code", "synchrophasor.idcode")

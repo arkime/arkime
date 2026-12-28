@@ -1,0 +1,345 @@
+{
+  "en": {
+    "groups": {
+      "misp": "MISP"
+    },
+    "fields": {
+      "misp.category": {
+        "name": "Category"
+      },
+      "misp.event": {
+        "name": "Event"
+      },
+      "misp.event-id": {
+        "name": "Event Id"
+      },
+      "misp.org": {
+        "name": "Org"
+      },
+      "misp.server": {
+        "name": "Server"
+      },
+      "misp.tag": {
+        "name": "Tag"
+      },
+      "misp.threat-level": {
+        "name": "Threat Level"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "misp": "MISP"
+    },
+    "fields": {
+      "misp.category": {
+        "name": "Kategorie",
+        "help": "MISP-Attributkategorie"
+      },
+      "misp.event": {
+        "name": "Ereignis",
+        "help": "MISP-Ereignisinfo"
+      },
+      "misp.event-id": {
+        "name": "Ereignis-ID",
+        "help": "MISP-Ereignis-ID"
+      },
+      "misp.org": {
+        "name": "Org",
+        "help": "Ersteller-Organisation des MISP-Ereignisses"
+      },
+      "misp.server": {
+        "name": "Server",
+        "help": "MISP-Server"
+      },
+      "misp.tag": {
+        "name": "Tag",
+        "help": "MISP-Ereignis- und Attribut-Tags"
+      },
+      "misp.threat-level": {
+        "name": "Bedrohungsstufe",
+        "help": "MISP-Ereignis-Bedrohungsstufe"
+      }
+    }
+  },
+  "es": {
+    "groups": {
+      "misp": "MISP"
+    },
+    "fields": {
+      "misp.category": {
+        "name": "Categoría",
+        "help": "Categoría del atributo de MISP"
+      },
+      "misp.event": {
+        "name": "Evento",
+        "help": "Información del evento de MISP"
+      },
+      "misp.event-id": {
+        "name": "Id de evento",
+        "help": "Id del evento de MISP"
+      },
+      "misp.org": {
+        "name": "Org.",
+        "help": "Organización creadora del evento de MISP"
+      },
+      "misp.server": {
+        "name": "Servidor",
+        "help": "Servidor MISP"
+      },
+      "misp.tag": {
+        "name": "Etiqueta",
+        "help": "Etiquetas de eventos y atributos de MISP"
+      },
+      "misp.threat-level": {
+        "name": "Nivel de amenaza",
+        "help": "Nivel de amenaza del evento de MISP"
+      }
+    }
+  },
+  "et": {
+    "groups": {
+      "misp": "MISP"
+    },
+    "fields": {
+      "misp.category": {
+        "name": "Kategooria",
+        "help": "MISP atribuudi kategooria"
+      },
+      "misp.event": {
+        "name": "Sündmus",
+        "help": "MISP sündmuse teave"
+      },
+      "misp.event-id": {
+        "name": "Sündmuse ID",
+        "help": "MISP sündmuse ID"
+      },
+      "misp.org": {
+        "name": "Org",
+        "help": "MISP sündmuse looja organisatsioon"
+      },
+      "misp.server": {
+        "name": "Server",
+        "help": "MISP server"
+      },
+      "misp.tag": {
+        "name": "Silt",
+        "help": "MISP sündmuse ja atribuudi sildid"
+      },
+      "misp.threat-level": {
+        "name": "Ohutase",
+        "help": "MISP sündmuse ohutase"
+      }
+    }
+  },
+  "fr": {
+    "groups": {
+      "misp": "MISP"
+    },
+    "fields": {
+      "misp.category": {
+        "name": "Catégorie",
+        "help": "Catégorie d'attribut MISP"
+      },
+      "misp.event": {
+        "name": "Événement",
+        "help": "Infos sur l'événement MISP"
+      },
+      "misp.event-id": {
+        "name": "ID d'événement",
+        "help": "ID d'événement MISP"
+      },
+      "misp.org": {
+        "name": "Org",
+        "help": "Organisation créatrice de l'événement MISP"
+      },
+      "misp.server": {
+        "name": "Serveur",
+        "help": "Serveur MISP"
+      },
+      "misp.tag": {
+        "name": "Tag",
+        "help": "Tags d'événement et d'attribut MISP"
+      },
+      "misp.threat-level": {
+        "name": "Niveau de menace",
+        "help": "Niveau de menace de l'événement MISP"
+      }
+    }
+  },
+  "ja": {
+    "groups": {
+      "misp": "MISP"
+    },
+    "fields": {
+      "misp.category": {
+        "name": "カテゴリ",
+        "help": "MISP 属性カテゴリ"
+      },
+      "misp.event": {
+        "name": "イベント",
+        "help": "MISP イベント情報"
+      },
+      "misp.event-id": {
+        "name": "イベント ID",
+        "help": "MISP イベント ID"
+      },
+      "misp.org": {
+        "name": "組織",
+        "help": "MISP イベント作成者の組織"
+      },
+      "misp.server": {
+        "name": "サーバー",
+        "help": "MISP サーバー"
+      },
+      "misp.tag": {
+        "name": "タグ",
+        "help": "MISP イベントおよび属性のタグ"
+      },
+      "misp.threat-level": {
+        "name": "脅威レベル",
+        "help": "MISP イベントの脅威レベル"
+      }
+    }
+  },
+  "ko": {
+    "groups": {
+      "misp": "MISP"
+    },
+    "fields": {
+      "misp.category": {
+        "name": "카테고리",
+        "help": "MISP 속성 카테고리"
+      },
+      "misp.event": {
+        "name": "이벤트",
+        "help": "MISP 이벤트 정보"
+      },
+      "misp.event-id": {
+        "name": "이벤트 ID",
+        "help": "MISP 이벤트 ID"
+      },
+      "misp.org": {
+        "name": "조직",
+        "help": "MISP 이벤트 생성 조직"
+      },
+      "misp.server": {
+        "name": "서버",
+        "help": "MISP 서버"
+      },
+      "misp.tag": {
+        "name": "태그",
+        "help": "MISP 이벤트 및 속성 태그"
+      },
+      "misp.threat-level": {
+        "name": "위협 수준",
+        "help": "MISP 이벤트 위협 수준"
+      }
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "misp": "MISP"
+    },
+    "fields": {
+      "misp.category": {
+        "name": "Categoria",
+        "help": "Categoria do atributo MISP"
+      },
+      "misp.event": {
+        "name": "Evento",
+        "help": "Informações do evento MISP"
+      },
+      "misp.event-id": {
+        "name": "ID do evento",
+        "help": "ID do evento MISP"
+      },
+      "misp.org": {
+        "name": "Org",
+        "help": "Organização criadora do evento MISP"
+      },
+      "misp.server": {
+        "name": "Servidor",
+        "help": "Servidor MISP"
+      },
+      "misp.tag": {
+        "name": "Tag",
+        "help": "Tags de eventos e atributos MISP"
+      },
+      "misp.threat-level": {
+        "name": "Nível de ameaça",
+        "help": "Nível de ameaça do evento MISP"
+      }
+    }
+  },
+  "zh": {
+    "groups": {
+      "misp": "MISP"
+    },
+    "fields": {
+      "misp.category": {
+        "name": "类别",
+        "help": "MISP 属性类别"
+      },
+      "misp.event": {
+        "name": "事件",
+        "help": "MISP 事件信息"
+      },
+      "misp.event-id": {
+        "name": "事件 ID",
+        "help": "MISP 事件 ID"
+      },
+      "misp.org": {
+        "name": "组织",
+        "help": "MISP 事件创建者组织"
+      },
+      "misp.server": {
+        "name": "服务器",
+        "help": "MISP 服务器"
+      },
+      "misp.tag": {
+        "name": "标签",
+        "help": "MISP 事件和属性标签"
+      },
+      "misp.threat-level": {
+        "name": "威胁级别",
+        "help": "MISP 事件威胁级别"
+      }
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "misp": "ISPmay"
+    },
+    "fields": {
+      "misp.category": {
+        "name": "Ategorycay",
+        "help": "ISPmay Attributeway Ategorycay"
+      },
+      "misp.event": {
+        "name": "Eventway",
+        "help": "ISPmay Eventway Infoway"
+      },
+      "misp.event-id": {
+        "name": "Eventway Idway",
+        "help": "ISPmay Eventway Idway"
+      },
+      "misp.org": {
+        "name": "Orgway",
+        "help": "ISPmay Eventway Eatorcray Orgway"
+      },
+      "misp.server": {
+        "name": "Erversay",
+        "help": "ISPmay Erversay"
+      },
+      "misp.tag": {
+        "name": "Agtay",
+        "help": "ISPmay Eventway andway Attributeway Agstay"
+      },
+      "misp.threat-level": {
+        "name": "Eatthray Evellay",
+        "help": "ISPmay Eventway Eatthray Evellay"
+      }
+    }
+  }
+}

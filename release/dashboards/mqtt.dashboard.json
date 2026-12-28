@@ -1,0 +1,276 @@
+{
+  "name": "MQTT",
+  "description": "MQTT sessions: protocols == mqtt",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == mqtt",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "mqtt.type",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "MQTT sessions by mqtt.type"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "MQTT sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "MQTT bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "mqtt.topic",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Topics"
+      },
+      {
+        "id": "w5",
+        "field": "mqtt.version",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Versions"
+      },
+      {
+        "id": "w6",
+        "field": "mqtt.clientId",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Client IDs"
+      },
+      {
+        "id": "w7",
+        "field": "mqtt.topic",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Topics"
+      },
+      {
+        "id": "w8",
+        "field": "mqtt.qos",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "QoS"
+      },
+      {
+        "id": "w9",
+        "field": "mqtt.connackCode",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "CONNACK codes"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w11",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w12",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "mqtt.clientId",
+          "mqtt.type",
+          "mqtt.topic"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "MQTT": "MQTT",
+      "MQTT sessions: protocols == mqtt": "MQTT-Sitzungen: protocols == mqtt",
+      "Protocols": "Protokolle",
+      "MQTT sessions by mqtt.type": "MQTT-Sitzungen nach mqtt.type",
+      "MQTT sessions": "MQTT-Sitzungen",
+      "MQTT bytes": "MQTT-Bytes",
+      "Topics": "Topics",
+      "Versions": "Versionen",
+      "Client IDs": "Client-IDs",
+      "QoS": "QoS",
+      "CONNACK codes": "CONNACK-Codes",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "MQTT": "MQTT",
+      "MQTT sessions: protocols == mqtt": "Sesiones MQTT: protocols == mqtt",
+      "Protocols": "Protocolos",
+      "MQTT sessions by mqtt.type": "Sesiones MQTT por mqtt.type",
+      "MQTT sessions": "Sesiones MQTT",
+      "MQTT bytes": "Bytes MQTT",
+      "Topics": "Temas",
+      "Versions": "Versiones",
+      "Client IDs": "IDs de cliente",
+      "QoS": "QoS",
+      "CONNACK codes": "Códigos CONNACK",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "MQTT": "MQTT",
+      "MQTT sessions: protocols == mqtt": "MQTT-seansid: protocols == mqtt",
+      "Protocols": "Protokollid",
+      "MQTT sessions by mqtt.type": "MQTT-seansid mqtt.type järgi",
+      "MQTT sessions": "MQTT-seansid",
+      "MQTT bytes": "MQTT-baidid",
+      "Topics": "Teemad",
+      "Versions": "Versioonid",
+      "Client IDs": "Kliendi ID-d",
+      "QoS": "QoS",
+      "CONNACK codes": "CONNACK-koodid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "MQTT": "MQTT",
+      "MQTT sessions: protocols == mqtt": "Sessions MQTT : protocols == mqtt",
+      "Protocols": "Protocoles",
+      "MQTT sessions by mqtt.type": "Sessions MQTT par mqtt.type",
+      "MQTT sessions": "Sessions MQTT",
+      "MQTT bytes": "Octets MQTT",
+      "Topics": "Topics",
+      "Versions": "Versions",
+      "Client IDs": "ID client",
+      "QoS": "QoS",
+      "CONNACK codes": "Codes CONNACK",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "MQTT": "MQTT",
+      "MQTT sessions: protocols == mqtt": "MQTT セッション: protocols == mqtt",
+      "Protocols": "プロトコル",
+      "MQTT sessions by mqtt.type": "mqtt.type 別 MQTT セッション",
+      "MQTT sessions": "MQTT セッション",
+      "MQTT bytes": "MQTT バイト",
+      "Topics": "トピック",
+      "Versions": "バージョン",
+      "Client IDs": "クライアント ID",
+      "QoS": "QoS",
+      "CONNACK codes": "CONNACK コード",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "MQTT": "MQTT",
+      "MQTT sessions: protocols == mqtt": "MQTT 세션: protocols == mqtt",
+      "Protocols": "프로토콜",
+      "MQTT sessions by mqtt.type": "mqtt.type별 MQTT 세션",
+      "MQTT sessions": "MQTT 세션",
+      "MQTT bytes": "MQTT 바이트",
+      "Topics": "토픽",
+      "Versions": "버전",
+      "Client IDs": "클라이언트 ID",
+      "QoS": "QoS",
+      "CONNACK codes": "CONNACK 코드",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "MQTT": "MQTT",
+      "MQTT sessions: protocols == mqtt": "Sessões MQTT: protocols == mqtt",
+      "Protocols": "Protocolos",
+      "MQTT sessions by mqtt.type": "Sessões MQTT por mqtt.type",
+      "MQTT sessions": "Sessões MQTT",
+      "MQTT bytes": "Bytes MQTT",
+      "Topics": "Tópicos",
+      "Versions": "Versões",
+      "Client IDs": "IDs de cliente",
+      "QoS": "QoS",
+      "CONNACK codes": "Códigos CONNACK",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "MQTT": "MQTT",
+      "MQTT sessions: protocols == mqtt": "MQTT 会话：protocols == mqtt",
+      "Protocols": "协议",
+      "MQTT sessions by mqtt.type": "按 mqtt.type 的 MQTT 会话",
+      "MQTT sessions": "MQTT 会话",
+      "MQTT bytes": "MQTT 字节",
+      "Topics": "主题",
+      "Versions": "版本",
+      "Client IDs": "客户端 ID",
+      "QoS": "QoS",
+      "CONNACK codes": "CONNACK 代码",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "MQTT": "MQTTay",
+      "MQTT sessions: protocols == mqtt": "MQTTay essionssay: otocolspray == mqttay",
+      "Protocols": "Otocolspray",
+      "MQTT sessions by mqtt.type": "MQTTay essionssay byay mqttay.etypay",
+      "MQTT sessions": "MQTTay essionssay",
+      "MQTT bytes": "MQTTay esbytay",
+      "Topics": "Opicstay",
+      "Versions": "Ersionsvay",
+      "Client IDs": "Ientclay IDsway",
+      "QoS": "OSqay",
+      "CONNACK codes": "ONNACKcay odescay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
+  }
+}

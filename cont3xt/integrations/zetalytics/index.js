@@ -119,7 +119,7 @@ class ZetalyticsIntegration extends Integration {
       if (err?.response?.data) {
         console.log(this.name, query, 'Error:', err.response.status, JSON.stringify(err.response.data));
       } else {
-        console.log(this.name, query, err);
+        this.logError(query, err);
       }
       return null;
     }

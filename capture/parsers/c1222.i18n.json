@@ -1,0 +1,333 @@
+{
+  "en": {
+    "groups": {
+      "c1222": "ANSI C12.22"
+    },
+    "fields": {
+      "c1222.calledApInvocationId": {
+        "name": "Called AP Invocation ID"
+      },
+      "c1222.calledApTitle": {
+        "name": "Called AP Title"
+      },
+      "c1222.callingApInvocationId": {
+        "name": "Calling AP Invocation ID"
+      },
+      "c1222.callingApTitle": {
+        "name": "Calling AP Title"
+      },
+      "c1222.responseControl": {
+        "name": "Response Control"
+      },
+      "c1222.securityMode": {
+        "name": "Security Mode"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "c1222": "ANSI C12.22"
+    },
+    "fields": {
+      "c1222.calledApInvocationId": {
+        "name": "Angerufene AP-Aufruf-ID",
+        "help": "C12.22-Aufrufkennung des angerufenen AP"
+      },
+      "c1222.calledApTitle": {
+        "name": "Angerufener AP-Titel",
+        "help": "C12.22-AP-Titel-OID des Angerufenen"
+      },
+      "c1222.callingApInvocationId": {
+        "name": "Anrufende AP-Aufruf-ID",
+        "help": "C12.22-Aufrufkennung des anrufenden AP"
+      },
+      "c1222.callingApTitle": {
+        "name": "Anrufender AP-Titel",
+        "help": "C12.22-AP-Titel-OID des Anrufenden"
+      },
+      "c1222.responseControl": {
+        "name": "Antwortsteuerung",
+        "help": "C12.22-EPSEM-Antwortsteuerung"
+      },
+      "c1222.securityMode": {
+        "name": "Sicherheitsmodus",
+        "help": "C12.22-EPSEM-Sicherheitsmodus"
+      }
+    },
+    "strings": {
+      "c1222.title": "ANSI C12.22"
+    }
+  },
+  "es": {
+    "groups": {
+      "c1222": "ANSI C12.22"
+    },
+    "fields": {
+      "c1222.calledApInvocationId": {
+        "name": "ID de invocación del AP llamado",
+        "help": "Identificador de invocación del AP llamado de C12.22"
+      },
+      "c1222.calledApTitle": {
+        "name": "Título del AP llamado",
+        "help": "OID del título del AP llamado de C12.22"
+      },
+      "c1222.callingApInvocationId": {
+        "name": "ID de invocación del AP llamante",
+        "help": "Identificador de invocación del AP llamante de C12.22"
+      },
+      "c1222.callingApTitle": {
+        "name": "Título del AP llamante",
+        "help": "OID del título del AP llamante de C12.22"
+      },
+      "c1222.responseControl": {
+        "name": "Control de respuesta",
+        "help": "Control de respuesta EPSEM de C12.22"
+      },
+      "c1222.securityMode": {
+        "name": "Modo de seguridad",
+        "help": "Modo de seguridad EPSEM de C12.22"
+      }
+    },
+    "strings": {
+      "c1222.title": "ANSI C12.22"
+    }
+  },
+  "et": {
+    "groups": {
+      "c1222": "ANSI C12.22"
+    },
+    "fields": {
+      "c1222.calledApInvocationId": {
+        "name": "Kutsutava AP väljakutse ID",
+        "help": "C12.22 kutsutava AP väljakutse identifikaator"
+      },
+      "c1222.calledApTitle": {
+        "name": "Kutsutava AP pealkiri",
+        "help": "C12.22 kutsutava AP pealkirja OID"
+      },
+      "c1222.callingApInvocationId": {
+        "name": "Kutsuva AP väljakutse ID",
+        "help": "C12.22 kutsuva AP väljakutse identifikaator"
+      },
+      "c1222.callingApTitle": {
+        "name": "Kutsuva AP pealkiri",
+        "help": "C12.22 kutsuva AP pealkirja OID"
+      },
+      "c1222.responseControl": {
+        "name": "Vastuse juhtimine",
+        "help": "C12.22 EPSEM vastuse juhtimine"
+      },
+      "c1222.securityMode": {
+        "name": "Turvarežiim",
+        "help": "C12.22 EPSEM turvarežiim"
+      }
+    },
+    "strings": {
+      "c1222.title": "ANSI C12.22"
+    }
+  },
+  "fr": {
+    "groups": {
+      "c1222": "ANSI C12.22"
+    },
+    "fields": {
+      "c1222.calledApInvocationId": {
+        "name": "ID d'invocation AP appelé",
+        "help": "Identifiant d'invocation de l'AP appelé C12.22"
+      },
+      "c1222.calledApTitle": {
+        "name": "Titre AP appelé",
+        "help": "OID du titre de l'AP appelé C12.22"
+      },
+      "c1222.callingApInvocationId": {
+        "name": "ID d'invocation AP appelant",
+        "help": "Identifiant d'invocation de l'AP appelant C12.22"
+      },
+      "c1222.callingApTitle": {
+        "name": "Titre AP appelant",
+        "help": "OID du titre de l'AP appelant C12.22"
+      },
+      "c1222.responseControl": {
+        "name": "Contrôle de réponse",
+        "help": "Contrôle de réponse EPSEM C12.22"
+      },
+      "c1222.securityMode": {
+        "name": "Mode de sécurité",
+        "help": "Mode de sécurité EPSEM C12.22"
+      }
+    },
+    "strings": {
+      "c1222.title": "ANSI C12.22"
+    }
+  },
+  "ja": {
+    "groups": {
+      "c1222": "ANSI C12.22"
+    },
+    "fields": {
+      "c1222.calledApInvocationId": {
+        "name": "着信側 AP 呼び出し ID",
+        "help": "C12.22 着信側 AP 呼び出し識別子"
+      },
+      "c1222.calledApTitle": {
+        "name": "着信側 AP タイトル",
+        "help": "C12.22 着信側 AP タイトル OID"
+      },
+      "c1222.callingApInvocationId": {
+        "name": "発信側 AP 呼び出し ID",
+        "help": "C12.22 発信側 AP 呼び出し識別子"
+      },
+      "c1222.callingApTitle": {
+        "name": "発信側 AP タイトル",
+        "help": "C12.22 発信側 AP タイトル OID"
+      },
+      "c1222.responseControl": {
+        "name": "応答制御",
+        "help": "C12.22 EPSEM 応答制御"
+      },
+      "c1222.securityMode": {
+        "name": "セキュリティモード",
+        "help": "C12.22 EPSEM セキュリティモード"
+      }
+    },
+    "strings": {
+      "c1222.title": "ANSI C12.22"
+    }
+  },
+  "ko": {
+    "groups": {
+      "c1222": "ANSI C12.22"
+    },
+    "fields": {
+      "c1222.calledApInvocationId": {
+        "name": "착신 AP 호출 ID",
+        "help": "C12.22 착신 AP 호출 식별자"
+      },
+      "c1222.calledApTitle": {
+        "name": "착신 AP 타이틀",
+        "help": "C12.22 착신 AP 타이틀 OID"
+      },
+      "c1222.callingApInvocationId": {
+        "name": "발신 AP 호출 ID",
+        "help": "C12.22 발신 AP 호출 식별자"
+      },
+      "c1222.callingApTitle": {
+        "name": "발신 AP 타이틀",
+        "help": "C12.22 발신 AP 타이틀 OID"
+      },
+      "c1222.responseControl": {
+        "name": "응답 제어",
+        "help": "C12.22 EPSEM 응답 제어"
+      },
+      "c1222.securityMode": {
+        "name": "보안 모드",
+        "help": "C12.22 EPSEM 보안 모드"
+      }
+    },
+    "strings": {
+      "c1222.title": "ANSI C12.22"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "c1222": "ANSI C12.22"
+    },
+    "fields": {
+      "c1222.calledApInvocationId": {
+        "name": "ID de invocação do AP chamado",
+        "help": "Identificador de invocação do AP chamado C12.22"
+      },
+      "c1222.calledApTitle": {
+        "name": "Título do AP chamado",
+        "help": "OID do título do AP chamado C12.22"
+      },
+      "c1222.callingApInvocationId": {
+        "name": "ID de invocação do AP chamador",
+        "help": "Identificador de invocação do AP chamador C12.22"
+      },
+      "c1222.callingApTitle": {
+        "name": "Título do AP chamador",
+        "help": "OID do título do AP chamador C12.22"
+      },
+      "c1222.responseControl": {
+        "name": "Controle de resposta",
+        "help": "Controle de resposta EPSEM C12.22"
+      },
+      "c1222.securityMode": {
+        "name": "Modo de segurança",
+        "help": "Modo de segurança EPSEM C12.22"
+      }
+    },
+    "strings": {
+      "c1222.title": "ANSI C12.22"
+    }
+  },
+  "zh": {
+    "groups": {
+      "c1222": "ANSI C12.22"
+    },
+    "fields": {
+      "c1222.calledApInvocationId": {
+        "name": "被叫 AP 调用 ID",
+        "help": "C12.22 被叫 AP 调用标识符"
+      },
+      "c1222.calledApTitle": {
+        "name": "被叫 AP 标题",
+        "help": "C12.22 被叫 AP 标题 OID"
+      },
+      "c1222.callingApInvocationId": {
+        "name": "主叫 AP 调用 ID",
+        "help": "C12.22 主叫 AP 调用标识符"
+      },
+      "c1222.callingApTitle": {
+        "name": "主叫 AP 标题",
+        "help": "C12.22 主叫 AP 标题 OID"
+      },
+      "c1222.responseControl": {
+        "name": "响应控制",
+        "help": "C12.22 EPSEM 响应控制"
+      },
+      "c1222.securityMode": {
+        "name": "安全模式",
+        "help": "C12.22 EPSEM 安全模式"
+      }
+    },
+    "strings": {
+      "c1222.title": "ANSI C12.22"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "c1222": "ANSIway Cay12.22"
+    },
+    "fields": {
+      "c1222.calledApInvocationId": {
+        "name": "Alledcay APway Invocationway IDway",
+        "help": "Cay12.22 alledcay APway invocationway identifierway"
+      },
+      "c1222.calledApTitle": {
+        "name": "Alledcay APway Itletay",
+        "help": "Cay12.22 alledcay APway itletay OIDway"
+      },
+      "c1222.callingApInvocationId": {
+        "name": "Allingcay APway Invocationway IDway",
+        "help": "Cay12.22 allingcay APway invocationway identifierway"
+      },
+      "c1222.callingApTitle": {
+        "name": "Allingcay APway Itletay",
+        "help": "Cay12.22 allingcay APway itletay OIDway"
+      },
+      "c1222.responseControl": {
+        "name": "Esponseray Ontrolcay",
+        "help": "Cay12.22 EPSEMway esponseray ontrolcay"
+      },
+      "c1222.securityMode": {
+        "name": "Ecuritysay Odemay",
+        "help": "Cay12.22 EPSEMway ecuritysay odemay"
+      }
+    },
+    "strings": {
+      "c1222.title": "ANSIway Cay12.22"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Test i18n",
+  "description": "A dashboard with translations (api-dashboards.t)",
+  "data": {
+    "version": 1,
+    "folder": "Test",
+    "colorScheme": "rainbow",
+    "widgets": [
+      { "id": "w0", "viewMode": "navigation", "width": 4, "height": 1 },
+      { "id": "w1", "field": "ip.src", "viewMode": "table", "width": 4, "height": 3, "title": "Services (${host})" }
+    ]
+  },
+  "i18n": {
+    "de": { "Test i18n": "Test-i18n", "Services (${host})": "Dienste (${host})" },
+    "pt-BR": { "Test i18n": "Teste i18n" }
+  }
+}

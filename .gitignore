@@ -1,8 +1,10 @@
 # OS & Editor directories and files
 *.so
 *.o
+__pycache__/
 *.dSYM
 *.val
+*.leaks
 .*.swp
 .idea
 .vscode
@@ -36,6 +38,10 @@ tests/GeoLite2*
 tests/oui.txt
 tests/lmdbCache
 tests/fuzz*
+!tests/fuzzing/
+tests/fuzzing/corpus*
+tests/fuzzing/artifacts
+tests/fuzzing/logs
 
 # Require force update
 tests/cont3xt.ini
@@ -54,12 +60,15 @@ parliament/parliament.issues.json
 parliament/parliament.dev.issues.json
 parliament/vueapp/dist
 tests/parliament.dev.issues.json
+*.issues.json.imported
 
 # wiseservice
 wiseService/vueapp/dist
 
 # cont3xt
 cont3xt/vueapp/dist
+*/vueapp/third-party-licenses.json
+arkime-sbom.cdx.json
 
 # common
 common/version.js
@@ -91,6 +100,7 @@ stamp-h1
 OUT
 asan*
 ja4plus.c
+ja4plus.i18n.json
 
 # vite
 components.d.ts
@@ -100,3 +110,10 @@ docs/superpowers/
 
 # supacode
 supacode.json
+capture/plugins/nsmlog/compare-report.md
+
+# arkstore build outputs
+arkstore/arkstore.node
+arkstore/arkstoretool
+arkstore/libarkstore.a
+arkstore/compile_flags.txt

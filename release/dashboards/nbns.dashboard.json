@@ -1,0 +1,249 @@
+{
+  "name": "NetBIOS Names",
+  "description": "NetBIOS name service sessions: protocols == nbns",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == nbns",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "nbns.queryType",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "NetBIOS Names sessions by nbns.queryType"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "NetBIOS Names sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "NetBIOS Names bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "nbns.name",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Names"
+      },
+      {
+        "id": "w5",
+        "field": "nbns.queryType",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true,
+        "title": "Query types"
+      },
+      {
+        "id": "w6",
+        "field": "nbns.queryHost",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Queried hosts"
+      },
+      {
+        "id": "w7",
+        "field": "nbns.ip",
+        "viewMode": "table",
+        "width": 2,
+        "height": 2,
+        "length": 20,
+        "title": "Answer IPs"
+      },
+      {
+        "id": "w8",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w9",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w10",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "nbns.queryHost",
+          "nbns.queryType",
+          "nbns.name",
+          "nbns.ip"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "NetBIOS Names": "NetBIOS-Namen",
+      "NetBIOS name service sessions: protocols == nbns": "Sitzungen des NetBIOS-Namensdienstes: protocols == nbns",
+      "Protocols": "Protokolle",
+      "NetBIOS Names sessions by nbns.queryType": "NetBIOS-Namen-Sitzungen nach nbns.queryType",
+      "NetBIOS Names sessions": "NetBIOS-Namen-Sitzungen",
+      "NetBIOS Names bytes": "NetBIOS-Namen-Bytes",
+      "Names": "Namen",
+      "Query types": "Abfragetypen",
+      "Queried hosts": "Abgefragte Hosts",
+      "Answer IPs": "Antwort-IPs",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "NetBIOS Names": "Nombres NetBIOS",
+      "NetBIOS name service sessions: protocols == nbns": "Sesiones del servicio de nombres NetBIOS: protocols == nbns",
+      "Protocols": "Protocolos",
+      "NetBIOS Names sessions by nbns.queryType": "Sesiones de Nombres NetBIOS por nbns.queryType",
+      "NetBIOS Names sessions": "Sesiones de Nombres NetBIOS",
+      "NetBIOS Names bytes": "Bytes de Nombres NetBIOS",
+      "Names": "Nombres",
+      "Query types": "Tipos de consulta",
+      "Queried hosts": "Hosts consultados",
+      "Answer IPs": "IPs de respuesta",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "NetBIOS Names": "NetBIOS-nimed",
+      "NetBIOS name service sessions: protocols == nbns": "NetBIOS-nimeteenuse seansid: protocols == nbns",
+      "Protocols": "Protokollid",
+      "NetBIOS Names sessions by nbns.queryType": "NetBIOS-nimede seansid nbns.queryType järgi",
+      "NetBIOS Names sessions": "NetBIOS-nimede seansid",
+      "NetBIOS Names bytes": "NetBIOS-nimede baidid",
+      "Names": "Nimed",
+      "Query types": "Päringutüübid",
+      "Queried hosts": "Päritud hostid",
+      "Answer IPs": "Vastuste IP-d",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "NetBIOS Names": "Noms NetBIOS",
+      "NetBIOS name service sessions: protocols == nbns": "Sessions du service de noms NetBIOS : protocols == nbns",
+      "Protocols": "Protocoles",
+      "NetBIOS Names sessions by nbns.queryType": "Sessions Noms NetBIOS par nbns.queryType",
+      "NetBIOS Names sessions": "Sessions Noms NetBIOS",
+      "NetBIOS Names bytes": "Octets Noms NetBIOS",
+      "Names": "Noms",
+      "Query types": "Types de requête",
+      "Queried hosts": "Hôtes interrogés",
+      "Answer IPs": "IP des réponses",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "NetBIOS Names": "NetBIOS 名",
+      "NetBIOS name service sessions: protocols == nbns": "NetBIOS 名前サービスのセッション: protocols == nbns",
+      "Protocols": "プロトコル",
+      "NetBIOS Names sessions by nbns.queryType": "nbns.queryType 別 NetBIOS 名セッション",
+      "NetBIOS Names sessions": "NetBIOS 名セッション",
+      "NetBIOS Names bytes": "NetBIOS 名バイト",
+      "Names": "名前",
+      "Query types": "クエリタイプ",
+      "Queried hosts": "照会されたホスト",
+      "Answer IPs": "応答 IP",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "NetBIOS Names": "NetBIOS 이름",
+      "NetBIOS name service sessions: protocols == nbns": "NetBIOS 이름 서비스 세션: protocols == nbns",
+      "Protocols": "프로토콜",
+      "NetBIOS Names sessions by nbns.queryType": "nbns.queryType별 NetBIOS 이름 세션",
+      "NetBIOS Names sessions": "NetBIOS 이름 세션",
+      "NetBIOS Names bytes": "NetBIOS 이름 바이트",
+      "Names": "이름",
+      "Query types": "쿼리 유형",
+      "Queried hosts": "조회된 호스트",
+      "Answer IPs": "응답 IP",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "NetBIOS Names": "Nomes NetBIOS",
+      "NetBIOS name service sessions: protocols == nbns": "Sessões do serviço de nomes NetBIOS: protocols == nbns",
+      "Protocols": "Protocolos",
+      "NetBIOS Names sessions by nbns.queryType": "Sessões de Nomes NetBIOS por nbns.queryType",
+      "NetBIOS Names sessions": "Sessões de Nomes NetBIOS",
+      "NetBIOS Names bytes": "Bytes de Nomes NetBIOS",
+      "Names": "Nomes",
+      "Query types": "Tipos de consulta",
+      "Queried hosts": "Hosts consultados",
+      "Answer IPs": "IPs das respostas",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "NetBIOS Names": "NetBIOS 名称",
+      "NetBIOS name service sessions: protocols == nbns": "NetBIOS 名称服务会话：protocols == nbns",
+      "Protocols": "协议",
+      "NetBIOS Names sessions by nbns.queryType": "按 nbns.queryType 的 NetBIOS 名称会话",
+      "NetBIOS Names sessions": "NetBIOS 名称会话",
+      "NetBIOS Names bytes": "NetBIOS 名称字节",
+      "Names": "名称",
+      "Query types": "查询类型",
+      "Queried hosts": "被查询的主机",
+      "Answer IPs": "应答 IP",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "NetBIOS Names": "EtBIOSnay Amesnay",
+      "NetBIOS name service sessions: protocols == nbns": "EtBIOSnay amenay ervicesay essionssay: otocolspray == nbnsay",
+      "Protocols": "Otocolspray",
+      "NetBIOS Names sessions by nbns.queryType": "EtBIOSnay Amesnay essionssay byay nbnsay.ueryTypeqay",
+      "NetBIOS Names sessions": "EtBIOSnay Amesnay essionssay",
+      "NetBIOS Names bytes": "EtBIOSnay Amesnay esbytay",
+      "Names": "Amesnay",
+      "Query types": "Ueryqay estypay",
+      "Queried hosts": "Ueriedqay ostshay",
+      "Answer IPs": "Answerway IPsway",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
+  }
+}

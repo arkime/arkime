@@ -3,35 +3,20 @@ Copyright Yahoo Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 <template>
-  <b-button
-    :size="size"
-    v-if="logoutUrl"
-    class="ms-2"
-    @click="logout"
-    id="logout-button"
-    variant="outline-warning">
-    <span class="fa fa-sign-out fa-fw" />
-    <BTooltip
-      target="logout-button"
-      placement="bottom">
+  <!-- the last row of the account menu, set off by a divider -->
+  <template v-if="logoutUrl">
+    <v-divider class="my-1" />
+    <v-list-item
+      prepend-icon="mdi-logout"
+      @click="logout">
       {{ $t('common.logout') }}
-    </BTooltip>
-  </b-button>
+    </v-list-item>
+  </template>
 </template>
 
 <script>
 export default {
   name: 'Logout',
-  props: {
-    size: {
-      type: String,
-      default: 'md'
-    },
-    basePath: {
-      type: String,
-      default: '/'
-    }
-  },
   data () {
     return {
       logoutUrl: this.$constants.LOGOUT_URL

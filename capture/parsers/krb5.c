@@ -12,6 +12,10 @@ LOCAL  int realmField;
 LOCAL  int cnameField;
 LOCAL  int snameField;
 LOCAL  int etypeField;
+LOCAL  int msgTypeField;
+LOCAL  int optionsField;
+LOCAL  int ticketEtypeField;
+LOCAL  int replyEtypeField;
 LOCAL  int errorCodeField;
 
 // Encryption type names - RFC 3961/3962/8009
@@ -120,22 +124,44 @@ LOCAL void krb5_parse_principal_name(ArkimeSession_t *session, int field, const 
     if (num < 2 || seq[1].tag != 1)
         return;
 
-    num = arkime_parsers_asn_get_sequence(seq, 2, seq[1].value, seq[1].len, TRUE);
+    // Most names have 1 or 2 parts, a domain controller's service has 3, ldap/dc.example.com/example.com
+    num = arkime_parsers_asn_get_sequence(seq, 10, seq[1].value, seq[1].len, TRUE);
 
-    int len0, len1;
-    const char *value0;
-    if (num == 1) {
-        value0 = arkime_parsers_asn_sequence_to_string(&seq[0], &len0);
-        if (value0 && len0 > 0)
-            arkime_field_string_add(field, session, value0, len0, TRUE);
-    } else if (num == 2) {
-        char str[255];
-        value0 = arkime_parsers_asn_sequence_to_string(&seq[0], &len0);
-        const char *value1 = arkime_parsers_asn_sequence_to_string(&seq[1], &len1);
-        if (!value0 || !value1)
+    char str[512];
+    BSB  sbsb;
+    BSB_INIT(sbsb, str, sizeof(str));
+    for (int i = 0; i < num; i++) {
+        int plen = 0;
+        const char *part = arkime_parsers_asn_sequence_to_string(&seq[i], &plen);
+        if (!part)
             return;
-        int slen = arkime_snprintf_len(str, sizeof(str), "%.*s/%.*s", len0, value0, len1, value1);
-        arkime_field_string_add(field, session, str, slen, TRUE);
+        if (i > 0)
+            BSB_EXPORT_u08(sbsb, '/');
+        BSB_EXPORT_ptr_some(sbsb, part, plen);
+    }
+    if (BSB_LENGTH(sbsb) > 0)
+        arkime_field_string_add(field, session, str, BSB_LENGTH(sbsb), TRUE);
+}
+/******************************************************************************/
+LOCAL void krb5_parse_realm(ArkimeSession_t *session, ArkimeASNSeq_t *seq)
+{
+    int vlen = 0;
+    const char *value = arkime_parsers_asn_sequence_to_string(seq, &vlen);
+    if (value && vlen > 0)
+        arkime_field_string_add(realmField, session, value, vlen, TRUE);
+}
+/******************************************************************************/
+// EncryptedData ::= SEQUENCE { etype[0], kvno[1] OPTIONAL, cipher[2] }
+LOCAL void krb5_parse_enc_etype(ArkimeSession_t *session, int field, const uint8_t *data, int len)
+{
+    ArkimeASNSeq_t seq[3];
+    int num = arkime_parsers_asn_get_sequence(seq, 3, data, len, TRUE);
+    for (int i = 0; i < num; i++) {
+        if (seq[i].tag != 0)
+            continue;
+        int etype = arkime_parsers_asn_sequence_to_int(&seq[i]);
+        if (etype >= 0 && etype < (int)ARRAY_LEN(krb5Etypes) && krb5Etypes[etype])
+            arkime_field_string_add(field, session, krb5Etypes[etype], -1, TRUE);
     }
 }
 /******************************************************************************/
@@ -165,17 +191,37 @@ LOCAL void krb5_parse_req_body(ArkimeSession_t *session, const uint8_t *data, in
     int num = arkime_parsers_asn_get_sequence(seq, 12, data, len, TRUE);
     if (num < 2)
         return;
-    int vlen;
-    const char *value;
     for (int i = 0; i < num; i++) {
         switch (seq[i].tag) {
+        case 0: {
+            // kdc-options BIT STRING, RFC 4120 5.4.1
+            static const struct {
+                int         byte;
+                uint8_t     bit;
+                const char *name;
+            } kdcOptions[] = {
+                {1, 0x40, "forwardable"}, {1, 0x20, "forwarded"}, {1, 0x10, "proxiable"}, {1, 0x08, "proxy"},
+                {1, 0x04, "allow-postdate"}, {1, 0x02, "postdated"}, {2, 0x80, "renewable"}, {2, 0x01, "canonicalize"},
+                {4, 0x20, "disable-transited-check"}, {4, 0x10, "renewable-ok"}, {4, 0x08, "enc-tkt-in-skey"},
+                {4, 0x02, "renew"}, {4, 0x01, "validate"}
+            };
+            BSB obsb;
+            uint32_t opc, otag, olen;
+            BSB_INIT(obsb, seq[i].value, seq[i].len);
+            const uint8_t *ovalue = arkime_parsers_asn_get_tlv(&obsb, &opc, &otag, &olen);
+            if (!ovalue || otag != 3 || olen < 5)
+                break;
+            for (int o = 0; o < (int)ARRAY_LEN(kdcOptions); o++) {
+                if (ovalue[kdcOptions[o].byte] & kdcOptions[o].bit)
+                    arkime_field_string_add(optionsField, session, kdcOptions[o].name, -1, TRUE);
+            }
+            break;
+        }
         case 1:
             krb5_parse_principal_name(session, cnameField, seq[i].value, seq[i].len);
             break;
         case 2:
-            value = arkime_parsers_asn_sequence_to_string(&seq[i], &vlen);
-            if (value && vlen > 0)
-                arkime_field_string_add(realmField, session, value, vlen, TRUE);
+            krb5_parse_realm(session, &seq[i]);
             break;
         case 3:
             krb5_parse_principal_name(session, snameField, seq[i].value, seq[i].len);
@@ -231,6 +277,20 @@ LOCAL void krb5_parse_req(ArkimeSession_t *session, const uint8_t *data, int len
     }
 }
 /******************************************************************************/
+// KDC-REP and KRB-ERROR both start pvno[0] 5, msg-type[1], only a KDC sends them
+LOCAL void krb5_confirm(ArkimeSession_t *session, const ArkimeASNSeq_t *seq, int num)
+{
+    if (num < 2 || !seq[0].pc || seq[0].tag != 0 || seq[0].len == 0 || seq[0].value[seq[0].len - 1] != 5)
+        return;
+
+    if (!seq[1].pc || seq[1].tag != 1 || seq[1].len == 0)
+        return;
+
+    const uint8_t msgType = seq[1].value[seq[1].len - 1];
+    if (msgType == 11 || msgType == 13 || msgType == 30)
+        arkime_session_confirm_protocol(session, "krb5");
+}
+/******************************************************************************/
 /* wireshark: k5.asn which is based on http://www.h5l.org/dist/src/heimdal-1.2.tar.gz
 --KDC-REP ::= SEQUENCE {
 --      pvno[0]                 Krb5int32,
@@ -242,9 +302,54 @@ LOCAL void krb5_parse_req(ArkimeSession_t *session, const uint8_t *data, int len
 --      enc-part[6]             EncryptedData
 --}
 */
-LOCAL void krb5_parse_rep(ArkimeSession_t *session, const uint8_t *UNUSED(data), int UNUSED(len))
+LOCAL void krb5_parse_rep(ArkimeSession_t *session, const uint8_t *data, int len)
 {
     arkime_session_add_protocol(session, "krb5");
+
+    ArkimeASNSeq_t seq[7];
+    int num = arkime_parsers_asn_get_sequence(seq, 7, data, len, TRUE);
+    krb5_confirm(session, seq, num);
+    for (int i = 0; i < num; i++) {
+        switch (seq[i].tag) {
+        case 3:
+            krb5_parse_realm(session, &seq[i]);
+            continue;
+        case 4:
+            krb5_parse_principal_name(session, cnameField, seq[i].value, seq[i].len);
+            continue;
+        case 6:
+            krb5_parse_enc_etype(session, replyEtypeField, seq[i].value, seq[i].len);
+            continue;
+        case 5:
+            break;
+        default:
+            continue;
+        }
+
+        // ticket [APPLICATION 1] SEQUENCE { tkt-vno[0], realm[1], sname[2], enc-part[3] EncryptedData { etype[0], kvno[1], cipher[2] } }
+        BSB tbsb;
+        uint32_t tpc, ttag, tlen;
+        BSB_INIT(tbsb, seq[i].value, seq[i].len);
+        const uint8_t *tvalue = arkime_parsers_asn_get_tlv(&tbsb, &tpc, &ttag, &tlen);
+        if (!tvalue || !tpc)
+            continue;
+
+        ArkimeASNSeq_t tseq[4];
+        int tnum = arkime_parsers_asn_get_sequence(tseq, 4, tvalue, tlen, TRUE);
+        for (int j = 0; j < tnum; j++) {
+            switch (tseq[j].tag) {
+            case 1:
+                krb5_parse_realm(session, &tseq[j]);
+                break;
+            case 2:
+                krb5_parse_principal_name(session, snameField, tseq[j].value, tseq[j].len);
+                break;
+            case 3:
+                krb5_parse_enc_etype(session, ticketEtypeField, tseq[j].value, tseq[j].len);
+                break;
+            }
+        }
+    }
 }
 /******************************************************************************/
 /* wireshark: k5.asn which is based on http://www.h5l.org/dist/src/heimdal-1.2.tar.gz
@@ -276,9 +381,8 @@ LOCAL void krb5_parse_error(ArkimeSession_t *session, const uint8_t *data, int l
         return;
 
     arkime_session_add_protocol(session, "krb5");
+    krb5_confirm(session, seq, num);
 
-    int vlen;
-    const char *value;
     for (int i = 0; i < num; i++) {
 #ifdef KRB5_DEBUG
         LOG("DEBUG_ERROR - i:%d tag:%d len:%d", i, seq[i].tag, seq[i].len);
@@ -297,9 +401,7 @@ LOCAL void krb5_parse_error(ArkimeSession_t *session, const uint8_t *data, int l
         }
         case 7:
             // crealm
-            value = arkime_parsers_asn_sequence_to_string(&seq[i], &vlen);
-            if (value && vlen > 0)
-                arkime_field_string_add(realmField, session, value, vlen, TRUE);
+            krb5_parse_realm(session, &seq[i]);
             break;
         case 8:
             // cname
@@ -307,9 +409,7 @@ LOCAL void krb5_parse_error(ArkimeSession_t *session, const uint8_t *data, int l
             break;
         case 9:
             // realm (server's realm)
-            value = arkime_parsers_asn_sequence_to_string(&seq[i], &vlen);
-            if (value && vlen > 0)
-                arkime_field_string_add(realmField, session, value, vlen, TRUE);
+            krb5_parse_realm(session, &seq[i]);
             break;
         case 10:
             // sname
@@ -335,14 +435,23 @@ LOCAL void krb5_parse(ArkimeSession_t *session, const uint8_t *data, int len)
 
     switch (msgType) {
     case 10:
+        arkime_field_string_add(msgTypeField, session, "AS-REQ", 6, TRUE);
+        krb5_parse_req(session, ovalue, olen);
+        break;
     case 12:
+        arkime_field_string_add(msgTypeField, session, "TGS-REQ", 7, TRUE);
         krb5_parse_req(session, ovalue, olen);
         break;
     case 11:
+        arkime_field_string_add(msgTypeField, session, "AS-REP", 6, TRUE);
+        krb5_parse_rep(session, ovalue, olen);
+        break;
     case 13:
+        arkime_field_string_add(msgTypeField, session, "TGS-REP", 7, TRUE);
         krb5_parse_rep(session, ovalue, olen);
         break;
     case 30:
+        arkime_field_string_add(msgTypeField, session, "KRB-ERROR", 9, TRUE);
         krb5_parse_error(session, ovalue, olen);
         break;
     }
@@ -381,24 +490,23 @@ LOCAL int krb5_tcp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
         return ARKIME_PARSER_UNREGISTER;
     }
 
-    if (krb5->len[which] < 4)
-        return 0;
-
-    // RFC 4120 §7.2.2: 4-byte big-endian record length (high bit reserved)
-    if (krb5->buf[which][0] & 0x80) {
-        arkime_session_add_tag(session, "krb5:record-too-long");
-        return ARKIME_PARSER_UNREGISTER;
+    while (krb5->len[which] >= 4) {
+        // RFC 4120 §7.2.2: 4-byte big-endian record length (high bit reserved)
+        if (krb5->buf[which][0] & 0x80) {
+            arkime_session_add_tag(session, "krb5:record-too-long");
+            return ARKIME_PARSER_UNREGISTER;
+        }
+        uint32_t len = ((uint32_t)krb5->buf[which][0] << 24) | ((uint32_t)krb5->buf[which][1] << 16) |
+                       ((uint32_t)krb5->buf[which][2] << 8) | krb5->buf[which][3];
+        if (len + 4 > krb5->bufMax) {
+            arkime_session_add_tag(session, "krb5:record-too-long");
+            return ARKIME_PARSER_UNREGISTER;
+        }
+        if (krb5->len[which] < (int)(len + 4))
+            return 0;
+        krb5_parse(session, krb5->buf[which] + 4, len);
+        arkime_parser_buf_del(krb5, which, len + 4);
     }
-    uint32_t len = ((uint32_t)krb5->buf[which][0] << 24) | ((uint32_t)krb5->buf[which][1] << 16) |
-                   ((uint32_t)krb5->buf[which][2] << 8) | krb5->buf[which][3];
-    if (len + 4 > krb5->bufMax) {
-        arkime_session_add_tag(session, "krb5:record-too-long");
-        return ARKIME_PARSER_UNREGISTER;
-    }
-    if (krb5->len[which] < (int)(len + 4))
-        return 0;
-    krb5_parse(session, krb5->buf[which] + 4, len);
-    arkime_parser_buf_del(krb5, which, len + 4);
     return 0;
 }
 /******************************************************************************/
@@ -415,7 +523,8 @@ LOCAL void krb5_tcp_classify(ArkimeSession_t *session, const uint8_t *data, int 
     if (tag != 0x6a && tag != 0x6b && tag != 0x6c && tag != 0x6d && tag != 0x7e)
         return;
 
-    ArkimeParserBuf_t     *krb5          = arkime_parser_buf_create();
+    // Tickets for users in many groups are often over 8K, the limit Windows has is 64K
+    ArkimeParserBuf_t     *krb5          = arkime_parser_buf_create2(2048, 65535);
 
     arkime_parsers_register(session, krb5_tcp_parser, krb5, arkime_parser_buf_session_free);
 }
@@ -447,15 +556,41 @@ void arkime_parser_init()
                                      ARKIME_FIELD_TYPE_STR_GHASH,  ARKIME_FIELD_FLAG_CNT,
                                      (char *)NULL);
 
+    msgTypeField = arkime_field_define("krb5", "termfield",
+                                       "krb5.msgType", "Message Type", "krb5.msgType",
+                                       "Kerberos message types seen (AS-REQ, AS-REP, TGS-REQ, TGS-REP, KRB-ERROR)",
+                                       ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                       (char *)NULL);
+
+    optionsField = arkime_field_define("krb5", "termfield",
+                                       "krb5.options", "KDC Options", "krb5.options",
+                                       "Kerberos request kdc-options flags",
+                                       ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                       (char *)NULL);
+
+    ticketEtypeField = arkime_field_define("krb5", "termfield",
+                                           "krb5.ticketEtype", "Ticket Encryption Type", "krb5.ticketEtype",
+                                           "Encryption type of the ticket in the KDC reply",
+                                           ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                           (char *)NULL);
+
+    replyEtypeField = arkime_field_define("krb5", "termfield",
+                                          "krb5.replyEtype", "Reply Encryption Type", "krb5.replyEtype",
+                                          "Encryption type of the part of the KDC reply that is for the client, rc4-hmac in an AS-REP can be AS-REP roasting",
+                                          ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                          (char *)NULL);
+
     errorCodeField = arkime_field_define("krb5", "termfield",
                                          "krb5.error", "Error Code", "krb5.error",
                                          "Kerberos 5 error code",
                                          ARKIME_FIELD_TYPE_STR_GHASH,  ARKIME_FIELD_FLAG_CNT,
                                          (char *)NULL);
 
-    arkime_parsers_classifier_register_udp("krb5", 0, 7, (uint8_t *)"\x03\x02\x01\x05", 4, krb5_udp_classify);
-    arkime_parsers_classifier_register_udp("krb5", 0, 9, (uint8_t *)"\x03\x02\x01\x05", 4, krb5_udp_classify);
-    arkime_parsers_classifier_register_tcp("krb5", 0, 11, (uint8_t *)"\x03\x02\x01\x05", 4, krb5_tcp_classify);
-    arkime_parsers_classifier_register_tcp("krb5", 0, 13, (uint8_t *)"\x03\x02\x01\x05", 4, krb5_tcp_classify);
+    // pvno follows the application tag and the sequence, each with a 1, 2 or
+    // 3 byte length, so it starts 3 + 2 to 6 bytes in, 4 more on TCP
+    for (int offset = 5; offset <= 9; offset++) {
+        arkime_parsers_classifier_register_udp("krb5", 0, offset, (uint8_t *)"\x03\x02\x01\x05", 4, krb5_udp_classify);
+        arkime_parsers_classifier_register_tcp("krb5", 0, offset + 4, (uint8_t *)"\x03\x02\x01\x05", 4, krb5_tcp_classify);
+    }
 }
 

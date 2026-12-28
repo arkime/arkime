@@ -14,6 +14,49 @@ LOCAL  int msgTypeField;
 LOCAL  int nasIpField;
 LOCAL  int nasPortField;
 
+/******************************************************************************/
+// Calling-Station-Id for a MAC is 12 hex digits, usually with a separator, 00-11-22-33-44-55 (RFC 3580),
+// 00:11:22:33:44:55, 0011.2233.4455 or 001122-334455. The separators have to be evenly spaced, since a
+// phone number can have 12 digits too. Returns FALSE when it isn't a MAC.
+LOCAL gboolean radius_parse_mac(const uint8_t *value, int length, char *mac)
+{
+    int group;
+
+    switch (length) {
+    case 12:
+        group = 12;
+        break;
+    case 13:
+        group = 6;
+        break;
+    case 14:
+        group = 4;
+        break;
+    case 17:
+        group = 2;
+        break;
+    default:
+        return FALSE;
+    }
+
+    int out = 0;
+    for (int i = 0, digits = 0; i < length; i++) {
+        if ((i + 1) % (group + 1) == 0) {
+            if (value[i] != value[group] || (value[i] != '-' && value[i] != ':' && value[i] != '.' && value[i] != ' '))
+                return FALSE;
+            continue;
+        }
+        if (!isxdigit(value[i]))
+            return FALSE;
+        if (digits > 0 && digits % 2 == 0)
+            mac[out++] = ':';
+        mac[out++] = tolower(value[i]);
+        digits++;
+    }
+    mac[out] = 0;
+    return TRUE;
+}
+/******************************************************************************/
 LOCAL const char *radius_code_name(uint8_t code)
 {
     switch (code) {
@@ -33,6 +76,18 @@ LOCAL const char *radius_code_name(uint8_t code)
         return "status-server";
     case 13:
         return "status-client";
+    case 40:
+        return "disconnect-request";
+    case 41:
+        return "disconnect-ack";
+    case 42:
+        return "disconnect-nak";
+    case 43:
+        return "coa-request";
+    case 44:
+        return "coa-ack";
+    case 45:
+        return "coa-nak";
     default:
         return NULL;
     }
@@ -54,13 +109,28 @@ LOCAL int radius_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const ui
             arkime_field_string_add(msgTypeField, session, name, -1, TRUE);
     }
 
+    // Accept, Reject, Accounting-Response, Challenge and the Disconnect/CoA ACK/NAK replies
+    if (len >= 20) {
+        switch (data[0]) {
+        case 2:
+        case 3:
+        case 5:
+        case 11:
+        case 41:
+        case 42:
+        case 44:
+        case 45:
+            arkime_session_confirm_protocol(session, "radius");
+            break;
+        }
+    }
+
     BSB_IMPORT_skip(bsb, 20);
 
     uint8_t type = 0, length = 0;
     uint8_t *value;
     char str[256];
     struct in_addr in;
-    int i;
 
     while (BSB_REMAINING(bsb) > 2) {
         BSB_IMPORT_u08(bsb, type);
@@ -96,20 +166,8 @@ LOCAL int radius_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const ui
             }
             break;
         case 31:
-            if (length == 12) {
-                snprintf(str, sizeof(str), "%c%c:%c%c:%c%c:%c%c:%c%c:%c%c",
-                         value[0], value[1],
-                         value[2], value[3],
-                         value[4], value[5],
-                         value[6], value[7],
-                         value[8], value[9],
-                         value[10], value[11]);
-                for (i = 0; i < 17; i++) {
-                    if (isupper((unsigned char)str[i]))
-                        str[i] = tolower((unsigned char)str[i]);
-                }
+            if (radius_parse_mac(value, length, str))
                 arkime_field_string_add(macField, session, str, 17, TRUE);
-            }
             break;
         case 66:
             memcpy(str, value, length);
@@ -132,7 +190,8 @@ LOCAL void radius_udp_classify(ArkimeSession_t *session, const uint8_t *data, in
     if ((session->port1 >= 1812 && session->port1 <= 1813) ||
         (session->port1 >= 1645 && session->port1 <= 1646) ||
         (session->port2 >= 1812 && session->port2 <= 1813) ||
-        (session->port2 >= 1645 && session->port2 <= 1646)) {
+        (session->port2 >= 1645 && session->port2 <= 1646) ||
+        session->port1 == 3799 || session->port2 == 3799) {
         arkime_parsers_register(session, radius_udp_parser, 0, 0);
         arkime_session_add_protocol(session, "radius");
     }
@@ -189,4 +248,8 @@ void arkime_parser_init()
     arkime_parsers_classifier_register_udp("radius", NULL, 0, (const uint8_t *)"\x03", 1, radius_udp_classify);
     arkime_parsers_classifier_register_udp("radius", NULL, 0, (const uint8_t *)"\x04", 1, radius_udp_classify);
     arkime_parsers_classifier_register_udp("radius", NULL, 0, (const uint8_t *)"\x05", 1, radius_udp_classify);
+    // Access-Challenge, Status-Server/Client, and the RFC 5176 Disconnect and CoA codes
+    static const uint8_t moreCodes[] = {11, 12, 13, 40, 41, 42, 43, 44, 45};
+    for (int i = 0; i < (int)sizeof(moreCodes); i++)
+        arkime_parsers_classifier_register_udp("radius", NULL, 0, moreCodes + i, 1, radius_udp_classify);
 }

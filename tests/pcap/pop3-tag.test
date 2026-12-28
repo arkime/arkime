@@ -72,6 +72,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "pop3"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 16

@@ -72,6 +72,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "imap"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 18

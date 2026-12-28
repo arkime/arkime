@@ -1,0 +1,15 @@
+# Sample systemd service for tzsp_forwarder, change the interface and hostname in ExecStart
+#   cp tzsp_forwarder.service /etc/systemd/system/
+#   systemctl daemon-reload; systemctl enable --now tzsp_forwarder
+[Unit]
+Description=Forward packets to Arkime with TZSP
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/data/tzsp_forwarder br0 arkime.example.com
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,333 @@
+{
+  "en": {
+    "groups": {
+      "synchrophasor": "Synchrophasor"
+    },
+    "fields": {
+      "synchrophasor.cmd": {
+        "name": "Command"
+      },
+      "synchrophasor.dataRate": {
+        "name": "Data Rate"
+      },
+      "synchrophasor.frameType": {
+        "name": "Frame Type"
+      },
+      "synchrophasor.idcode": {
+        "name": "ID Code"
+      },
+      "synchrophasor.numPMU": {
+        "name": "Number of PMUs"
+      },
+      "synchrophasor.station": {
+        "name": "Station Name"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "synchrophasor": "Synchrophasor"
+    },
+    "fields": {
+      "synchrophasor.cmd": {
+        "name": "Befehl",
+        "help": "Synchrophasor-Befehlscodes"
+      },
+      "synchrophasor.dataRate": {
+        "name": "Datenrate",
+        "help": "Synchrophasor-Datenrate (Frames/s)"
+      },
+      "synchrophasor.frameType": {
+        "name": "Frame-Typ",
+        "help": "Synchrophasor-Frame-Typen"
+      },
+      "synchrophasor.idcode": {
+        "name": "ID-Code",
+        "help": "Synchrophasor-Datenstrom-ID-Codes"
+      },
+      "synchrophasor.numPMU": {
+        "name": "Anzahl PMUs",
+        "help": "Anzahl der PMUs in der Synchrophasor-Konfiguration"
+      },
+      "synchrophasor.station": {
+        "name": "Stationsname",
+        "help": "Synchrophasor-PMU-Stationsnamen"
+      }
+    },
+    "strings": {
+      "synchrophasor.title": "Synchrophasor"
+    }
+  },
+  "es": {
+    "groups": {
+      "synchrophasor": "Sincrofasor"
+    },
+    "fields": {
+      "synchrophasor.cmd": {
+        "name": "Comando",
+        "help": "Códigos de comando de sincrofasor"
+      },
+      "synchrophasor.dataRate": {
+        "name": "Tasa de datos",
+        "help": "Tasa de datos de sincrofasor (tramas/s)"
+      },
+      "synchrophasor.frameType": {
+        "name": "Tipo de trama",
+        "help": "Tipos de trama de sincrofasor"
+      },
+      "synchrophasor.idcode": {
+        "name": "Código ID",
+        "help": "Códigos ID de flujo de datos de sincrofasor"
+      },
+      "synchrophasor.numPMU": {
+        "name": "Número de PMU",
+        "help": "Número de PMU en la configuración de sincrofasor"
+      },
+      "synchrophasor.station": {
+        "name": "Nombre de estación",
+        "help": "Nombres de estación PMU de sincrofasor"
+      }
+    },
+    "strings": {
+      "synchrophasor.title": "Sincrofasor"
+    }
+  },
+  "et": {
+    "groups": {
+      "synchrophasor": "Synchrophasor"
+    },
+    "fields": {
+      "synchrophasor.cmd": {
+        "name": "Käsk",
+        "help": "Synchrophasori käsukoodid"
+      },
+      "synchrophasor.dataRate": {
+        "name": "Andmesagedus",
+        "help": "Synchrophasori andmesagedus (kaadrit/s)"
+      },
+      "synchrophasor.frameType": {
+        "name": "Kaadri tüüp",
+        "help": "Synchrophasori kaadritüübid"
+      },
+      "synchrophasor.idcode": {
+        "name": "ID-kood",
+        "help": "Synchrophasori andmevoo ID-koodid"
+      },
+      "synchrophasor.numPMU": {
+        "name": "PMU-de arv",
+        "help": "PMU-de arv synchrophasori konfiguratsioonis"
+      },
+      "synchrophasor.station": {
+        "name": "Jaama nimi",
+        "help": "Synchrophasori PMU jaamade nimed"
+      }
+    },
+    "strings": {
+      "synchrophasor.title": "Synchrophasor"
+    }
+  },
+  "fr": {
+    "groups": {
+      "synchrophasor": "Synchrophasor"
+    },
+    "fields": {
+      "synchrophasor.cmd": {
+        "name": "Commande",
+        "help": "Codes de commande Synchrophasor"
+      },
+      "synchrophasor.dataRate": {
+        "name": "Débit de données",
+        "help": "Débit de données Synchrophasor (trames/s)"
+      },
+      "synchrophasor.frameType": {
+        "name": "Type de trame",
+        "help": "Types de trame Synchrophasor"
+      },
+      "synchrophasor.idcode": {
+        "name": "Code ID",
+        "help": "Codes ID des flux de données Synchrophasor"
+      },
+      "synchrophasor.numPMU": {
+        "name": "Nombre de PMU",
+        "help": "Nombre de PMU dans la configuration Synchrophasor"
+      },
+      "synchrophasor.station": {
+        "name": "Nom de station",
+        "help": "Noms des stations PMU Synchrophasor"
+      }
+    },
+    "strings": {
+      "synchrophasor.title": "Synchrophasor"
+    }
+  },
+  "ja": {
+    "groups": {
+      "synchrophasor": "Synchrophasor"
+    },
+    "fields": {
+      "synchrophasor.cmd": {
+        "name": "コマンド",
+        "help": "Synchrophasor コマンドコード"
+      },
+      "synchrophasor.dataRate": {
+        "name": "データレート",
+        "help": "Synchrophasor データレート（フレーム/秒）"
+      },
+      "synchrophasor.frameType": {
+        "name": "フレームタイプ",
+        "help": "Synchrophasor フレームタイプ"
+      },
+      "synchrophasor.idcode": {
+        "name": "ID コード",
+        "help": "Synchrophasor データストリーム ID コード"
+      },
+      "synchrophasor.numPMU": {
+        "name": "PMU 数",
+        "help": "Synchrophasor 設定内の PMU の数"
+      },
+      "synchrophasor.station": {
+        "name": "ステーション名",
+        "help": "Synchrophasor PMU ステーション名"
+      }
+    },
+    "strings": {
+      "synchrophasor.title": "Synchrophasor"
+    }
+  },
+  "ko": {
+    "groups": {
+      "synchrophasor": "Synchrophasor"
+    },
+    "fields": {
+      "synchrophasor.cmd": {
+        "name": "명령",
+        "help": "Synchrophasor 명령 코드"
+      },
+      "synchrophasor.dataRate": {
+        "name": "데이터 속도",
+        "help": "Synchrophasor 데이터 속도 (프레임/초)"
+      },
+      "synchrophasor.frameType": {
+        "name": "프레임 유형",
+        "help": "Synchrophasor 프레임 유형"
+      },
+      "synchrophasor.idcode": {
+        "name": "ID 코드",
+        "help": "Synchrophasor 데이터 스트림 ID 코드"
+      },
+      "synchrophasor.numPMU": {
+        "name": "PMU 수",
+        "help": "Synchrophasor 구성의 PMU 수"
+      },
+      "synchrophasor.station": {
+        "name": "스테이션 이름",
+        "help": "Synchrophasor PMU 스테이션 이름"
+      }
+    },
+    "strings": {
+      "synchrophasor.title": "Synchrophasor"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "synchrophasor": "Synchrophasor"
+    },
+    "fields": {
+      "synchrophasor.cmd": {
+        "name": "Comando",
+        "help": "Códigos de comando Synchrophasor"
+      },
+      "synchrophasor.dataRate": {
+        "name": "Taxa de dados",
+        "help": "Taxa de dados Synchrophasor (frames/s)"
+      },
+      "synchrophasor.frameType": {
+        "name": "Tipo de frame",
+        "help": "Tipos de frame Synchrophasor"
+      },
+      "synchrophasor.idcode": {
+        "name": "Código de ID",
+        "help": "Códigos de ID dos streams de dados Synchrophasor"
+      },
+      "synchrophasor.numPMU": {
+        "name": "Número de PMUs",
+        "help": "Número de PMUs na configuração Synchrophasor"
+      },
+      "synchrophasor.station": {
+        "name": "Nome da estação",
+        "help": "Nomes das estações PMU Synchrophasor"
+      }
+    },
+    "strings": {
+      "synchrophasor.title": "Synchrophasor"
+    }
+  },
+  "zh": {
+    "groups": {
+      "synchrophasor": "同步相量"
+    },
+    "fields": {
+      "synchrophasor.cmd": {
+        "name": "命令",
+        "help": "同步相量命令代码"
+      },
+      "synchrophasor.dataRate": {
+        "name": "数据速率",
+        "help": "同步相量数据速率（帧/秒）"
+      },
+      "synchrophasor.frameType": {
+        "name": "帧类型",
+        "help": "同步相量帧类型"
+      },
+      "synchrophasor.idcode": {
+        "name": "ID 代码",
+        "help": "同步相量数据流 ID 代码"
+      },
+      "synchrophasor.numPMU": {
+        "name": "PMU 数量",
+        "help": "同步相量配置中的 PMU 数量"
+      },
+      "synchrophasor.station": {
+        "name": "站名",
+        "help": "同步相量 PMU 站名"
+      }
+    },
+    "strings": {
+      "synchrophasor.title": "同步相量"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "synchrophasor": "Ophasorsynchray"
+    },
+    "fields": {
+      "synchrophasor.cmd": {
+        "name": "Ommandcay",
+        "help": "Ophasorsynchray ommandcay odescay"
+      },
+      "synchrophasor.dataRate": {
+        "name": "Ataday Ateray",
+        "help": "Ophasorsynchray ataday ateray (amesfray/ecsay)"
+      },
+      "synchrophasor.frameType": {
+        "name": "Amefray Etypay",
+        "help": "Ophasorsynchray amefray estypay"
+      },
+      "synchrophasor.idcode": {
+        "name": "IDway Odecay",
+        "help": "Ophasorsynchray ataday eamstray IDway odescay"
+      },
+      "synchrophasor.numPMU": {
+        "name": "Umbernay ofway Uspmay",
+        "help": "Umbernay ofway Uspmay inway ophasorsynchray onfigcay"
+      },
+      "synchrophasor.station": {
+        "name": "Ationstay Amenay",
+        "help": "Ophasorsynchray Upmay ationstay amesnay"
+      }
+    },
+    "strings": {
+      "synchrophasor.title": "Ophasorsynchray"
+    }
+  }
+}

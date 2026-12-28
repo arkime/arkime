@@ -218,6 +218,11 @@ LOCAL int bacnet_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const ui
         arkime_field_string_add(functionField, session, bvlcFunctions[bvlcFunction], -1, TRUE);
     }
 
+    // Replies only a BBMD sends
+    if (bvlcFunction == BVLC_RESULT || bvlcFunction == BVLC_READ_BDT_ACK || bvlcFunction == BVLC_READ_FDT_ACK) {
+        arkime_session_confirm_protocol(session, "bacnet");
+    }
+
     // Handle forwarded NPDU - skip the forwarding address (6 bytes for IPv4)
     if (bvlcFunction == BVLC_FORWARDED_NPDU) {
         if (bvlcType == BVLC_TYPE_BACNET_IP) {
@@ -316,6 +321,11 @@ LOCAL int bacnet_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const ui
         arkime_field_string_add(apduTypeField, session, apduTypeStr, -1, TRUE);
     }
 
+    if (apduType == APDU_TYPE_SIMPLE_ACK || apduType == APDU_TYPE_COMPLEX_ACK ||
+        apduType == APDU_TYPE_ERROR || apduType == APDU_TYPE_REJECT) {
+        arkime_session_confirm_protocol(session, "bacnet");
+    }
+
     // Parse service for confirmed and unconfirmed requests
     if (apduType == APDU_TYPE_CONFIRMED_REQ) {
         // Confirmed-Request PDU layout after type byte:
@@ -339,6 +349,10 @@ LOCAL int bacnet_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const ui
             BSB_IMPORT_u08(bsb, serviceChoice);
             if (serviceChoice < ARRAY_LEN(unconfirmedServices) && unconfirmedServices[serviceChoice]) {
                 arkime_field_string_add(serviceField, session, unconfirmedServices[serviceChoice], -1, TRUE);
+            }
+            // I-Am (0) and I-Have (1) come from the device itself
+            if (serviceChoice <= 1) {
+                arkime_session_confirm_protocol(session, "bacnet");
             }
             // I-Am (0), I-Have (1), and Who-Has (7) contain object names
             if (serviceChoice <= 1 || serviceChoice == 7) {

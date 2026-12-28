@@ -30,6 +30,8 @@ LOCAL ArkimePacketRC pppoe_packet_enqueue(ArkimePacketBatch_t *batch, ArkimePack
         return ARKIME_PACKET_CORRUPT;
 
     int payloadLen = plen - 2; // plen includes the 2-byte protocol type field
+    if (ARKIME_PACKET_OUTER_LEN_STALE(packet))
+        payloadLen = len - 8;
 
     packet->tunnel |= ARKIME_PACKET_TUNNEL_PPPOE;
     switch (type) {

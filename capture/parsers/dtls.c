@@ -12,9 +12,11 @@ extern ArkimeConfig_t        config;
 extern uint8_t               arkime_char_to_hexstr[256][3];
 
 LOCAL uint32_t tls_process_server_certificate_func;
+LOCAL uint32_t tls_process_client_certificate_func;
 LOCAL uint32_t dtls_process_server_hello_func;
 LOCAL uint32_t dtls_process_client_hello_func;
 
+LOCAL  int                   hostField;
 LOCAL  int                   ja4Field;
 LOCAL  int                   ja4RawField;
 
@@ -198,7 +200,7 @@ LOCAL uint32_t dtls_process_client_hello(ArkimeSession_t *session, const uint8_t
                 if (sni != BSB_REMAINING(bsb))
                     continue;
 
-                //arkime_field_string_add(hostField, session, (char *)BSB_WORK_PTR(bsb), sni, TRUE);
+                arkime_field_string_add(hostField, session, (char *)BSB_WORK_PTR(bsb), sni, TRUE);
                 ja4HasSNI = 'd';
             } else if (etype == 0x000d) { // Signature Algorithms
                 BSB bsb;
@@ -341,17 +343,25 @@ LOCAL uint32_t dtls_process_client_hello(ArkimeSession_t *session, const uint8_t
 }
 
 /******************************************************************************/
-LOCAL void dtls_handshake(ArkimeSession_t *session, uint8_t handshakeType, const uint8_t *data, int len)
+LOCAL void dtls_handshake(ArkimeSession_t *session, ArkimeParserBuf_t *pb, int which, uint8_t handshakeType, const uint8_t *data, int len)
 {
     switch (handshakeType) {
     case 1: // client hello
         arkime_parsers_call_named_func(dtls_process_client_hello_func, session, data, len, NULL);
         break;
     case 2: // server hello
+        // version(2) random(32)
+        if (len >= 34)
+            arkime_session_confirm_protocol(session, "dtls");
         arkime_parsers_call_named_func(dtls_process_server_hello_func, session, data, len, NULL);
         break;
+    case 3: // hello verify request, version(2) cookie length(1)
+        if (len >= 3 && 3 + data[2] <= len)
+            arkime_session_confirm_protocol(session, "dtls");
+        break;
     case 11: // Certificate
-        arkime_parsers_call_named_func(tls_process_server_certificate_func, session, data, len, NULL);
+        arkime_parsers_call_named_func(ARKIME_PARSERS_TLS_IS_CLIENT(pb, which) ? tls_process_client_certificate_func : tls_process_server_certificate_func,
+                                       session, data, len, NULL);
         break;
     }
 }
@@ -386,19 +396,26 @@ LOCAL int dtls_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
     ArkimeParserBuf_t *pb = uw;
     BSB bbuf;
 
-    if (len < 13)
+    // Only plaintext handshake records are decoded and the parser never unregisters,
+    // a stray or spoofed record can't end it before the certificate. STUN and RTP
+    // share the 5-tuple (RFC 7983), only a first byte of 20-63 is DTLS
+    if (len < 13 || data[0] < 20 || data[0] > 63)
         return 0;
-
-    // 22 is handshake
-    if (data[0] != 22) {
-        arkime_parsers_unregister(session, uw);
-        return 0;
-    }
 
     BSB_INIT(bbuf, data, len);
 
     while (BSB_NOT_ERROR(bbuf) && BSB_REMAINING(bbuf) >= 13) {
-        BSB_IMPORT_skip(bbuf, 11);
+        uint8_t contentType = 0;
+        BSB_IMPORT_u08(bbuf, contentType);
+
+        // A DTLS 1.3 unified header has no length to find the next record by
+        if (contentType >= 0x20)
+            return 0;
+
+        BSB_IMPORT_skip(bbuf, 2);  // version
+        uint16_t epoch = 0;
+        BSB_IMPORT_u16(bbuf, epoch);
+        BSB_IMPORT_skip(bbuf, 6);  // sequence number
         uint16_t tlen = 0;
         BSB_IMPORT_u16(bbuf, tlen);
 
@@ -407,6 +424,10 @@ LOCAL int dtls_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
 
         BSB msgBuf;
         BSB_IMPORT_bsb(bbuf, msgBuf, tlen);
+
+        // Anything but handshake, and handshake after the switch to encryption, is skipped
+        if (contentType != 22 || epoch != 0)
+            continue;
 
         while (BSB_NOT_ERROR(bbuf) && BSB_NOT_ERROR(msgBuf) && BSB_REMAINING(msgBuf) > 12) {
             uint8_t handshakeType = 0;
@@ -424,10 +445,13 @@ LOCAL int dtls_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
             if (BSB_IS_ERROR(msgBuf) || fragmentLength > BSB_REMAINING(msgBuf))
                 break;
 
+            // Any fragment of a hello says which side sent it, even one that can't be reassembled
+            arkime_parsers_tls_set_client(pb, which, handshakeType);
+
             if (frameOffset == 0 && fragmentLength >= handshakeLen) {
-                dtls_handshake(session, handshakeType, BSB_WORK_PTR(msgBuf), fragmentLength);
+                dtls_handshake(session, pb, which, handshakeType, BSB_WORK_PTR(msgBuf), fragmentLength);
             } else if (dtls_fragment(pb, which, handshakeType, msgSeq, handshakeLen, frameOffset, BSB_WORK_PTR(msgBuf), fragmentLength)) {
-                dtls_handshake(session, handshakeType, pb->buf[which], handshakeLen);
+                dtls_handshake(session, pb, which, handshakeType, pb->buf[which], handshakeLen);
                 arkime_parser_buf_del(pb, which, pb->len[which]);
                 pb->state[which] = 0;
             }
@@ -440,7 +464,17 @@ LOCAL int dtls_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *dat
 /******************************************************************************/
 LOCAL void dtls_udp_classify(ArkimeSession_t *session, const uint8_t *data, int len, int UNUSED(which), void *UNUSED(uw))
 {
-    if (len < 100 || data[13] != 1)
+    // Record header (13) plus handshake header (12) of an epoch 0 ClientHello or
+    // ServerHello. The hello may be fragmented over several small records, so
+    // check the headers agree instead of requiring a minimum size.
+    if (len < 25 || data[3] != 0 || data[4] != 0 || (data[13] != 1 && data[13] != 2))
+        return;
+
+    const uint32_t recordLen = (data[11] << 8) | data[12];
+    const uint32_t helloLen = (data[14] << 16) | (data[15] << 8) | data[16];
+    const uint32_t fragOffset = (data[19] << 16) | (data[20] << 8) | data[21];
+    const uint32_t fragLen = (data[22] << 16) | (data[23] << 8) | data[24];
+    if (recordLen < 12 || recordLen > (uint32_t)len - 13 || fragLen > recordLen - 12 || fragOffset + fragLen > helloLen)
         return;
     if (arkime_parsers_has_registered(session, dtls_udp_parser))
         return;
@@ -457,8 +491,18 @@ void arkime_parser_init()
     arkime_parsers_classifier_register_udp("dtls", NULL, 0, (const uint8_t *)"\x16\xfe\xfd", 3, dtls_udp_classify);
 
     tls_process_server_certificate_func = arkime_parsers_get_named_func("tls_process_server_certificate");
+    tls_process_client_certificate_func = arkime_parsers_get_named_func("tls_process_client_certificate");
 
     ja4Raw = arkime_config_boolean(NULL, "ja4Raw", FALSE);
+
+    // Defined the same as in http.c, which is loaded after this parser
+    hostField = arkime_field_define("http", "lotermfield",
+                                    "host.http", "HTTP Host", "http.host",
+                                    "HTTP host header field",
+                                    ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                    "aliases", "[\"http.host\"]",
+                                    "category", "host",
+                                    (char *)NULL);
 
     ja4Field = arkime_field_define("tls", "lotermfield",
                                    "tls.ja4", "JA4", "tls.ja4",

@@ -1,5 +1,5 @@
 if (session.s7comm)
-  div.sessionDetailMeta.bold S7comm
+  +sectionTitle("s7comm.title", "S7comm")
   dl.sessionDetailMeta
     +arrayList(session.s7comm, "rosctr", "ROSCTR", "s7comm.rosctr")
     +arrayList(session.s7comm, "func", "Function Codes", "s7comm.func")
