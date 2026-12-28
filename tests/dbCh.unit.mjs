@@ -583,7 +583,7 @@ describe('ClickHouse msearch on a real ClickHouse', { skip: !process.env.ARKIME_
     'source.ip': ips[i % 6],
     ...(i % 7 ? { 'destination.port': [80, 443, 53][i % 3] } : {}),
     ...(i % 4 ? { 'http.method': ['GET', 'POST'][i % 2], 'http.statuscode': [[200], [404, 200]][i % 2] } : {}),
-    ...(i % 3 ? { tags: ['a', 'b', 'c'].slice(i % 2, 3) } : {}),
+    ...(i % 3 ? { tags: ['a', 'b', 'c'].slice(i % 2, 3), tcpSynValidated: i % 4 === 0 } : {}),
     ...(i % 5 ? { 'email.ip': [['10.0.0.1'], ['::1', '10.0.0.1'], ['0:0:0:0:0:0:0:1']][i % 3] } : {})
   }));
   let ch;
@@ -600,7 +600,7 @@ describe('ClickHouse msearch on a real ClickHouse', { skip: !process.env.ARKIME_
       \`destination.ip\` String MATERIALIZED ifNull(fields.\`destination.ip\`, '')
     ) ENGINE = MergeTree ORDER BY lastPacket`);
     await q(`INSERT INTO ${db}.t_sessions3 (fields) FORMAT JSONEachRow\n${rows.map(fields => JSON.stringify({ fields })).join('\n')}`);
-    ch = new DbCHImpl({ sessionsDbUrl: `${url}/${db}`, prefix: 't_', fieldsMap: () => ({ 'email.ip': { type: 'ip' } }) });
+    ch = new DbCHImpl({ sessionsDbUrl: `${url}/${db}`, prefix: 't_', fieldsMap: () => ({ 'email.ip': { type: 'ip' }, tcpSynValidated: { type: 'termfield' } }) });
     await ch.schemaReady;
     const query = ch.query.bind(ch);
     ch.query = (sql, ...args) => { sqls.push(sql); return query(sql, ...args); };
@@ -630,6 +630,7 @@ describe('ClickHouse msearch on a real ClickHouse', { skip: !process.env.ARKIME_
     ['http.statuscode', [200, 404, 500], true],
     ['source.ip', ['10.0.0.1', 'fe80:0:0:0:0:0:0:1', '2001:db8::1', '10.0.0.9'], true],
     ['email.ip', ['10.0.0.1', '::1'], true],
+    ['tcpSynValidated', ['true', 'false'], true],
     ['source.ip', ['10.0.0', '10.0.1.0/24'], false]
   ]) {
     test(`${field} ${JSON.stringify(values)}`, async () => {
@@ -643,6 +644,41 @@ describe('ClickHouse msearch on a real ClickHouse', { skip: !process.env.ARKIME_
       assert.deepEqual(responses, own.map(response => ({ hits: response.hits, aggregations: response.aggregations })));
     });
   }
+
+  test('a boolean field: its values, buckets keyed like ES, and searches for them', async () => {
+    const count = (fn) => rows.filter(fn).length;
+    const yes = count(r => r.tcpSynValidated === true);
+    const no = count(r => r.tcpSynValidated === false);
+    const node = { terms: { field: 'node', size: 5 } };
+    const bool = { terms: { field: 'tcpSynValidated', size: 5 } };
+    const search = (query, aggregations) => ch.searchSessions('t_sessions3-*', { size: 0, query, aggregations });
+
+    const { t, n } = (await search({ match_all: {} }, {
+      t: { ...bool, aggregations: { node, bytes: { sum: { field: 'source.bytes' } } } },
+      n: { ...node, aggregations: { bool, listed: { terms: { ...bool.terms, include: ['true', 'false'] } } } }
+    })).aggregations;
+    assert.deepEqual(t.buckets.map(b => [b.key, b.key_as_string, b.doc_count]), [[0, 'false', no], [1, 'true', yes]]);
+    for (const b of t.buckets) {
+      assert.equal(b.node.buckets.reduce((sum, sub) => sum + sub.doc_count, 0), b.doc_count);
+      assert.equal(b.bytes.value, rows.filter(r => String(r.tcpSynValidated) === b.key_as_string).reduce((sum, r) => sum + r['source.bytes'], 0));
+    }
+    for (const b of n.buckets) {
+      const want = [[0, 'false', false], [1, 'true', true]].map(([key, text, v]) => ({ key, key_as_string: text, doc_count: count(r => r.node === b.key && r.tcpSynValidated === v) }))
+        .filter(sub => sub.doc_count).sort((x, y) => (y.doc_count - x.doc_count) || (x.key - y.key));
+      assert.deepEqual(b.bool.buckets, want, b.key);
+      assert.deepEqual(b.listed.buckets, want, b.key);
+    }
+
+    for (const [clause, want] of [
+      [{ term: { tcpSynValidated: 'true' } }, yes],
+      [{ term: { tcpSynValidated: false } }, no],
+      [{ terms: { tcpSynValidated: ['true', false] } }, yes + no],
+      [{ exists: { field: 'tcpSynValidated' } }, yes + no],
+      [{ bool: { must_not: [{ term: { tcpSynValidated: 'true' } }] } }, rows.length - yes]
+    ]) {
+      assert.equal((await search(clause)).hits.total, want, JSON.stringify(clause));
+    }
+  });
 
   test('several percentiles in one aggregation answer as each one alone, ranked by the one asked for', async () => {
     const pctAgg = (percents) => ({ percentiles: { field: 'source.bytes', percents, hdr: { number_of_significant_value_digits: 2 } } });
