@@ -32,6 +32,10 @@ struct suricataitem_t {
     uint32_t        rev;
     char           *signature;
     char           *category;
+    char           *ndpi_proto;
+    char           *ndpi_category;
+    char           *ndpi_breed;
+    GPtrArray      *ndpi_risks;
     uint32_t        severity;
     uint32_t        hash;
     uint16_t        flow_id_len;
@@ -67,6 +71,10 @@ LOCAL int                    categoryField;
 LOCAL int                    gidField;
 LOCAL int                    signatureIdField;
 LOCAL int                    severityField;
+LOCAL int                    ndpiProtocolField;
+LOCAL int                    ndpiCategoryField;
+LOCAL int                    ndpiBreedField;
+LOCAL int                    ndpiRiskField;
 
 LOCAL int                    suricataExpireSeconds;
 LOCAL gboolean               suricataDetections;
@@ -89,23 +97,36 @@ LOCAL void suricata_alerts_init()
 /******************************************************************************/
 LOCAL int suricata_alerts_add(SuricataItem_t *item)
 {
-    const SuricataItem_t *check;
+    SuricataItem_t *check, *parent = NULL;
 
     item->hash = arkime_session_hash(item->sessionId);
     int h = item->hash % alerts.num;
     ARKIME_LOCK(alerts.lock);
 
     // Dup is same hash, signature_id, timestamp, mProtocol, and sessionId
-    for (check = alerts.items[h]; check; check = check->items_next) {
+    for (check = alerts.items[h]; check; parent = check, check = check->items_next) {
         if (check->hash == item->hash &&
             check->timestamp == item->timestamp &&
             check->mProtocol == item->mProtocol &&
             check->signature_id == item->signature_id &&
             memcmp(check->sessionId, item->sessionId, item->sessionId[0]) == 0) {
 
-            // Dup
+            // Dup, nothing new unless nDPI knows more about the flow by now
+            if (!item->ndpi_proto && !item->ndpi_category && !item->ndpi_breed && !item->ndpi_risks) {
+                ARKIME_UNLOCK(alerts.lock);
+                return 0;
+            }
+
+            // The save callback reads items without the lock, so swap the item instead of changing it
+            item->items_next = check->items_next;
+            if (parent) {
+                parent->items_next = item;
+            } else {
+                alerts.items[h] = item;
+            }
+            arkime_free_later(check, (GDestroyNotify)suricata_item_free);
             ARKIME_UNLOCK(alerts.lock);
-            return 0;
+            return 1;
         }
     }
     item->items_next = alerts.items[h];
@@ -227,6 +248,17 @@ LOCAL void suricata_plugin_save(ArkimeSession_t *session, int UNUSED(final))
         arkime_field_int_add(gidField, session, item->gid);
         arkime_field_int_add(signatureIdField, session, item->signature_id);
         arkime_field_int_add(severityField, session, item->severity);
+        if (item->ndpi_proto)
+            arkime_field_string_add(ndpiProtocolField, session, item->ndpi_proto, -1, TRUE);
+        if (item->ndpi_category)
+            arkime_field_string_add(ndpiCategoryField, session, item->ndpi_category, -1, TRUE);
+        if (item->ndpi_breed)
+            arkime_field_string_add(ndpiBreedField, session, item->ndpi_breed, -1, TRUE);
+        if (item->ndpi_risks) {
+            for (guint r = 0; r < item->ndpi_risks->len; r++) {
+                arkime_field_string_add(ndpiRiskField, session, g_ptr_array_index(item->ndpi_risks, r), -1, TRUE);
+            }
+        }
 
         if (suricataDetections)
             suricata_detection(session, item);
@@ -251,6 +283,14 @@ LOCAL void suricata_item_free(SuricataItem_t *item)
         g_free(item->category);
     if (item->flow_id)
         g_free(item->flow_id);
+    if (item->ndpi_proto)
+        g_free(item->ndpi_proto);
+    if (item->ndpi_category)
+        g_free(item->ndpi_category);
+    if (item->ndpi_breed)
+        g_free(item->ndpi_breed);
+    if (item->ndpi_risks)
+        g_ptr_array_free(item->ndpi_risks, TRUE);
     ARKIME_TYPE_FREE(SuricataItem_t, item);
 }
 /******************************************************************************/
@@ -318,6 +358,76 @@ LOCAL void suricata_process_alert(char *data, int len, SuricataItem_t *item)
 
     if (config.debug && !item->signature) {
         LOG("Missing signature >%.*s<", len, data);
+    }
+}
+/******************************************************************************/
+/* flow_risk is an object keyed by nDPI risk id, each value an object with a "risk" name:
+ *   "flow_risk": {"35": {"risk": "Susp Entropy", "severity": "Low", ...}}
+ */
+LOCAL void suricata_process_ndpi_risk(char *data, int len, SuricataItem_t *item)
+{
+    uint32_t out[4 * 100];
+    int rc;
+    if ((rc = js0n((uint8_t *)data, len, out, sizeof(out))) != 0) {
+        LOG("ERROR: Parse error %d >%.*s<\n", rc, len, data);
+        fflush(stdout);
+        return;
+    }
+
+    int i;
+    for (i = 0; out[i] && out[i + 2]; i += 4) {
+        char *rdata = data + out[i + 2];
+        int   rlen = out[i + 3];
+
+        if (rlen < 2 || rdata[0] != '{')
+            continue;
+
+        uint32_t rout[4 * 100];
+        if (js0n((uint8_t *)rdata, rlen, rout, sizeof(rout)) != 0)
+            continue;
+
+        int j;
+        for (j = 0; rout[j] && rout[j + 2]; j += 4) {
+            if (rout[j + 1] == 4 && memcmp("risk", rdata + rout[j], 4) == 0) {
+                if (!item->ndpi_risks)
+                    item->ndpi_risks = g_ptr_array_new_with_free_func(g_free);
+                /* nDPI writes "/" as "\/", for example "ALPN\/SNI Mismatch" */
+                char *risk = g_regex_replace_literal(slashslashRegex, rdata + rout[j + 2], rout[j + 3], 0, "/", 0, NULL);
+                if (risk)
+                    g_ptr_array_add(item->ndpi_risks, risk);
+            }
+        }
+    }
+}
+/******************************************************************************/
+/* The ndpi object that the Suricata nDPI plugin adds to eve records with a flow */
+LOCAL void suricata_process_ndpi(char *data, int len, SuricataItem_t *item)
+{
+    uint32_t out[4 * 100];
+    int rc;
+    if ((rc = js0n((uint8_t *)data, len, out, sizeof(out))) != 0) {
+        LOG("ERROR: Parse error %d >%.*s<\n", rc, len, data);
+        fflush(stdout);
+        return;
+    }
+
+    int i;
+    for (i = 0; out[i] && out[i + 2]; i += 4) {
+        if (config.debug > 2)
+            LOG("  NDPI KEY %.*s DATA %.*s", out[i + 1], data + out[i], out[i + 3], data + out[i + 2]);
+
+        if (MATCH(data, "proto")) {
+            if (!item->ndpi_proto)
+                item->ndpi_proto = g_regex_replace_literal(slashslashRegex, data + out[i + 2], out[i + 3], 0, "/", 0, NULL);
+        } else if (MATCH(data, "category")) {
+            if (!item->ndpi_category)
+                item->ndpi_category = g_regex_replace_literal(slashslashRegex, data + out[i + 2], out[i + 3], 0, "/", 0, NULL);
+        } else if (MATCH(data, "breed")) {
+            if (!item->ndpi_breed)
+                item->ndpi_breed = g_regex_replace_literal(slashslashRegex, data + out[i + 2], out[i + 3], 0, "/", 0, NULL);
+        } else if (MATCH(data, "flow_risk")) {
+            suricata_process_ndpi_risk(data + out[i + 2], out[i + 3], item);
+        }
     }
 }
 /******************************************************************************/
@@ -432,6 +542,8 @@ LOCAL void suricata_process()
             }
         } else if (MATCH(line, "alert")) {
             suricata_process_alert(line + out[i + 2], out[i + 3], item);
+        } else if (MATCH(line, "ndpi")) {
+            suricata_process_ndpi(line + out[i + 2], out[i + 3], item);
         } else if (MATCH(line, "vlan")) {
             if (*(line + out[i + 2]) == '[') {
                 vlan = arkime_atoin(line + out[i + 2] + 1, out[i + 3] - 1);
@@ -634,6 +746,30 @@ void arkime_plugin_init()
                                         "suricata.severity", "Severity", "suricata.severity",
                                         "Suricata Severity",
                                         ARKIME_FIELD_TYPE_INT_GHASH,  ARKIME_FIELD_FLAG_CNT,
+                                        (char *)NULL);
+
+    ndpiProtocolField = arkime_field_define("suricata", "termfield",
+                                            "suricata.ndpi.protocol", "nDPI Protocol", "suricata.ndpiProtocol",
+                                            "Suricata nDPI Protocol",
+                                            ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                            (char *)NULL);
+
+    ndpiCategoryField = arkime_field_define("suricata", "termfield",
+                                            "suricata.ndpi.category", "nDPI Category", "suricata.ndpiCategory",
+                                            "Suricata nDPI Category",
+                                            ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                            (char *)NULL);
+
+    ndpiBreedField = arkime_field_define("suricata", "termfield",
+                                         "suricata.ndpi.breed", "nDPI Breed", "suricata.ndpiBreed",
+                                         "Suricata nDPI Breed",
+                                         ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                         (char *)NULL);
+
+    ndpiRiskField = arkime_field_define("suricata", "termfield",
+                                        "suricata.ndpi.risk", "nDPI Risk", "suricata.ndpiRisk",
+                                        "Suricata nDPI Flow Risk",
+                                        ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
                                         (char *)NULL);
 
     slashslashRegex = g_regex_new("\\\\/", 0, 0, 0);

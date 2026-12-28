@@ -1,7 +1,7 @@
 # Test detections raised by rules, yara and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 206;
+use Test::More tests => 212;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -73,6 +73,24 @@ is($rules{"suricata.1.2000001"}->{rule}->{uuid}, "2000001", "suricata: the signa
 is($rules{"suricata.1.2000001"}->{message}, "ET TEST one; two", "suricata: message is the signature");
 eq_or_diff([$rules{"suricata.1.2000001"}->{event}->{severity}, $rules{"suricata.1.2000002"}->{event}->{severity}], [1, 3], "suricata: severity");
 eq_or_diff([sort map { "$_->{rule} $_->{severity}" } @{$out->{sessions3}->[0]->{body}->{detection}}], ["suricata.1.2000001 1", "suricata.1.2000002 3"], "suricata: session has both, each with its severity");
+
+### the same alert twice in a second, nDPI only knows the protocol by the second one
+open $fh, '>', "$dir/ndpi.json" or die;
+my $ndpiAlert = {%{$alert}, alert => {action => "allowed", gid => 1, signature_id => 2000003, rev => 1, signature => "ET TEST ndpi", category => "Test", severity => 2}};
+my $risks = {"35" => {risk => "Susp Entropy", severity => "Low"}, "24" => {risk => "ALPN/SNI Mismatch", severity => "Medium"}};
+my $ndpiLine = to_json({%{$ndpiAlert}, ndpi => {proto => "HTTP.Google", proto_id => "7.126", category => "Web", breed => "Safe", flow_risk => $risks}});
+$ndpiLine =~ s,ALPN/SNI,ALPN\\/SNI,;
+print $fh to_json({%{$ndpiAlert}, ndpi => {proto => "Unknown"}}), "\n", $ndpiLine, "\n", to_json($ndpiAlert), "\n";
+close $fh;
+
+$out = runCapture("suricata", "-o suricataAlertFile=$dir/ndpi.json -o suricataExpireMinutes=10000000", "pcap/http-301-get.pcap");
+my $sur = $out->{sessions3}->[0]->{body}->{suricata};
+eq_or_diff($sur->{signatureId}, [2000003], "suricata ndpi: one alert");
+eq_or_diff($sur->{ndpiProtocol}, ["HTTP.Google"], "suricata ndpi: protocol from the last alert that has one");
+eq_or_diff($sur->{ndpiCategory}, ["Web"], "suricata ndpi: category");
+eq_or_diff($sur->{ndpiBreed}, ["Safe"], "suricata ndpi: breed");
+eq_or_diff([sort @{$sur->{ndpiRisk}}], ["ALPN/SNI Mismatch", "Susp Entropy"], "suricata ndpi: every flow risk, slash unescaped");
+is(scalar @{$out->{detections}}, 1, "suricata ndpi: one detection");
 
 ### yara matches become detections, the rule's meta gives the options and the matched strings the evidence
 $out = runCapture("test", "-o plugins= -o yara=detections.yara -o yaraDetections=true", "pcap/pop3-tag.pcap");

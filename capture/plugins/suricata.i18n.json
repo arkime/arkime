@@ -20,6 +20,22 @@
         "name": "GID",
         "help": "Suricata alert generator ID"
       },
+      "suricata.ndpi.breed": {
+        "name": "nDPI Breed",
+        "help": "How safe nDPI rates the protocol, from the Suricata alert"
+      },
+      "suricata.ndpi.category": {
+        "name": "nDPI Category",
+        "help": "Category of the protocol nDPI detected, from the Suricata alert"
+      },
+      "suricata.ndpi.protocol": {
+        "name": "nDPI Protocol",
+        "help": "Protocol nDPI detected, from the Suricata alert"
+      },
+      "suricata.ndpi.risk": {
+        "name": "nDPI Risk",
+        "help": "Flow risks nDPI found, from the Suricata alert"
+      },
       "suricata.severity": {
         "name": "Severity",
         "help": "Suricata alert severity"
@@ -54,6 +70,22 @@
       "suricata.gid": {
         "name": "GID",
         "help": "Suricata-Alarm-Generator-ID"
+      },
+      "suricata.ndpi.breed": {
+        "name": "nDPI-Einstufung",
+        "help": "Wie sicher nDPI das Protokoll einstuft, aus dem Suricata-Alarm"
+      },
+      "suricata.ndpi.category": {
+        "name": "nDPI-Kategorie",
+        "help": "Kategorie des von nDPI erkannten Protokolls, aus dem Suricata-Alarm"
+      },
+      "suricata.ndpi.protocol": {
+        "name": "nDPI-Protokoll",
+        "help": "Von nDPI erkanntes Protokoll, aus dem Suricata-Alarm"
+      },
+      "suricata.ndpi.risk": {
+        "name": "nDPI-Risiko",
+        "help": "Von nDPI gefundene Flow-Risiken, aus dem Suricata-Alarm"
       },
       "suricata.severity": {
         "name": "Schweregrad",
@@ -93,6 +125,22 @@
         "name": "GID",
         "help": "ID del generador de alertas de Suricata"
       },
+      "suricata.ndpi.breed": {
+        "name": "Clasificación nDPI",
+        "help": "Nivel de seguridad que nDPI asigna al protocolo, de la alerta de Suricata"
+      },
+      "suricata.ndpi.category": {
+        "name": "Categoría nDPI",
+        "help": "Categoría del protocolo detectado por nDPI, de la alerta de Suricata"
+      },
+      "suricata.ndpi.protocol": {
+        "name": "Protocolo nDPI",
+        "help": "Protocolo detectado por nDPI, de la alerta de Suricata"
+      },
+      "suricata.ndpi.risk": {
+        "name": "Riesgo nDPI",
+        "help": "Riesgos del flujo encontrados por nDPI, de la alerta de Suricata"
+      },
       "suricata.severity": {
         "name": "Gravedad",
         "help": "Gravedad de alerta de Suricata"
@@ -130,6 +178,22 @@
       "suricata.gid": {
         "name": "GID",
         "help": "Suricata hoiatuse generaatori ID"
+      },
+      "suricata.ndpi.breed": {
+        "name": "nDPI hinnang",
+        "help": "Kui turvaliseks nDPI protokolli hindab, Suricata hoiatusest"
+      },
+      "suricata.ndpi.category": {
+        "name": "nDPI kategooria",
+        "help": "nDPI tuvastatud protokolli kategooria Suricata hoiatusest"
+      },
+      "suricata.ndpi.protocol": {
+        "name": "nDPI protokoll",
+        "help": "nDPI tuvastatud protokoll Suricata hoiatusest"
+      },
+      "suricata.ndpi.risk": {
+        "name": "nDPI risk",
+        "help": "nDPI leitud voo riskid Suricata hoiatusest"
       },
       "suricata.severity": {
         "name": "Tõsidus",
@@ -169,6 +233,22 @@
         "name": "GID",
         "help": "ID du générateur d'alertes Suricata"
       },
+      "suricata.ndpi.breed": {
+        "name": "Classification nDPI",
+        "help": "Niveau de sûreté attribué au protocole par nDPI, issu de l'alerte Suricata"
+      },
+      "suricata.ndpi.category": {
+        "name": "Catégorie nDPI",
+        "help": "Catégorie du protocole détecté par nDPI, issue de l'alerte Suricata"
+      },
+      "suricata.ndpi.protocol": {
+        "name": "Protocole nDPI",
+        "help": "Protocole détecté par nDPI, issu de l'alerte Suricata"
+      },
+      "suricata.ndpi.risk": {
+        "name": "Risque nDPI",
+        "help": "Risques du flux trouvés par nDPI, issus de l'alerte Suricata"
+      },
       "suricata.severity": {
         "name": "Gravité",
         "help": "Gravité de l'alerte Suricata"
@@ -206,6 +286,22 @@
       "suricata.gid": {
         "name": "GID",
         "help": "Suricata アラートのジェネレーター ID"
+      },
+      "suricata.ndpi.breed": {
+        "name": "nDPI 安全性分類",
+        "help": "Suricata アラートの、nDPI によるプロトコルの安全性分類"
+      },
+      "suricata.ndpi.category": {
+        "name": "nDPI カテゴリ",
+        "help": "Suricata アラートの、nDPI が検出したプロトコルのカテゴリ"
+      },
+      "suricata.ndpi.protocol": {
+        "name": "nDPI プロトコル",
+        "help": "Suricata アラートの、nDPI が検出したプロトコル"
+      },
+      "suricata.ndpi.risk": {
+        "name": "nDPI リスク",
+        "help": "Suricata アラートの、nDPI が検出したフローのリスク"
       },
       "suricata.severity": {
         "name": "重大度",
@@ -245,6 +341,22 @@
         "name": "GID",
         "help": "Suricata 경고 생성기 ID"
       },
+      "suricata.ndpi.breed": {
+        "name": "nDPI 안전 등급",
+        "help": "Suricata 경고에서 nDPI가 평가한 프로토콜의 안전 등급"
+      },
+      "suricata.ndpi.category": {
+        "name": "nDPI 범주",
+        "help": "Suricata 경고에서 nDPI가 탐지한 프로토콜의 범주"
+      },
+      "suricata.ndpi.protocol": {
+        "name": "nDPI 프로토콜",
+        "help": "Suricata 경고에서 nDPI가 탐지한 프로토콜"
+      },
+      "suricata.ndpi.risk": {
+        "name": "nDPI 위험",
+        "help": "Suricata 경고에서 nDPI가 발견한 플로우 위험"
+      },
       "suricata.severity": {
         "name": "심각도",
         "help": "Suricata 경고 심각도"
@@ -282,6 +394,22 @@
       "suricata.gid": {
         "name": "GID",
         "help": "ID do gerador de alertas do Suricata"
+      },
+      "suricata.ndpi.breed": {
+        "name": "Classificação nDPI",
+        "help": "Nível de segurança que o nDPI atribui ao protocolo, do alerta do Suricata"
+      },
+      "suricata.ndpi.category": {
+        "name": "Categoria nDPI",
+        "help": "Categoria do protocolo detectado pelo nDPI, do alerta do Suricata"
+      },
+      "suricata.ndpi.protocol": {
+        "name": "Protocolo nDPI",
+        "help": "Protocolo detectado pelo nDPI, do alerta do Suricata"
+      },
+      "suricata.ndpi.risk": {
+        "name": "Risco nDPI",
+        "help": "Riscos do fluxo encontrados pelo nDPI, do alerta do Suricata"
       },
       "suricata.severity": {
         "name": "Severidade",
@@ -321,6 +449,22 @@
         "name": "GID",
         "help": "Suricata 告警生成器 ID"
       },
+      "suricata.ndpi.breed": {
+        "name": "nDPI 安全分级",
+        "help": "Suricata 告警中 nDPI 对协议的安全分级"
+      },
+      "suricata.ndpi.category": {
+        "name": "nDPI 类别",
+        "help": "Suricata 告警中 nDPI 检测到的协议类别"
+      },
+      "suricata.ndpi.protocol": {
+        "name": "nDPI 协议",
+        "help": "Suricata 告警中 nDPI 检测到的协议"
+      },
+      "suricata.ndpi.risk": {
+        "name": "nDPI 风险",
+        "help": "Suricata 告警中 nDPI 发现的流风险"
+      },
       "suricata.severity": {
         "name": "严重性",
         "help": "Suricata 告警严重性"
@@ -358,6 +502,22 @@
       "suricata.gid": {
         "name": "GIDway",
         "help": "Uricatasay alertway eneratorgay IDway"
+      },
+      "suricata.ndpi.breed": {
+        "name": "nDPIway Eedbray",
+        "help": "Owhay afesay nDPIway atesray ethay otocolpray, omfray ethay Uricatasay alertway"
+      },
+      "suricata.ndpi.category": {
+        "name": "nDPIway Ategorycay",
+        "help": "Ategorycay ofway ethay otocolpray nDPIway etectedday, omfray ethay Uricatasay alertway"
+      },
+      "suricata.ndpi.protocol": {
+        "name": "nDPIway Otocolpray",
+        "help": "Otocolpray nDPIway etectedday, omfray ethay Uricatasay alertway"
+      },
+      "suricata.ndpi.risk": {
+        "name": "nDPIway Iskray",
+        "help": "Owflay isksray nDPIway oundfay, omfray ethay Uricatasay alertway"
       },
       "suricata.severity": {
         "name": "Everitysay",
