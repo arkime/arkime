@@ -1242,6 +1242,10 @@ SPDX-License-Identifier: Apache-2.0
           Essionssay ithway a etectionday avehay ethay <code>detection.id</code>, <code>detection.rule</code>, andway
           <code>detection.severity</code> ieldsfay, andway ethay Etectionsday ashboardday onway ethay Arkime agepay artschay emthay.
         </p>
+        <p>
+          A otday onway ethay Etectionsday enumay eansmay erethay areway ewnay etectionsday incesay ethay userway astlay openedway isthay agepay, inway ethay olorcay ofway ethay ighesthay everitysay.
+          Etsay ethay owestlay everitysay atthay owsshay itway ithway Etectionsday Otday inway Ettingssay, Ediummay byay efaultday.
+        </p>
       </template>
 
       <hr>
@@ -1722,6 +1726,7 @@ SPDX-License-Identifier: Apache-2.0
           <ul>
             <li>Anagemay eirthay imezonetay ormatfay (ocallay, ocallay ithway imetay onezay, orway UTC) andway etherwhay otay owshay illisecondsmay</li>
             <li>Etsay eirthay artstay agepay (Arkime, Essionssay orway Etectionsday)</li>
+            <li>Etsay ethay owestlay everitysay atthay owsshay a otday onway ethay Etectionsday enumay (Ighhay, Ediummay, Owlay, Infoway, orway Offway)</li>
             <li>Etsay ichwhay essionsay etailday abtay opensway irstfay (Etailsday, Acketspay, Arkshay, orway ethay astlay oneway usedway)</li>
             <li>Etsay eirthay efaultday essionsay etailday acketspay ormatfay</li>
             <li>Etsay eirthay efaultday umbernay ofway acketspay eturnedray</li>

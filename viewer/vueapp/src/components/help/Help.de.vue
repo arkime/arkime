@@ -1242,6 +1242,10 @@ SPDX-License-Identifier: Apache-2.0
           Sitzungen mit einer Erkennung haben die Felder <code>detection.id</code>, <code>detection.rule</code> und
           <code>detection.severity</code>, und das Dashboard Erkennungen auf der Seite Arkime stellt sie grafisch dar.
         </p>
+        <p>
+          Ein Punkt im Menü Erkennungen bedeutet, dass es seit dem letzten Öffnen dieser Seite neue Erkennungen gibt, in der Farbe des höchsten Schweregrads.
+          Der niedrigste Schweregrad, der ihn zeigt, wird mit Erkennungspunkt in den Einstellungen festgelegt, standardmäßig Mittel.
+        </p>
       </template>
 
       <hr>
@@ -1722,6 +1726,7 @@ SPDX-License-Identifier: Apache-2.0
           <ul>
             <li>Sein Zeitzonenformat (lokal, lokal mit Zeitzone oder UTC) verwalten und festlegen, ob Millisekunden angezeigt werden</li>
             <li>Seine Startseite festlegen (Arkime, Sitzungen oder Erkennungen)</li>
+            <li>Den niedrigsten Schweregrad festlegen, der einen Punkt im Menü Erkennungen zeigt (Hoch, Mittel, Niedrig, Info oder Aus)</li>
             <li>Festlegen, welche Registerkarte der Sitzungsdetails zuerst geöffnet wird (Details, Pakete, Shark oder die zuletzt verwendete)</li>
             <li>Sein Standardformat für Pakete in den Sitzungsdetails festlegen</li>
             <li>Seine Standardanzahl zurückgegebener Pakete festlegen</li>

@@ -1242,6 +1242,10 @@ SPDX-License-Identifier: Apache-2.0
           带有检测的会话具有 <code>detection.id</code>、<code>detection.rule</code> 和
           <code>detection.severity</code> 字段，Arkime 页面上的检测仪表板会以图表显示它们。
         </p>
+        <p>
+          检测菜单上的提示点表示自用户上次打开此页面以来有新的检测，颜色为其中最高严重性的颜色。
+          显示它的最低严重性在设置的检测提示点中设置，默认为中。
+        </p>
       </template>
 
       <hr>
@@ -1722,6 +1726,7 @@ SPDX-License-Identifier: Apache-2.0
           <ul>
             <li>管理时区格式（本地、本地 + 时区或 UTC）以及是否显示毫秒</li>
             <li>设置起始页面（Arkime、会话或检测）</li>
+            <li>设置在检测菜单上显示提示点的最低严重性 (高、中、低、信息或关闭)</li>
             <li>设置首先打开哪个会话详情选项卡（详情、数据包、Shark 或最近使用的那个）</li>
             <li>设置默认的会话详情数据包格式</li>
             <li>设置默认返回的数据包数量</li>

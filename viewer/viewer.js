@@ -488,6 +488,9 @@ app.use('/mcp', MCPServer.router({
   webUrl: Config.arkimeWebURL
 }));
 
+// the navbar's detections dot polls this, which isn't the user using Arkime
+app.use('/api/detections/latest', (req, res, next) => User.withoutLastUsed(next));
+
 // password, testing, or anonymous mode setup ---------------------------------
 Auth.app(app);
 
@@ -1839,6 +1842,12 @@ async function checkDetections (req, res, next) {
   if (await DetectionAPIs.dbGate(res)) { return; }
   return next();
 }
+
+app.get( // the newest detection at each severity, for the navbar dot
+  ['/api/detections/latest'],
+  [ArkimeUtil.noCacheJson, User.checkPermissions(['webEnabled', 'hideDetections'])],
+  DetectionAPIs.apiLatest
+);
 
 app.get( // detections search endpoint
   ['/api/detections'],

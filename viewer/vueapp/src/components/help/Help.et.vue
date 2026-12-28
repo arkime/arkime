@@ -1242,6 +1242,10 @@ SPDX-License-Identifier: Apache-2.0
           Tuvastusega seanssidel on väljad <code>detection.id</code>, <code>detection.rule</code> ja
           <code>detection.severity</code> ning Arkime lehe armatuurlaud Tuvastused kuvab neid graafikutena.
         </p>
+        <p>
+          Täpp menüüs Tuvastused tähendab, et pärast seda, kui kasutaja selle lehe viimati avas, on uusi tuvastusi, kõrgeima raskusastme värvis.
+          Madalaima raskusastme, mis seda näitab, määrab Seadetes valik Tuvastuste täpp, vaikimisi Keskmine.
+        </p>
       </template>
 
       <hr>
@@ -1722,6 +1726,7 @@ SPDX-License-Identifier: Apache-2.0
           <ul>
             <li>Hallata oma ajavööndi formaati (kohalik, kohalik koos ajavööndiga või UTC) ja seda, kas kuvada millisekundeid</li>
             <li>Määrata oma avalehe (Arkime, Seansid või Tuvastused)</li>
+            <li>Määrata madalaim raskusaste, mis näitab menüüs Tuvastused täppi (Kõrge, Keskmine, Madal, Info või Väljas)</li>
             <li>Määrata, milline seansi detailide vahekaart avaneb esimesena (Detailid, Paketid, Shark või viimati kasutatud)</li>
             <li>Määrata oma vaikimisi seansi detailide pakettide formaadi</li>
             <li>Määrata oma vaikimisi tagastatavate pakettide arvu</li>

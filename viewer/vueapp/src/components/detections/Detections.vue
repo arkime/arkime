@@ -597,6 +597,7 @@ import { timezoneDateString } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 import DetectionsService from './DetectionsService.js';
 import { DETECTION_SOURCES, setClause } from './sources.js';
+import { SEVERITY_COLORS } from './detectionsDot.js';
 import UserService from '../users/UserService.js';
 import { useColumnResize } from '@common/composables/useColumnResize.js';
 
@@ -607,7 +608,6 @@ const { t } = useI18n();
 
 const severityNames = ['info', 'low', 'medium', 'high'];
 const statusNames = ['new', 'escalated', 'tuning', 'archived'];
-const SEVERITY_COLORS = { 1: 'error', 2: 'warning', 3: 'info', 4: 'secondary' };
 
 // Own param names, expression and view belong to the session pages and the navbar carries them
 const q = route.query;

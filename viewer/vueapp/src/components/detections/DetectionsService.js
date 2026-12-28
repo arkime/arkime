@@ -20,6 +20,14 @@ export default {
   },
 
   /**
+   * The newest detection at each severity, for the navbar dot
+   * @returns {Promise<Object>} latest, severity 1 to 4 to the ms of its newest detection, and seenState, the user state that keeps what was seen
+   */
+  async getLatest () {
+    return await fetchWrapper({ url: 'api/detections/latest', background: true });
+  },
+
+  /**
    * Gets a page of detection records
    * @param {Object} params The filters, sort and paging of api/detections
    * @returns {Promise} Promise A promise object that signals the completion

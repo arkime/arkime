@@ -32,7 +32,22 @@ SPDX-License-Identifier: Apache-2.0
             :style="menu[item].isActive ? activePillStyle : null"
             size="small"
             class="arkime-nav-btn">
-            {{ menu[item].title }}
+            <v-badge
+              v-if="item === 'detections' && detectionsDot"
+              :color="detectionsDotColor"
+              :label="$t('navigation.detectionsDotTip')"
+              dot
+              floating>
+              {{ menu[item].title }}
+            </v-badge>
+            <template v-else>
+              {{ menu[item].title }}
+            </template>
+            <v-tooltip
+              v-if="item === 'detections' && detectionsDot"
+              activator="parent">
+              {{ $t('navigation.detectionsDotTip') }}
+            </v-tooltip>
           </v-btn>
         </template>
       </div>
@@ -108,6 +123,11 @@ import NavMenu from '@common/NavMenu.vue';
 import Logout from '@common/Logout.vue';
 import Version from '@common/Version.vue';
 import LanguageSwitcher from '@common/LanguageSwitcher.vue';
+import { SEVERITY_COLORS, newestDetection, dotSeverity } from '../detections/detectionsDot.js';
+import DetectionsService from '../detections/DetectionsService.js';
+import UserService from '../users/UserService.js';
+
+let latestTimer;
 
 export default {
   name: 'ArkimeNavbar',
@@ -130,8 +150,54 @@ export default {
       activePillStyle: {
         backgroundColor: 'rgb(var(--v-theme-button-fg))',
         color: 'rgb(var(--v-theme-foreground))'
-      }
+      },
+      // the newest detection when the user last went to the Detections page, a user state with a copy in the browser
+      detectionsSeen: null,
+      detectionsSeenLoaded: false,
+      detectionsSeenLoading: false,
+      detectionsSeenPending: false,
+      detectionsSeenState: undefined,
+      detectionsLatest: undefined
     };
+  },
+  watch: {
+    detectionsSeenKey: {
+      immediate: true,
+      handler () {
+        this.detectionsSeenLoaded = false;
+        this.loadDetectionsSeen();
+        this.loadDetectionsSeenState();
+      }
+    },
+    detectionsDotWanted: {
+      immediate: true,
+      handler (wanted) {
+        clearInterval(latestTimer);
+        latestTimer = undefined;
+        if (!wanted) { this.detectionsLatest = undefined; return; }
+        this.getDetectionsLatest();
+        latestTimer = setInterval(this.getDetectionsLatest, 60000);
+      }
+    },
+    onDetectionsPage: {
+      immediate: true,
+      handler (on) {
+        if (on) {
+          this.detectionsSeenPending = true;
+          this.syncDetectionsSeen();
+        }
+      }
+    },
+    detectionsLatest () {
+      this.syncDetectionsSeen();
+    }
+  },
+  mounted () {
+    window.addEventListener('storage', this.onStorage);
+  },
+  beforeUnmount () {
+    window.removeEventListener('storage', this.onStorage);
+    clearInterval(latestTimer);
   },
   computed: {
     userLogo: function () {
@@ -260,6 +326,22 @@ export default {
     },
     timezone: function () {
       return this.$store.state?.user?.settings?.timezone || 'gmt';
+    },
+    detectionsSeenKey: function () {
+      return this.user?.userId && this.detectionsSeenState ? `arkime-detections-seen-${this.user.userId}-${this.detectionsSeenState}` : undefined;
+    },
+    onDetectionsPage: function () {
+      return this.$route.path === '/detections' || this.$route.path.startsWith('/detections/');
+    },
+    detectionsDotWanted: function () {
+      return !!this.menu.detections?.hasPermission && this.user?.settings?.detectionsDot !== 'off';
+    },
+    detectionsDot: function () {
+      if (this.onDetectionsPage || this.detectionsSeen === null || !this.detectionsDotWanted) { return 0; }
+      return dotSeverity(this.detectionsLatest, this.detectionsSeen, this.user?.settings?.detectionsDot);
+    },
+    detectionsDotColor: function () {
+      return SEVERITY_COLORS[this.detectionsDot];
     }
   },
   methods: {
@@ -269,6 +351,57 @@ export default {
       return order
         .map(item => this.menu[item])
         .filter(item => item && item.hasPermission && item.hasRole);
+    },
+    getDetectionsLatest: async function () {
+      try {
+        const { latest, seenState } = await DetectionsService.getLatest();
+        this.detectionsSeenState = seenState;
+        this.detectionsLatest = latest;
+        if (!this.detectionsSeenLoaded) { this.loadDetectionsSeenState(); }
+      } catch {
+        // the dot just stays as it was
+      }
+    },
+    loadDetectionsSeen: function () {
+      const seen = this.detectionsSeenKey ? parseInt(localStorage.getItem(this.detectionsSeenKey), 10) : NaN;
+      this.detectionsSeen = isNaN(seen) ? null : seen;
+    },
+    // the browser copy shows the dot at once, the user state follows the user to other browsers
+    loadDetectionsSeenState: async function () {
+      const key = this.detectionsSeenKey;
+      if (!key || this.detectionsSeenLoading) { return; }
+      this.detectionsSeenLoading = true;
+      let seen;
+      try {
+        seen = (await UserService.getState(encodeURIComponent(this.detectionsSeenState)))?.seen;
+      } catch {
+        // nothing is saved until it can be read, the next poll tries again
+        return;
+      } finally {
+        this.detectionsSeenLoading = false;
+      }
+      if (key !== this.detectionsSeenKey) { return; }
+      if (Number.isFinite(seen) && seen > (this.detectionsSeen ?? -1)) {
+        this.detectionsSeen = seen;
+        localStorage.setItem(key, String(seen));
+      }
+      this.detectionsSeenLoaded = true;
+      this.syncDetectionsSeen();
+    },
+    // another tab went to the Detections page
+    onStorage: function (e) {
+      if (e.key === this.detectionsSeenKey) { this.loadDetectionsSeen(); }
+    },
+    // A new browser starts from the detections there are now, and going to the page sees them all
+    syncDetectionsSeen: function () {
+      if (!this.detectionsSeenLoaded || !this.detectionsLatest) { return; }
+      if (this.detectionsSeen !== null && !this.detectionsSeenPending) { return; }
+      this.detectionsSeenPending = false;
+      const newest = newestDetection(this.detectionsLatest);
+      if (this.detectionsSeen !== null && newest <= this.detectionsSeen) { return; }
+      this.detectionsSeen = newest;
+      localStorage.setItem(this.detectionsSeenKey, String(newest));
+      UserService.saveState({ seen: newest }, encodeURIComponent(this.detectionsSeenState)).catch(() => {});
     },
     isActive: function (link) {
       return link === this.$route.path.split('/')[1];

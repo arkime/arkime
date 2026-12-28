@@ -9,6 +9,7 @@
 'use strict';
 
 const fs = require('fs');
+const cryptoLib = require('crypto');
 const net = require('net');
 const dgram = require('dgram');
 const os = require('os');
@@ -16,6 +17,7 @@ const Db = require('./db.js');
 const Config = require('./config.js');
 const Notifier = require('../common/notifier');
 const ArkimeUtil = require('../common/arkimeUtil');
+const ArkimeConfig = require('../common/arkimeConfig');
 const ArkimeDb = require('../common/arkimeDb');
 const internals = require('./internals');
 const DetectionExpression = require('./detectionExpression');
@@ -99,6 +101,65 @@ class DetectionAPIs {
     if ((await DetectionAPIs.dbVersion()) >= DetectionAPIs.DB_VERSION) { return false; }
     res.serverError(503, `Detections need database version ${DetectionAPIs.DB_VERSION}, run 'db/db.pl <host:port> upgrade'`);
     return true;
+  }
+
+  // --------------------------------------------------------------------------
+  static #latest = new Map();
+  static #seenState;
+
+  // Named from where the detections are kept, so clusters that share a users db each have their own
+  static seenState () {
+    if (!DetectionAPIs.#seenState) {
+      const where = ArkimeConfig.dbUrls().map((u) => {
+        try {
+          const url = new URL(u);
+          url.username = url.password = url.search = '';
+          return url.toString();
+        } catch {
+          return u;
+        }
+      }).sort().join(',');
+      const hash = cryptoLib.createHash('sha256').update(`${where}|${internals.clusterPrefix}`).digest('hex').slice(0, 16);
+      DetectionAPIs.#seenState = `detectionsSeen-${hash}`;
+    }
+    return DetectionAPIs.#seenState;
+  }
+
+  /**
+   * The newest event.created at each severity, 1 to 4, in the last two weeks, for the navbar dot.
+   * Kept a minute for each cluster and only searched when asked for, so an unused viewer never searches.
+   * @ignore
+   */
+  static async latestBySeverity (cluster) {
+    if (internals.disableDetectionsUI) { return undefined; }
+    const cache = DetectionAPIs.#latest;
+    const now = Date.now();
+    cluster = String(cluster ?? '');
+    const cached = cache.get(cluster);
+    if (cached && now - cached.time < 60000) { return cached.latest; }
+
+    // cluster comes from the request, so the expired answers are dropped and the rest capped
+    for (const [key, entry] of cache) {
+      if (now - entry.time >= 60000 || cache.size >= 100) { cache.delete(key); }
+    }
+
+    const latest = (async () => {
+      if (!internals.multiES && !((await DetectionAPIs.dbVersion()) >= DetectionAPIs.DB_VERSION)) { return undefined; }
+      const since = new Date(now - 14 * 24 * 3600 * 1000).toISOString();
+      const coll = Db.detections();
+      const found = await Promise.all([1, 2, 3, 4].map(severity => coll.find({
+        where: { $and: [{ 'event.severity': severity }, { 'event.created': { $gte: since } }] },
+        sort: { 'event.created': 'desc' },
+        size: 1,
+        cluster: cluster || undefined
+      })));
+      return Object.fromEntries(found.map((f, i) => [i + 1, Date.parse(f.data[0]?.doc.event?.created) || 0]));
+    })().catch((err) => {
+      console.log('ERROR - latest detections', util(err));
+      return undefined;
+    });
+    cache.set(cluster, { time: now, latest });
+    return latest;
   }
 
   // --------------------------------------------------------------------------
@@ -465,6 +526,24 @@ class DetectionAPIs {
       return false;
     }
     return settings;
+  }
+
+  /**
+   * GET - /api/detections/latest
+   *
+   * The newest detection at each severity, for the navbar dot. Doesn't update the user's last used.
+   * @name /detections/latest
+   * @param {string} cluster - The cluster to look in, the default one when missing.
+   * @returns {object} latest - Severity 1 to 4 to the ms its newest detection was raised, 0 for none in two weeks.
+   *                            Missing when detections are off, the database is too old or the search failed.
+   * @returns {string} seenState - The user state that keeps the newest detection the user has seen, one per cluster.
+   * @ignore
+   */
+  static async apiLatest (req, res) {
+    return res.send({
+      latest: await DetectionAPIs.latestBySeverity(req.query.cluster),
+      seenState: DetectionAPIs.seenState()
+    });
   }
 
   /**
