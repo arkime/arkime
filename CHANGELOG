@@ -97,6 +97,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4647 A bad field definition from WISE or a tagger file, or one too many, is ignored with an error instead of capture exiting
   - #4647 In override-ips, actions such as _dropBySrc only run for sessions to or from the ip, not ones that only mention it
   - #4647 A new SQLite db made by capture can only be read by the user capture runs as
+  - #4654 New suricata.ndpi.protocol, suricata.ndpi.category, suricata.ndpi.breed and suricata.ndpi.risk fields from the alerts of a Suricata with the nDPI plugin (thanks @flying-coyote)
 ## Viewer
   - #4609 A pcapng export waits for a slow client like a pcap export does, instead of reading the next sessions into memory
   - #4609 A periodic query editor needs detectionsCreateRoles to change the name or query of a periodic query that raises detections
@@ -845,7 +846,6 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4628 Fix capture exiting with "Not a field object" or mixing up fields when WISE sends a new count:true field with many replies, and exit with a message saying so when there are too many fields
   - #4640 IP fragment, HTTP/2, DNS and scrubspi hardening
   - #4640 Sessions with a very large number of values in a field, like users or tags, no longer repeat all of them in each later part of the session
-  - #4047 suricata - read the nDPI protocol, category, breed and flow risks that the Suricata nDPI plugin adds to eve.json alerts
 ## ESProxy
   - #4636 esProxy request checking hardening
 ## Viewer

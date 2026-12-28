@@ -97,23 +97,36 @@ LOCAL void suricata_alerts_init()
 /******************************************************************************/
 LOCAL int suricata_alerts_add(SuricataItem_t *item)
 {
-    const SuricataItem_t *check;
+    SuricataItem_t *check, *parent = NULL;
 
     item->hash = arkime_session_hash(item->sessionId);
     int h = item->hash % alerts.num;
     ARKIME_LOCK(alerts.lock);
 
     // Dup is same hash, signature_id, timestamp, mProtocol, and sessionId
-    for (check = alerts.items[h]; check; check = check->items_next) {
+    for (check = alerts.items[h]; check; parent = check, check = check->items_next) {
         if (check->hash == item->hash &&
             check->timestamp == item->timestamp &&
             check->mProtocol == item->mProtocol &&
             check->signature_id == item->signature_id &&
             memcmp(check->sessionId, item->sessionId, item->sessionId[0]) == 0) {
 
-            // Dup
+            // Dup, nothing new unless nDPI knows more about the flow by now
+            if (!item->ndpi_proto && !item->ndpi_category && !item->ndpi_breed && !item->ndpi_risks) {
+                ARKIME_UNLOCK(alerts.lock);
+                return 0;
+            }
+
+            // The save callback reads items without the lock, so swap the item instead of changing it
+            item->items_next = check->items_next;
+            if (parent) {
+                parent->items_next = item;
+            } else {
+                alerts.items[h] = item;
+            }
+            arkime_free_later(check, (GDestroyNotify)suricata_item_free);
             ARKIME_UNLOCK(alerts.lock);
-            return 0;
+            return 1;
         }
     }
     item->items_next = alerts.items[h];
