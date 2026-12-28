@@ -1,4 +1,4 @@
-use Test::More tests => 100;
+use Test::More tests => 105;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -162,6 +162,13 @@ foreach my $exp ("ip.src,port.dst,ip.dst", "protocols,ip.src,port.dst") {
     eq_or_diff ([@stepKids[0 .. 2]], [@allKids[0 .. 2]], "$exp: the top values match a search for every value");
     is (topTotal($steps->{hierarchicalResults}), topTotal({children => \@allKids}), "$exp: Other holds the rest");
 }
+
+# a boolean field's top value is searched for as true or false, its bucket's key is 1 or 0
+my $boolStep = get("date=-1&exp=tcp.synValidated,ip.src,port.dst&size=3&sizes=1&other=true")->{hierarchicalResults}->{children};
+my $boolAll = get("date=-1&exp=tcp.synValidated,ip.src,port.dst&size=3&sizes=2&other=true")->{hierarchicalResults}->{children};
+is (scalar @{$boolAll}, 2, "tcp.synValidated: both values");
+eq_or_diff ($boolStep->[0], $boolAll->[0], "tcp.synValidated: the top value matches a search for both");
+ok ($boolStep->[1]->{other}, "tcp.synValidated: has an Other");
 
 # no Other when the top values are every value, or when it isn't asked for
 is (countOther(get("date=-1&exp=node&size=10&other=true&expression=$files")->{hierarchicalResults}), 0, "no Other when nothing is left over");

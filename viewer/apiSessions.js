@@ -2747,8 +2747,9 @@ class SessionAPIs {
   }
 
   // Limit a search, and a terms aggregation of it, to these values of the
-  // aggregation's field. The filter leaves out the sessions without any of
-  // them, include the other values of the sessions that have several.
+  // aggregation's field, as ViewerUtils.bucketValue names them. The filter
+  // leaves out the sessions without any of them, include the other values of
+  // the sessions that have several.
   static #onlyValues (query, terms, values) {
     query.query.bool.filter = [...[].concat(query.query.bool.filter ?? []), { terms: { [terms.field]: values } }];
     terms.include = values;
@@ -2881,7 +2882,7 @@ class SessionAPIs {
         if (!(topValues.sum_other_doc_count > 0)) { return Db.searchSessions(indices, query, options); }
 
         const nested = structuredClone(query);
-        SessionAPIs.#onlyValues(nested, nested.aggregations.field.terms, topValues.buckets.map(b => b.key));
+        SessionAPIs.#onlyValues(nested, nested.aggregations.field.terms, topValues.buckets.map(ViewerUtils.bucketValue));
         const result = await Db.searchSessions(indices, nested, options);
         const agg = result.aggregations?.field;
         if (agg) {
@@ -4526,7 +4527,7 @@ class SessionAPIs {
             }
           }
         });
-        if (more || some.length < values.length) { SessionAPIs.#onlyValues(search, search.aggregations.ips.terms, some.map(b => b.key)); }
+        if (more || some.length < values.length) { SessionAPIs.#onlyValues(search, search.aggregations.ips.terms, some.map(ViewerUtils.bucketValue)); }
         return (await Db.searchSessions(indices, search, { ...options })).aggregations?.ips?.buckets ?? [];
       };
 
@@ -4545,14 +4546,12 @@ class SessionAPIs {
           aggregations: { ips: { terms: { field }, aggs: { port: { terms: { field: pairField }, aggs: allAggs } } } }
         });
         const { ips } = sums.aggregations;
-        SessionAPIs.#onlyValues(sums, ips.terms, [...new Set(buckets.map(b => b.pair[0]))]);
-        SessionAPIs.#onlyValues(sums, ips.aggs.port.terms, [...new Set(buckets.map(b => b.pair[1]))]);
+        const firsts = new Set(buckets.map(b => b.pair[0]));
+        SessionAPIs.#onlyValues(sums, ips.terms, found.filter(b => firsts.has(b.key)).map(ViewerUtils.bucketValue));
+        // a pair is its second value's bucket, but for the key
+        SessionAPIs.#onlyValues(sums, ips.aggs.port.terms, [...new Set(buckets.map(b => ViewerUtils.bucketValue({ ...b, key: b.pair[1] })))]);
         const answer = await Db.searchSessions(indices, sums, { ...options });
-        const byPair = new Map();
-        for (const ip of answer.aggregations?.ips?.buckets ?? []) {
-          for (const port of ip.port?.buckets ?? []) { byPair.set(`${ip.key}_${port.key}`, port); }
-        }
-        buckets = buckets.map(b => ({ ...b, ...byPair.get(b.key), key: b.key }))
+        buckets = ViewerUtils.addPairSums(buckets, answer.aggregations?.ips?.buckets)
           .sort((a, b) => (rank(b) - rank(a)) || (a.key < b.key ? -1 : (a.key > b.key ? 1 : 0)));
       }
       return { ...topValues, aggregations: { [spec.aggName]: { buckets } } };

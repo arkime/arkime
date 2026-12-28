@@ -189,6 +189,37 @@ describe('ViewerUtils.ipPortPairs', () => {
   });
 });
 
+describe('ViewerUtils.addPairSums', () => {
+  const ip = (key, ports) => ({ key, port: { buckets: ports } });
+
+  test('two pairs with the same joined key each get their own sums', () => {
+    const found = [ip('svc', [{ key: 'app_1', doc_count: 90 }]), ip('svc_app', [{ key: '1', doc_count: 40 }])];
+    const { buckets } = ViewerUtils.ipPortPairs(found, 2, 10, b => b.doc_count);
+    assert.deepEqual(buckets.map(b => b.key), ['svc_app_1', 'svc_app_1']);
+    const sums = [ip('svc_app', [{ key: '1', doc_count: 41, bytes: { value: 400 } }]), ip('svc', [{ key: 'app_1', doc_count: 90, bytes: { value: 900 } }])];
+    assert.deepEqual(ViewerUtils.addPairSums(buckets, sums), [
+      { key: 'svc_app_1', doc_count: 90, pair: ['svc', 'app_1'], bytes: { value: 900 } },
+      { key: 'svc_app_1', doc_count: 41, pair: ['svc_app', '1'], bytes: { value: 400 } }
+    ]);
+  });
+
+  test('a pair the sums do not have stays as it was', () => {
+    const pair = { key: 'a_1', doc_count: 3, pair: ['a', 1] };
+    for (const sums of [undefined, [], [ip('a', [])], [{ key: 'a' }], [ip('a', [{ key: 2, doc_count: 9 }])]]) {
+      assert.deepEqual(ViewerUtils.addPairSums([pair], sums), [pair]);
+    }
+  });
+});
+
+describe('ViewerUtils.bucketValue', () => {
+  test('a boolean is named true or false, anything else by its key', () => {
+    assert.equal(ViewerUtils.bucketValue({ key: 1, key_as_string: 'true', doc_count: 2 }), 'true');
+    assert.equal(ViewerUtils.bucketValue({ key: 0, key_as_string: 'false', doc_count: 2 }), 'false');
+    assert.equal(ViewerUtils.bucketValue({ key: 0, doc_count: 2 }), 0);
+    assert.equal(ViewerUtils.bucketValue({ key: '', doc_count: 2 }), '');
+  });
+});
+
 describe('ViewerUtils.timelineFilters', () => {
   const req = (query, timelineDataFilters) => ({ query, user: { settings: timelineDataFilters ? { timelineDataFilters } : {} } });
 

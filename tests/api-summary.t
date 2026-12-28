@@ -1,4 +1,4 @@
-use Test::More tests => 287;
+use Test::More tests => 293;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -367,6 +367,16 @@ foreach my $metric ('sessions', 'bytes') {
     is(scalar @{$many}, 120, "pairs by $metric: 120 of them");
     eq_or_diff(getChunk($few, 'wPairFew')->{data}, [@{$many}[0 .. 9]], "pairs by $metric: the first 10 match");
     eq_or_diff(getChunk(multiPost("/api/sessions/summary?date=-1", $body), 'wPairFew')->{data}, [@{$many}[0 .. 9]], "pairs by $metric: the multi viewer has the same");
+}
+
+# a boolean field's values are searched for as true and false, its buckets' keys are 1 and 0
+foreach my $pair (['ip.src', 'tcp.synValidated'], ['tcp.synValidated', 'ip.src']) {
+    my $body = to_json({ widgets => [ map { { id => "wBool$_", field => $pair->[0], pair => $pair->[1], length => $_ } } (5, 120) ] });
+    my $bool = viewerPost("/api/sessions/summary?date=-1", $body);
+    my $few = getChunk($bool, 'wBool5');
+    is(scalar @{$few->{data} || []}, 5, "pairs of $pair->[0] and $pair->[1]: 5 of them");
+    eq_or_diff($few->{data}, [@{getChunk($bool, 'wBool120')->{data} || []}[0 .. 4]], "pairs of $pair->[0] and $pair->[1]: the first 5 match");
+    eq_or_diff(getChunk(multiPost("/api/sessions/summary?date=-1", $body), 'wBool5')->{data}, $few->{data}, "pairs of $pair->[0] and $pair->[1]: the multi viewer has the same");
 }
 
 # Bottom-N by metric - order=asc ranks ascending by the sort metric
