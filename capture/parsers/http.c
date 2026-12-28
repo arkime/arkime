@@ -8,6 +8,7 @@
 
 #define OPENSSL_SUPPRESS_DEPRECATED
 #include <openssl/md5.h>
+#include "http_info.h"
 
 //#define HTTPDEBUG 1
 
@@ -28,6 +29,7 @@
 typedef struct {
     char             boundary[80];    // "--" + boundary
     char             line[1024];
+    char           **filename;        // Where to keep the first file name
     uint16_t         lineLen;
     uint16_t         part;
     uint8_t          boundaryLen;
@@ -68,6 +70,7 @@ typedef struct {
     GString         *evValue[2];      // Header value being collected for a header event
     HTTPMultipart_t *multipart[2];
     HTTPDecode_t    *decode[2];
+    char            *filename[2];     // The first file name of the message, for the done events
 
     char             header[2][40];
     short            pos[2];
@@ -423,7 +426,8 @@ void http_common_parse_url(ArkimeSession_t *session, char *url, int len)
 /******************************************************************************/
 // The file name of a content-disposition header, filename*=charset'lang'percent-encoded
 // is preferred over filename= when there are both, RFC 6266
-void http_common_disposition(ArkimeSession_t *session, const char *value, int len)
+// Keeps the name in filename too, unless it is NULL or already has one
+void http_common_disposition(ArkimeSession_t *session, const char *value, int len, char **filename)
 {
     const char *end = value + len;
     const char *name = NULL;
@@ -494,8 +498,11 @@ void http_common_disposition(ArkimeSession_t *session, const char *value, int le
         }
         copyLen = o;
     }
-    if (copyLen > 0)
+    if (copyLen > 0) {
         arkime_field_string_add(filenameField, session, copy, copyLen, TRUE);
+        if (filename && !*filename)
+            *filename = g_strndup(copy, copyLen);
+    }
     g_free(copy);
 }
 /******************************************************************************/
@@ -582,19 +589,29 @@ void http_common_decode_feed(void *uw, const char *data, int len)
     }
 }
 /******************************************************************************/
+// Sets the hash fields once all of a body was seen, sha256 is NULL when not supported
+void http_common_body_done(ArkimeSession_t *session, MD5_CTX *md5Ctx, GChecksum *sha256, const char *magic, HTTPBody_t *body)
+{
+    uint8_t digest[MD5_DIGEST_LENGTH];
+
+    MD5_Final(digest, md5Ctx);
+    arkime_sprint_hex_string(body->md5, digest, MD5_DIGEST_LENGTH);
+    arkime_field_string_uw_add(md5Field, session, body->md5, 32, (gpointer)magic, TRUE);
+
+    if (sha256) {
+        g_strlcpy(body->sha256, g_checksum_get_string(sha256), sizeof(body->sha256));
+        arkime_field_string_uw_add(sha256Field, session, body->sha256, 64, (gpointer)magic, TRUE);
+    }
+    body->magic = magic;
+}
+/******************************************************************************/
 // The body is over, only a whole one gets the hashes of what it decompressed to, besides those as sent
-void http_common_decode_done(ArkimeSession_t *session, void *uw)
+void http_common_decode_done(ArkimeSession_t *session, void *uw, HTTPBody_t *body)
 {
     HTTPDecode_t *decode = uw;
 
     if (!decode->stopped && decode->len > 0 && arkime_decompress_finished(decode->decompress)) {
-        uint8_t digest[MD5_DIGEST_LENGTH];
-        char    md5[MD5_DIGEST_LENGTH * 2 + 1];
-        MD5_Final(digest, &decode->md5Ctx);
-        arkime_sprint_hex_string(md5, digest, MD5_DIGEST_LENGTH);
-        arkime_field_string_uw_add(md5Field, session, md5, 32, (gpointer)decode->magicString, TRUE);
-        if (decode->sha256)
-            arkime_field_string_uw_add(sha256Field, session, g_checksum_get_string(decode->sha256), 64, (gpointer)decode->magicString, TRUE);
+        http_common_body_done(session, &decode->md5Ctx, decode->sha256, decode->magicString, body);
     }
     http_common_decode_free(decode);
 }
@@ -610,7 +627,7 @@ LOCAL void http_event_header(ArkimeSession_t *session, int event, const char *na
 }
 /******************************************************************************/
 // A multipart content-type starts the body scan, for its part header events and file names
-LOCAL void http_multipart_start(HTTPMultipart_t **mpp, const char *value, int len, gboolean events)
+LOCAL void http_multipart_start(HTTPMultipart_t **mpp, const char *value, int len, gboolean events, char **filename)
 {
     if (len < 10 || g_ascii_strncasecmp(value, "multipart/", 10) != 0)
         return;
@@ -649,6 +666,7 @@ LOCAL void http_multipart_start(HTTPMultipart_t **mpp, const char *value, int le
     mp->part = 0;
     mp->state = 0;
     mp->noEvents = !events;
+    mp->filename = filename;
 }
 /******************************************************************************/
 // Body bytes of a multipart message, fire a part header event for each header of each part
@@ -729,7 +747,7 @@ LOCAL void http_multipart_feed(ArkimeSession_t *session, HTTPMultipart_t *mp, in
                 if (!mp->noEvents)
                     http_event_header(session, event, mp->line, colon - mp->line, value, valueEnd - value, mp->part);
                 if (colon - mp->line == 19 && strncasecmp(mp->line, "content-disposition", 19) == 0)
-                    http_common_disposition(session, value, valueEnd - value);
+                    http_common_disposition(session, value, valueEnd - value, mp->filename);
             }
             mp->lineLen = 0;
             break;
@@ -739,13 +757,13 @@ LOCAL void http_multipart_feed(ArkimeSession_t *session, HTTPMultipart_t *mp, in
 /******************************************************************************/
 // The multipart scan for http2.c, NULL when it isn't multipart or is a response nothing listens
 // for the part headers of. Requests can upload files. events is if this side can have events.
-void *http_common_multipart_start(int isRes, const char *contentType, int len, int events)
+void *http_common_multipart_start(int isRes, const char *contentType, int len, int events, char **filename)
 {
     events = events && ARKIME_EVENT_HAS_LISTENERS(partHeaderEvents[isRes]);
     if (isRes && !events)
         return NULL;
     HTTPMultipart_t *mp = NULL;
-    http_multipart_start(&mp, contentType, len, events);
+    http_multipart_start(&mp, contentType, len, events, filename);
     return mp;
 }
 /******************************************************************************/
@@ -783,13 +801,13 @@ LOCAL void http_event_header_done(ArkimeSession_t *session, HTTPInfo_t *http, in
 
     if (http->evContentType & bit)
         http_multipart_start(&http->multipart[http->which], value->str, value->len,
-                             http_event_side_ok(http, isRes) && ARKIME_EVENT_HAS_LISTENERS(partHeaderEvents[isRes]));
+                             http_event_side_ok(http, isRes) && ARKIME_EVENT_HAS_LISTENERS(partHeaderEvents[isRes]), &http->filename[http->which]);
 
     if (http->evEncoding & bit && !http->decode[http->which])
         http->decode[http->which] = http_common_decode_start(session, value->str, value->len, http->decodeTotals);
 
     if (http->evDisposition & bit)
-        http_common_disposition(session, value->str, value->len);
+        http_common_disposition(session, value->str, value->len, &http->filename[http->which]);
 
     http->evWant &= ~bit;
     http->evContentType &= ~bit;
@@ -850,12 +868,14 @@ void http_common_event_header(ArkimeSession_t *session, int isRes, const char *n
         http_event_header(session, headerEvents[isRes], name, nameLen, value, valueLen, -1);
 }
 /******************************************************************************/
-void http_common_event_done(ArkimeSession_t *session, int isRes, int status, int bodyLen, int num)
+void http_common_event_done(ArkimeSession_t *session, int isRes, int status, int bodyLen, int num, const HTTPBody_t *body)
 {
     if (isRes)
-        ARKIME_EVENT_FIRE(doneEvents[1], session, ARKIME_EVENT_INT(status), ARKIME_EVENT_INT(bodyLen), ARKIME_EVENT_INT(num));
+        ARKIME_EVENT_FIRE(doneEvents[1], session, ARKIME_EVENT_INT(status), ARKIME_EVENT_INT(bodyLen), ARKIME_EVENT_INT(num),
+                          ARKIME_EVENT_CSTR(body->md5), ARKIME_EVENT_CSTR(body->sha256), ARKIME_EVENT_CSTR(body->magic), ARKIME_EVENT_CSTR(body->filename));
     else
-        ARKIME_EVENT_FIRE(doneEvents[0], session, ARKIME_EVENT_INT(bodyLen), ARKIME_EVENT_INT(num));
+        ARKIME_EVENT_FIRE(doneEvents[0], session, ARKIME_EVENT_INT(bodyLen), ARKIME_EVENT_INT(num),
+                          ARKIME_EVENT_CSTR(body->md5), ARKIME_EVENT_CSTR(body->sha256), ARKIME_EVENT_CSTR(body->magic), ARKIME_EVENT_CSTR(body->filename));
 }
 /******************************************************************************/
 LOCAL void http_event_request(ArkimeSession_t *session, const HTTPInfo_t *http, const http_parser *parser, const char *version)
@@ -895,6 +915,7 @@ LOCAL int arkime_hp_cb_on_message_begin(http_parser *parser)
         ARKIME_TYPE_FREE(HTTPMultipart_t, http->multipart[http->which]);
         http->multipart[http->which] = NULL;
     }
+    g_clear_pointer(&http->filename[http->which], g_free);
     MD5_Init(&http->md5Ctx[http->which]);
     if (config.supportSha256) {
         g_checksum_reset(http->sha256[http->which]);
@@ -1086,29 +1107,20 @@ LOCAL int arkime_hp_cb_on_message_complete(http_parser *parser)
     // Only an error inside a message is tagged, not junk after a whole one
     http->inHeader &= ~(1 << http->which);
 
-    if (http_event_side_ok(http, parser->status_code != 0)) {
-        if (parser->status_code != 0)
-            ARKIME_EVENT_FIRE(doneEvents[1], session, ARKIME_EVENT_INT(parser->status_code), ARKIME_EVENT_INT(http->bodyLen[http->which]), ARKIME_EVENT_INT(http->resEventNum));
-        else if (parser->http_major < 2)
-            ARKIME_EVENT_FIRE(doneEvents[0], session, ARKIME_EVENT_INT(http->bodyLen[http->which]), ARKIME_EVENT_INT(http->reqNum));
-    }
+    HTTPBody_t body = {.filename = http->filename[http->which]};
 
-    if (http->inBody & (1 << http->which)) {
-        uint8_t digest[MD5_DIGEST_LENGTH];
-        char    md5[MD5_DIGEST_LENGTH * 2 + 1];
-        MD5_Final(digest, &http->md5Ctx[http->which]);
-        arkime_sprint_hex_string(md5, digest, MD5_DIGEST_LENGTH);
-        arkime_field_string_uw_add(md5Field, session, md5, 32, (gpointer)http->magicString[http->which], TRUE);
-        if (config.supportSha256) {
-            const char *sha256 = g_checksum_get_string(http->sha256[http->which]);
-            arkime_field_string_uw_add(sha256Field, session, (char *)sha256, 64, (gpointer)http->magicString[http->which], TRUE);
-        }
-    }
+    if (http->inBody & (1 << http->which))
+        http_common_body_done(session, &http->md5Ctx[http->which], config.supportSha256 ? http->sha256[http->which] : NULL, http->magicString[http->which], &body);
 
     if (http->decode[http->which]) {
-        http_common_decode_done(session, http->decode[http->which]);
+        http_common_decode_done(session, http->decode[http->which], &body);
         http->decode[http->which] = NULL;
     }
+
+    // After the hashes are known
+    const int isRes = parser->status_code != 0;
+    if (http_event_side_ok(http, isRes) && (isRes || parser->http_major < 2))
+        http_common_event_done(session, isRes, parser->status_code, http->bodyLen[http->which], isRes ? http->resEventNum : http->reqNum, &body);
 
     arkime_field_int_add(http->which == http->urlWhich ? reqBodyLenField : resBodyLenField, session, http->bodyLen[http->which]);
     http->bodyLen[http->which] = 0;
@@ -1700,6 +1712,7 @@ LOCAL void http_free(ArkimeSession_t UNUSED(*session), void *uw)
         if (http->multipart[i])
             ARKIME_TYPE_FREE(HTTPMultipart_t, http->multipart[i]);
         http_common_decode_free(http->decode[i]);
+        g_free(http->filename[i]);
     }
     if (config.supportSha256) {
         g_checksum_free(http->sha256[0]);
@@ -1751,8 +1764,8 @@ void arkime_parser_init()
     headerEvents[1]     = arkime_event_define("http.response.header", "name:s,value:s");
     partHeaderEvents[0] = arkime_event_define("http.request.part_header", "name:s,value:s,part:i");
     partHeaderEvents[1] = arkime_event_define("http.response.part_header", "name:s,value:s,part:i");
-    doneEvents[0]       = arkime_event_define("http.request.done", "bodylen_src:i,num:i");
-    doneEvents[1]       = arkime_event_define("http.response.done", "statuscode:i,bodylen_dst:i,num:i");
+    doneEvents[0]       = arkime_event_define("http.request.done", "bodylen_src:i,num:i,md5:s,sha256:s,bodymagic:s,filename:s");
+    doneEvents[1]       = arkime_event_define("http.response.done", "statuscode:i,bodylen_dst:i,num:i,md5:s,sha256:s,bodymagic:s,filename:s");
 
     static const char *method_strings[] = {
 #define XX(num, name, string) #string,

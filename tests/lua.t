@@ -11,7 +11,7 @@ use strict;
 if (! -f "../capture/plugins/lua.so") {
     plan skip_all => "lua plugin isn't built";
 }
-plan tests => 50;
+plan tests => 51;
 
 sub runCapture {
     my ($plugins, $pcap, $extra) = @_;
@@ -116,6 +116,13 @@ is(scalar @{$out->{sessions3}}, 1, "events: one session");
 eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{luaevent}}],
     ["done 1 301 headers=1 internal=true,true", "header Location https://www.github.com/", "request 1 GET / www.github.com 1.1", "response 1 301 Moved Permanently", "syn 0 65535 24 2", "syn 1 14240 20 2"],
     "events: request, response, filtered header, done and syn options");
+
+### The done events have the hash, type and first file name of the body, after decompressing it
+$out = runCapture("lua.so;luaevents.lua", "pcap/http-body_synthetic.pcap");
+eq_or_diff([sort map { grep { /^body/ } @{$_->{body}->{test}->{luaevent}} } @{$out->{sessions3}}],
+    ["body request 257 eab78178805c29a5a4d6e9745ba392fa  first.txt", "body response 25 92f5183a2550773290af3a61deae4c98  reply.txt",
+     "body response 76 64ad2d0e6caec5fa0bd62dfdf833d5c2 text/html report.html"],
+    "events: done events with the body");
 
 ### h2c, the upgraded request's response comes on stream 1 after the client's preface starts a
 ### new packet, later streams count on, and a request with no :authority has its host header

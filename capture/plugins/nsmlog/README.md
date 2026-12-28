@@ -86,8 +86,9 @@ ja4=tls.ja4
 ```
 
 `iterate=` picks what a row is: `session` (default), `dns` (one row per DNS query, enables the
-`@dns.*` specials), `cert` (one row per certificate, `@x509.*`) or `file` (one row per
-HTTP/SMTP body hash, `@file.*`).
+`@dns.*` specials), `cert` (one row per certificate, `@x509.*`), `file` (one row per
+HTTP/SMTP body hash, `@file.*`) or `http` (one row per HTTP request, `@http.*`). A column that uses
+a field instead of a special always has the values of the whole session.
 
 Run capture with `--debug` to print the final schema of every log at startup.
 
@@ -95,7 +96,7 @@ Run capture with `--debug` to print the final schema of every log at startup.
 
 | special | type | value |
 |---|---|---|
-| `@ts` | time | first packet of the session |
+| `@ts` | time | first packet of the session, or the time of the DNS query or HTTP request the row is for |
 | `@uid` | string | Zeek style `C...` id derived from the Arkime session id, stable across mid-session saves |
 | `@orig_h` `@orig_p` `@resp_h` `@resp_p` | addr/port | session 4-tuple |
 | `@proto` | enum | tcp, udp, icmp or unknown_transport |
@@ -109,7 +110,7 @@ Run capture with `--debug` to print the final schema of every log at startup.
 | `@history` | string | ShADadFfR style string derived from flag counters, directions are approximate |
 | `@missed_bytes` | count | always 0 |
 | `@ip_proto` | count | IP protocol number |
-| `@trans_depth` | count | always 1 |
+| `@trans_depth` | count | the number of the HTTP request in the session with `iterate=http`, otherwise 1 |
 | `@node` | string | Arkime node name |
 | `@session_id` | string | Arkime session id |
 | `@true` `@false` `@zero` | bool/count | constants |
@@ -126,7 +127,7 @@ Run capture with `--debug` to print the final schema of every log at startup.
 | `@krb.request_type` | string | AS or TGS from the Kerberos message types |
 | `@krb.success` | bool | T when the KDC sent a ticket, F when it only sent errors other than needing preauth |
 | `@smb.action` | enum | SMB::FILE_DELETE and SMB::FILE_RENAME, when the server said they worked |
-| `@http.status_code` `@http.info_code` | count | final (2xx+) and informational (1xx) HTTP status codes |
+| `@http.*` | | `method host uri referrer version user_agent origin request_body_len response_body_len status_code status_msg info_code info_msg username proxied orig_fuids orig_filenames orig_mime_types resp_fuids resp_filenames resp_mime_types`, of one request with `iterate=http`, otherwise the values of the whole session for those Arkime has a field for |
 | `@ntp.mode` | count | NTP mode name turned back into its number |
 | `@ntp.poll` `@ntp.precision` `@ntp.root_delay` `@ntp.root_disp` | interval | Arkime's seconds, nanoseconds and microseconds as Zeek seconds |
 | `@socks.status` | string | Arkime's short status token spelled out the way Zeek does |
@@ -144,13 +145,28 @@ Run capture with `--debug` to print the final schema of every log at startup.
 * Zeek logs one row per protocol transaction (each HTTP request, each FTP command, each
   SMB file); Arkime stores per-session aggregates, so most logs have one row per session
   with multi valued fields joined by `,`. `dns.log` and `x509.log` are per query/certificate
-  because Arkime keeps those as objects.
+  because Arkime keeps those as objects, and `http.log` is per request because nsmlog collects
+  them from the http events.
+* `http.log` rows are written when the session is saved, not when the response ends. A request
+  still waiting for its response stays until a later save.
+* There are only http events for requests sent by the side that opened the session. A session
+  without any, such as one where only the responses were captured, has one `http.log` row with
+  the values of the whole session.
+* Percent encoding in `uri` is decoded like Zeek, except `%00`, and the nonstandard `%u0064`.
+* `http.log` has HTTP/2 requests like any other, Zeek only logs the `PRI` preface.
+* `http.log` leaves out a `method`, `host`, `uri`, `referrer`, `user_agent`, `username` or
+  `status_msg` its Arkime field no longer has, so what scrubspi or a script changed isn't written.
+  If the field has just one value that is written instead. `proxied`, and `origin` unless it is in
+  `[headers-http-request]`, have no field to compare with and are written as sent.
+* The file columns of `http.log` and the HTTP rows of `files.log` are the whole body of each request
+  or response, decompressed if it could be. A multipart upload is one file with the first file name,
+  Zeek has one for each part. `response_body_len` is the size as sent.
 * `conn_state` and `history` are reconstructed from Arkime's per-session flag counters, not a
   packet-by-packet state machine, so direction letters and edge cases can differ.
-* `dns.log` rows use the query packet time and the query/response flags like Zeek; other logs
-  use the session's first packet time.
-* No per-transaction timing: `rtt`, `request_body_len`, `status_msg`, Zeek file ids and
-  similar columns are left unset. The "always unset" lists below say exactly which.
+* `dns.log` rows use the query packet time and the query/response flags like Zeek, `http.log` rows
+  the request's time; other logs use the session's first packet time.
+* Outside of those there is no per-transaction timing: `rtt`, Zeek file ids and similar columns
+  are left unset. The "always unset" lists below say exactly which.
 * `uid`/`fuid` values are stable hashes, not Zeek's random ids, so they never match Zeek's.
 * `ssh.log` `host_key_fingerprint` has all 43 base64 characters like `ssh-keygen -l`. Zeek 9.0
   sizes its buffer for the 32 byte digest and cuts the base64 to 32 characters, so Zeek's value
@@ -168,8 +184,7 @@ them by the parser work that would close the gap.
 | conn | `local_orig` `local_resp` | a local networks setting (Zeek `Site::local_nets`) |
 | conn | `tunnel_parents` `missed_bytes` | an id for the outer tunnel session, a count of bytes lost in TCP gaps |
 | conn | `history` letters `T` `c` `g` `w` `i` `q` `^` | retransmit, bad checksum, gap, zero window and flip tracking per packet |
-| http | `status_msg` `origin` `proxied` | the bundled http_parser does not deliver the reason phrase; Origin and proxy headers are not captured |
-| http | `orig_fuids` `resp_fuids` `orig_filenames` `resp_filenames` `orig_mime_types` | per direction body hashes and magic (today `http.md5`/`http.bodymagic` mix both directions) |
+| http files | a file id, type and name for each part of a multipart body | hashing the parts separately, now the body is one file with the first name |
 | ssl | `ssl_history` | handshake state tracking |
 | ssh | `auth_attempts` `direction` | the number of logins tried, and `Site::local_nets` |
 | smtp | `first_received` `second_received` `path` | the Received hops; `from`/`to`/`subject` are stored decoded, Zeek keeps the raw header text |
@@ -185,7 +200,7 @@ them by the parser work that would close the gap.
 | weird analyzer notice software known_* syslog ocsp pe | whole logs | no Arkime equivalent |
 
 The remaining differences are structural: Zeek logs one row per request, command or file while
-Arkime keeps per-session aggregates, so `http.log`, `ftp.log`, `sip.log`, `irc.log`, `mysql.log` and
+Arkime keeps per-session aggregates, so `ftp.log`, `sip.log`, `irc.log`, `mysql.log` and
 `modbus.log` carry `,` joined values in one row.
 
 ## Comparing with Zeek
@@ -273,7 +288,7 @@ Always unset: none
 
 ### http.log
 
-Trigger: `http`, one row per session.
+Trigger: `http`, one row per request.
 
 | column | source |
 |---|---|
@@ -284,31 +299,31 @@ Trigger: `http`, one row per session.
 | id.resp_h | `@resp_h` |
 | id.resp_p | `@resp_p` |
 | trans_depth | `@trans_depth` |
-| method | `http.method:string` |
-| host | `host.http:string` |
-| uri | `http.uri.path:string` |
-| referrer | `http.request.referer:string` |
-| version | `http.version.src:string` |
-| user_agent | `http.user-agent:string` |
-| origin | `@none:string` |
-| request_body_len | `http.bodylen.src:count` |
-| response_body_len | `http.bodylen.dst:count` |
+| method | `@http.method` |
+| host | `@http.host` |
+| uri | `@http.uri` |
+| referrer | `@http.referrer` |
+| version | `@http.version` |
+| user_agent | `@http.user_agent` |
+| origin | `@http.origin` |
+| request_body_len | `@http.request_body_len` |
+| response_body_len | `@http.response_body_len` |
 | status_code | `@http.status_code` |
-| status_msg | `@none:string` |
+| status_msg | `@http.status_msg` |
 | info_code | `@http.info_code` |
-| info_msg | `@none:string` |
+| info_msg | `@http.info_msg` |
 | tags | `@empty:set[enum]` |
-| username | `http.user:string` |
+| username | `@http.username` |
 | password | `@none:string` |
-| proxied | `@none:set[string]` |
-| orig_fuids | `@none:vector[string]` |
-| orig_filenames | `@none:vector[string]` |
-| orig_mime_types | `@none:vector[string]` |
-| resp_fuids | `@none:vector[string]` |
-| resp_filenames | `@none:vector[string]` |
-| resp_mime_types | `http.bodymagic:vector[string]` |
+| proxied | `@http.proxied` |
+| orig_fuids | `@http.orig_fuids` |
+| orig_filenames | `@http.orig_filenames` |
+| orig_mime_types | `@http.orig_mime_types` |
+| resp_fuids | `@http.resp_fuids` |
+| resp_filenames | `@http.resp_filenames` |
+| resp_mime_types | `@http.resp_mime_types` |
 
-Always unset: `origin`, `status_msg`, `info_msg`, `password`, `proxied`, `orig_fuids`, `orig_filenames`, `orig_mime_types`, `resp_fuids`, `resp_filenames`
+Always unset: `password`
 
 ### ssl.log
 
@@ -370,7 +385,7 @@ Always unset: none
 
 ### files.log
 
-Trigger: `http,smtp`, one row per file hash.
+Trigger: `http,smtp`, one row per HTTP body or SMTP attachment hash.
 
 | column | source |
 |---|---|

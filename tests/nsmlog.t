@@ -1,6 +1,6 @@
 # Test the nsmlog plugin writes Zeek-formatted logs, runs capture in --tests mode
 # so no Elasticsearch is needed
-use Test::More tests => 62;
+use Test::More tests => 83;
 use Cwd qw(getcwd);
 use File::Path qw(make_path remove_tree);
 use strict;
@@ -79,6 +79,84 @@ is(col($conn, $conn->{rows}[0], "history"), "ShADadFf", "tcp history from flag c
 my $http = readLog("http.log");
 is(col($http, $http->{rows}[0], "uri"), "/", "http uri is the path");
 is(col($http, $http->{rows}[0], "status_code"), "403", "http status_code");
+
+# ---- http.log has a row for each request ----
+sub httpRows {
+    my ($log, @cols) = @_;
+    return join("\n", sort map { my $r = $_; join(" ", map { col($log, $r, $_) } @cols) } @{$log->{rows}});
+}
+remove_tree($dir); make_path($dir);
+runCapture("80211http.pcap");
+$http = readLog("http.log");
+is(httpRows($http, "trans_depth", "method", "uri", "status_code", "status_msg", "request_body_len", "response_body_len"),
+"1 GET / 200 OK 0 708
+2 GET /static/css/base.css 304 Not Modified 0 0
+3 GET /static/css/index.css 304 Not Modified 0 0
+4 GET /static/images/banner.jpg 304 Not Modified 0 0
+5 GET /favicon.ico 200 OK 0 708
+6 POST /post.php 405 Not Allowed 29 575
+7 POST /post.php 405 Not Allowed 39 575", "http one row per request with its own response");
+my %http = map { col($http, $_, "trans_depth") => $_ } @{$http->{rows}};
+is(col($http, $http{1}, "ts"), "1523241953.976290", "http ts is the request's");
+is(col($http, $http{7}, "ts"), "1523241984.044822", "http ts of a later request");
+is(col($http, $http{5}, "origin"), "-", "http no origin");
+is(col($http, $http{6}, "origin"), "http://qq.com", "http origin");
+is(col($http, $http{4}, "referrer"), "http://qq.com/static/css/index.css", "http referrer");
+is(col($http, $http{1}, "resp_mime_types"), "text/html", "http mime type of one response");
+
+# The rows are the same however often the session is saved
+my @httpCols = ("ts", "trans_depth", "method", "host", "uri", "referrer", "version", "user_agent", "origin", "request_body_len", "response_body_len", "status_code", "status_msg");
+my $unsplit = httpRows($http, @httpCols);
+remove_tree($dir); make_path($dir);
+open(my $rules, ">", "$dir/rules.yml");
+print $rules "version: 1\nrules:\n  - name: \"Split\"\n    when: \"sessionSetup\"\n    fields:\n      port.dst: 80\n    ops:\n      _maxPackets: 1\n";
+close($rules);
+runCapture("80211http.pcap", "-o rulesFiles=$dir/rules.yml");
+cmp_ok(scalar @{readLog("conn.log")->{rows}}, ">", 10, "http session was saved many times");
+is(httpRows(readLog("http.log"), @httpCols), $unsplit, "http same rows when saved many times");
+
+remove_tree($dir); make_path($dir);
+runCapture("http-100-continue.pcap");
+is(httpRows(readLog("http.log"), "method", "info_code", "info_msg", "status_code", "status_msg"), "POST 100 Continue 404 Not Found", "http interim and final response in one row");
+
+remove_tree($dir); make_path($dir);
+runCapture("http-edge_synthetic.pcap");
+$http = readLog("http.log");
+is(join("\n", grep { /h2c|second|noauth/ } split(/\n/, httpRows($http, "trans_depth", "host", "uri", "version", "status_code"))),
+"1 h2c.example /h2c 2 206
+2 h2c.example /second 2 404
+3 NoAuth.example /noauth 2 200", "http/2 requests, host as it was sent");
+ok((grep { $_ eq "/q?a+b" } map { col($http, $_, "uri") } @{$http->{rows}}), "http uri has the query");
+
+# The bodies of each request, the md5s are of the decompressed body and of one that trailers end
+remove_tree($dir); make_path($dir);
+runCapture("http-body_synthetic.pcap");
+$http = readLog("http.log");
+is(httpRows($http, "uri", "orig_filenames", "resp_filenames", "resp_mime_types"),
+"/none - - -
+/report - report.html text/html
+/rpc - reply.txt -
+/upload first.txt - -", "http file names and mime types");
+my $files = readLog("files.log");
+is(httpRows($files, "id.orig_p", "is_orig", "filename", "mime_type", "md5"),
+"50200 F - - 1ce028fdb7d1f44a19dcd042afe937bd
+50200 F report.html text/html 64ad2d0e6caec5fa0bd62dfdf833d5c2
+50200 T first.txt - eab78178805c29a5a4d6e9745ba392fa
+50201 F reply.txt - 92f5183a2550773290af3a61deae4c98
+50201 T - - 4a6d3eb493d5f30318ce834f121a9ad2", "files row for each http body");
+is(join(",", sort grep { $_ ne "-" } map { my $r = $_; map { col($http, $r, $_) } ("orig_fuids", "resp_fuids") } @{$http->{rows}}),
+   join(",", sort(colValues($files, "fuid"))), "http fuids are the ones in files.log");
+my @bodyCols = ("uri", "orig_fuids", "orig_filenames", "resp_fuids", "resp_filenames", "resp_mime_types");
+$unsplit = httpRows($http, @bodyCols);
+remove_tree($dir); make_path($dir);
+open($rules, ">", "$dir/rules.yml");
+print $rules "version: 1\nrules:\n  - name: \"Split\"\n    when: \"sessionSetup\"\n    fields:\n      port.dst: 80\n    ops:\n      _maxPackets: 1\n";
+close($rules);
+runCapture("http-body_synthetic.pcap", "-o rulesFiles=$dir/rules.yml");
+cmp_ok(scalar @{readLog("conn.log")->{rows}}, ">", 10, "http bodies saved many times");
+is(httpRows(readLog("http.log"), @bodyCols), $unsplit, "http file names and types known in an earlier save");
+runCapture("http-body_synthetic.pcap", "-o nsmLogs=files");
+is(scalar @{readLog("files.log")->{rows}}, 5, "files.log without http.log");
 
 # ---- json output and a custom log section ----
 remove_tree($dir); make_path($dir);
@@ -214,5 +292,22 @@ close($base);
 close($cfg);
 system("../capture/capture --tests -c $dir/config.ini -n test -r pcap/http-simple-get.pcap -o 'plugins=scrubspi.so;nsmlog.so' -o nsmLogDir=$dir > /dev/null 2>&1");
 is((colValues(readLog("http.log"), "host"))[0], "h.com", "scrubspi shortened host written at its new length");
+
+# What scrubspi changed can't come back from the http events, the other requests keep theirs
+remove_tree($dir); make_path($dir);
+open($cfg, ">", "$dir/config.ini");
+open($base, "<", "config.test.ini");
+while (my $line = <$base>) {
+    $line = "host.http=/qq/h/\nhttp.uri,http.uri.path=/banner/X/\nhttp.request.referer=/index/X/\n" if ($line =~ /^http\.uri=\/sheepskin/);
+    print $cfg $line;
+}
+print $cfg "\n[nsmlog-uris]\nprotocols=http\niterate=http\nuri=\@http.uri\n";
+close($base);
+close($cfg);
+system("../capture/capture --tests -c $dir/config.ini -n test -r pcap/80211http.pcap -o 'plugins=scrubspi.so;nsmlog.so' -o nsmLogDir=$dir -o 'nsmLogs=http;uris' > /dev/null 2>&1");
+$http = readLog("http.log");
+is(join(",", map { col($http, $_, "host") } @{$http->{rows}}), join(",", ("h.com") x 7), "scrubspi host of every request");
+is(join(",", map { col($http, $_, "uri") } @{$http->{rows}}), "/,/static/css/base.css,/static/css/index.css,-,/favicon.ico,/post.php,/post.php", "scrubspi uri of only one request");
+is(join(",", colValues(readLog("uris.log"), "uri")), "/,/static/css/base.css,/static/css/index.css,-,/favicon.ico,/post.php,/post.php", "custom log with http iteration");
 
 remove_tree($dir);

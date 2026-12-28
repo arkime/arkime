@@ -27,3 +27,19 @@ Arkime.on("http.response.done", function(session, statuscode, bodylen_dst, num)
     session:add_string(field, string.format("done %d %d headers=%d internal=%s,%s", num, statuscode, session:table().headers or 0,
         tostring(session:in_nets(internal, "src")), tostring(session:in_nets(nets, "src"))))
 end)
+
+local function body(side, bodylen, md5, bodymagic, filename)
+    if md5 ~= "" and filename ~= "" then
+        return string.format("body %s %d %s %s %s", side, bodylen, md5, bodymagic, filename)
+    end
+end
+
+Arkime.on("http.request.done", function(session, bodylen_src, num, md5, sha256, bodymagic, filename)
+    local str = body("request", bodylen_src, md5, bodymagic, filename)
+    if str then session:add_string(field, str) end
+end)
+
+Arkime.on("http.response.done", function(session, statuscode, bodylen_dst, num, md5, sha256, bodymagic, filename)
+    local str = body("response", bodylen_dst, md5, bodymagic, filename)
+    if str then session:add_string(field, str) end
+end)
