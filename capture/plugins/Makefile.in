@@ -21,7 +21,7 @@ BUILD_LUA = @BUILD_LUA@
 	$(CC) -pthread @SHARED_FLAGS@ $(EXTRA_CFLAGS) -o $@ @CFLAGS@ -Wall -Wextra -D_GNU_SOURCE -std=gnu99 -fno-strict-aliasing -g -fPIC $(INCLUDE_PCAP) $(INCLUDE_OTHER) $<
 
 all:$(SOS)
-	(cd zeeklog; $(MAKE) EXTRA_CFLAGS="$(EXTRA_CFLAGS)")
+	(cd nsmlog; $(MAKE) EXTRA_CFLAGS="$(EXTRA_CFLAGS)")
 ifeq ($(BUILD_LUA),yes)
 	(cd lua; $(MAKE) EXTRA_CFLAGS="$(EXTRA_CFLAGS)")
 endif
@@ -39,5 +39,5 @@ install:
 
 distclean realclean clean:
 	rm -f *.o *.so
-	(cd zeeklog; $(MAKE) clean)
+	(cd nsmlog; $(MAKE) clean)
 	(cd lua; $(MAKE) clean)

@@ -1,7 +1,7 @@
 # Test detections raised by rules, yara and the suricata plugin, and the detections file
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 203;
+use Test::More tests => 206;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -715,6 +715,68 @@ like($log, qr/Skipping Sigma rule 'x509 9', client_cert needs true or false/, "s
 is(x509Ids("ssl-selfsign.pcap"), "1,2,5,7,8", "sigma: x509 rules with a client cert");
 is(x509Ids("openssl-tls1.pcap"), "6,8", "sigma: x509 rules without a client cert");
 is(x509Ids("curl-enabled-tls13.pcap"), "", "sigma: x509 not rules need a cert");
+
+# The dce_rpc operation, certificate names and http file names of Zeek's logs
+mkdir("$dir/zeekfields") or die;
+open my $zeekFields, '>', "$dir/zeekfields/zeekfields.sigma.yml" or die;
+print $zeekFields <<'YML';
+title: Job add
+id: zf-operation
+logsource: {product: zeek, service: dce_rpc}
+detection: {selection: {endpoint: atsvc, operation: NetrJobAdd}, condition: selection}
+---
+title: Other operation
+id: zf-otheroperation
+logsource: {product: zeek, service: dce_rpc}
+detection: {selection: {endpoint: atsvc, operation: NetrJobDel}, condition: selection}
+---
+title: Zeek's name for the interface
+id: zf-endpoint
+logsource: {product: zeek, service: dce_rpc}
+detection: {selection: {endpoint: ITaskSchedulerService, operation: [SchRpcRun, SchRpcDelete]}, condition: selection}
+---
+title: Certificate names
+id: zf-x509
+logsource: {product: zeek, service: x509}
+detection: {selection: {certificate.subject: 'C=CH,O=LO,CN=MO', certificate.issuer|endswith: ',CN=MO', client_cert: true}, condition: selection}
+---
+title: Certificate names of the wrong side
+id: zf-x509wrong
+logsource: {product: zeek, service: x509}
+detection: {selection: {certificate.subject: 'C=CH,O=LO,CN=MO', client_cert: false}, condition: selection}
+---
+title: Server names
+id: zf-ssl
+logsource: {product: zeek, service: ssl}
+detection: {selection: {subject: 'CN=molochftw', issuer: 'CN=molochftw'}, condition: selection}
+---
+title: Client names
+id: zf-sslclient
+logsource: {product: zeek, service: ssl}
+detection: {selection: {client_subject|endswith: ',CN=MO', client_issuer|contains: 'O=LO'}, condition: selection}
+---
+title: Client name as the server's
+id: zf-sslwrong
+logsource: {product: zeek, service: ssl}
+detection: {selection: {subject|endswith: ',CN=MO'}, condition: selection}
+---
+title: Uploaded file
+id: zf-orig
+logsource: {product: zeek, service: http}
+detection: {selection: {orig_filenames|endswith: '.exe'}, condition: selection}
+---
+title: Downloaded file
+id: zf-resp
+logsource: {product: zeek, service: http}
+detection: {selection: {resp_filenames|contains: '123.doc'}, condition: selection}
+YML
+close $zeekFields;
+$out = runCapture("test", "-o plugins= -o rulesFiles= -o detectionsDir=$dir/zeekfields", "pcap/dcerpc_synthetic.pcap -r pcap/client-cert_synthetic.pcap -r pcap/http-post-upload.pcap");
+my %zeekFields;
+$zeekFields{$_->{body}->{rule}->{id} =~ s/^sigma\.zf-//r}->{$_->{body}->{source}->{ip} . ":" . $_->{body}->{source}->{port}} = 1 foreach (@{$out->{detections}});
+eq_or_diff([sort keys %zeekFields], ["endpoint", "operation", "orig", "resp", "ssl", "sslclient", "x509"], "sigma: zeek dce_rpc operation, certificate names by side and http file names");
+eq_or_diff([sort keys %{$zeekFields{operation}}], ["10.0.5.100:49157"], "sigma: zeek dce_rpc operation only on the session with it");
+eq_or_diff([sort keys %{$zeekFields{endpoint}}], ["10.0.13.100:49165"], "sigma: zeek dce_rpc endpoint names are converted");
 
 ### tests.pl loads the test pcaps with tests/detections, each rule's sessions are the traffic it matches.
 ### Other tests capture more copies without tests/detections, so the traffic is only the loaded files.

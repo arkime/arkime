@@ -110,7 +110,7 @@ docs/superpowers/
 
 # supacode
 supacode.json
-capture/plugins/zeeklog/compare-report.md
+capture/plugins/nsmlog/compare-report.md
 
 # arkstore build outputs
 arkstore/arkstore.node

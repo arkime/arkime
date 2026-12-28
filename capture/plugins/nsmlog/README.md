@@ -1,6 +1,6 @@
-# zeeklog plugin
+# nsmlog plugin
 
-Writes Zeek style log files (`conn.log`, `dns.log`, `http.log`, `ssl.log`, `x509.log`, ...)
+Writes Zeek-formatted log files (`conn.log`, `dns.log`, `http.log`, `ssl.log`, `x509.log`, ...)
 from Arkime sessions. The files use the same TSV layout, headers, escaping and column
 names as Zeek's ASCII writer, or Zeek's JSON layout, so anything that already consumes
 Zeek logs (zeek-cut, SIEM parsers, Security Onion, Malcolm, ...) can consume them.
@@ -9,31 +9,33 @@ Every time Arkime saves a session the plugin emits a row in each enabled log who
 trigger protocol the session carries. Long sessions that Arkime saves in several pieces
 produce several rows with the same `uid`, the same way Zeek logs long connections.
 
+This plugin is not affiliated with or endorsed by the Zeek Project.
+
 ## Enabling
 
 ```ini
 [default]
-plugins=zeeklog.so                    # list it last so fields set by other plugins' save hooks are logged
-zeekLogDir=/opt/arkime/logs/zeek      # directory for the .log files, default .
-zeekLogFormat=ascii                   # ascii (Zeek TSV) or json (one object per line)
-zeekLogs=*                            # which logs to write, * = all builtin logs
-zeekLogRotateSeconds=3600             # 0 (default) never rotates
-zeekLogUtf8=true                      # false escapes every byte >= 0x80 as \xHH
+plugins=nsmlog.so                    # list it last so fields set by other plugins' save hooks are logged
+nsmLogDir=/opt/arkime/logs/zeek      # directory for the .log files, default .
+nsmLogFormat=ascii                   # ascii (Zeek TSV) or json (one object per line)
+nsmLogs=*                            # which logs to write, * = all builtin logs
+nsmLogRotateSeconds=3600             # 0 (default) never rotates
+nsmLogUtf8=true                      # false escapes every byte >= 0x80 as \xHH
 ```
 
-`zeekLogs` is a `;` separated list. `*` expands to every builtin log, so
-`zeekLogs=conn;dns;http` writes only those three and `zeekLogs=*;mylog` adds a custom log.
+`nsmLogs` is a `;` separated list. `*` expands to every builtin log, so
+`nsmLogs=conn;dns;http` writes only those three and `nsmLogs=*;mylog` adds a custom log.
 
 Rotation renames `conn.log` to `conn.<open-timestamp>.log`, which is what Zeek's ASCII writer
 does with leftover logs. A non-empty `conn.log` found at startup is renamed the same way.
 
 ## Customizing columns
 
-Each log has a `[zeeklog-<path>]` config section that works like a Zeek `Log::Filter`
+Each log has a `[nsmlog-<path>]` config section that works like a Zeek `Log::Filter`
 plus a `redef record ... += {}`:
 
 ```ini
-[zeeklog-conn]
+[nsmlog-conn]
 # add columns, the value is where the data comes from
 vlan=vlan
 community_id=communityId
@@ -68,9 +70,9 @@ A section whose name is not a builtin log defines a new log:
 
 ```ini
 [default]
-zeekLogs=*;ja4
+nsmLogs=*;ja4
 
-[zeeklog-ja4]
+[nsmlog-ja4]
 protocols=tls
 ts=@ts
 uid=@uid
@@ -193,7 +195,7 @@ values agree and which Zeek columns we never fill:
 
 ```bash
 cd tests
-../capture/plugins/zeeklog/compare.py --out /tmp/zeekcmp --report /tmp/zeekcmp/report.md pcap/*.pcap
+../capture/plugins/nsmlog/compare.py --out /tmp/zeekcmp --report /tmp/zeekcmp/report.md pcap/*.pcap
 ```
 
 Use `--reuse` to re-report without re-running, `--logs conn,dns` to limit the report and
@@ -201,7 +203,7 @@ Use `--reuse` to re-report without re-running, `--logs conn,dns` to limit the re
 
 ## Default schemas
 
-Generated from the builtin table in `zeeklog.c`.
+Generated from the builtin table in `nsmlog.c`.
 
 ### conn.log
 

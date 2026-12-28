@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Compare Arkime zeeklog plugin output with real Zeek output.
+"""Compare Arkime nsmlog plugin output with real Zeek output.
 
-Runs zeek and arkime-capture (with zeeklog.so) over a set of pcaps, then for
+Runs zeek and arkime-capture (with nsmlog.so) over a set of pcaps, then for
 every Zeek log path reports which columns we never fill, how often each
 column agrees, and which logs we don't produce at all.
 
 Example (from the tests directory):
-    ../capture/plugins/zeeklog/compare.py --out /tmp/zeekcmp pcap/dns-*.pcap pcap/http-*.pcap
+    ../capture/plugins/nsmlog/compare.py --out /tmp/zeekcmp pcap/dns-*.pcap pcap/http-*.pcap
 
 Use --reuse to skip re-running zeek/capture for pcaps already processed.
 """
@@ -98,7 +98,7 @@ def generate(args, pcap):
     if not (args.reuse and os.path.isdir(adir)):
         os.makedirs(adir, exist_ok=True)
         cmd = [os.path.abspath(args.capture), "--tests", "-c", args.config, "-n", args.node, "-r", pcap,
-               "-o", "plugins=zeeklog.so", "-o", f"zeekLogDir={adir}", "-o", "zeekLogFormat=ascii"]
+               "-o", "plugins=nsmlog.so", "-o", f"nsmLogDir={adir}", "-o", "nsmLogFormat=ascii"]
         for o in args.capture_option:
             cmd += ["-o", o]
         run(cmd, cwd=args.cwd)
@@ -244,7 +244,7 @@ def main():
     out = open(args.report, "w") if args.report else sys.stdout
     logs = sorted(set(zrows_total) | set(arows_total))
 
-    out.write("# zeeklog vs Zeek comparison\n\n")
+    out.write("# nsmlog vs Zeek comparison\n\n")
     out.write(f"Pcaps: {len(runs)}\n\n")
     out.write("## Logs\n\n| log | zeek rows | arkime rows | matched rows | columns only in zeek | columns only in arkime |\n|---|---|---|---|---|---|\n")
     for log in logs:

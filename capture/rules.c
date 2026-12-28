@@ -1534,15 +1534,23 @@ LOCAL const ArkimeSigmaField_t sigmaFields[] = {
     {"zeek:http",        "response_body_len",      "http.bodylen.dst"},
     {"zeek:http",        "orig_mime_types",        "http.bodymagic"},
     {"zeek:http",        "resp_mime_types",        "http.bodymagic"},
+    {"zeek:http",        "orig_filenames",         "http.filename"},
+    {"zeek:http",        "resp_filenames",         "http.filename"},
     {"zeek:ssl",         "server_name",            "host.http"},
     {"zeek:ssl",         "cipher",                 "tls.cipher"},
     {"zeek:ssl",         "ja3",                    "tls.ja3"},
     {"zeek:ssl",         "ja3s",                   "tls.ja3s"},
     {"zeek:ssl",         "ja4",                    "tls.ja4"},
     {"zeek:ssl",         "next_protocol",          "tls.alpn"},
+    {"zeek:ssl",         "subject",                "cert.subject.dn"},
+    {"zeek:ssl",         "issuer",                 "cert.issuer.dn"},
+    {"zeek:ssl",         "client_subject",         "clientcert.subject.dn"},
+    {"zeek:ssl",         "client_issuer",          "clientcert.issuer.dn"},
     {"zeek:x509",        "san.dns",                "cert.alt"},
     {"zeek:x509",        "certificate.serial",     "cert.serial"},
     {"zeek:x509",        "certificate.key_length", "cert.keyLength"},
+    {"zeek:x509",        "certificate.subject",    "cert.subject.dn"},
+    {"zeek:x509",        "certificate.issuer",     "cert.issuer.dn"},
     {"zeek:kerberos",    "client",                 "krb5.cname"},
     {"zeek:kerberos",    "service",                "krb5.sname"},
     {"zeek:kerberos",    "cipher",                 "krb5.ticketEtype"},
@@ -1550,6 +1558,7 @@ LOCAL const ArkimeSigmaField_t sigmaFields[] = {
     {"zeek:smb_files",   "path",                   "smb.share"},
     {"zeek:smb_mapping", "path",                   "smb.share"},
     {"zeek:dce_rpc",     "endpoint",               "dcerpc.interface"},
+    {"zeek:dce_rpc",     "operation",              "dcerpc.operation"},
     {"zeek:ftp",         "command",                "ftp.command"},
     {"zeek:ftp",         "arg",                    "ftp.filename"},
     {"zeek:ftp",         "reply_code",             "ftp.responseCode"},
@@ -1655,6 +1664,38 @@ const char *arkime_zeek_service_from_protocol(const char *protocol, int ipProtoc
             return zeekServiceNames[i].zeek;
     }
     return protocol;
+}
+
+// Zeek dce_rpc endpoints that dcerpc.interface calls something else
+LOCAL const struct {
+    const char *zeek;
+    const char *arkime;
+} sigmaZeekEndpoints[] = {
+    {"BackupKey",             "bkrp"},
+    {"efsrpc",                "efsr"},
+    {"efsrpc2",               "efsrpc"},
+    {"eventlog",              "even"},
+    {"exchange_mapi",         "mapi"},
+    {"FileServerVssAgent",    "fsrvp"},
+    {"FrsTransport",          "frs2"},
+    {"IEventService",         "even6"},
+    {"IObjectExporter",       "ioxidresolver"},
+    {"IRemoteSCMActivator",   "isystemactivator"},
+    {"IRemoteWinspool",       "par"},
+    {"ITaskSchedulerService", "itaskscheduler"},
+    {"IWbemServices",         "wmi"},
+    {"msgsvcsend",            "msrp"},
+    {"netdfs",                "dfsnm"},
+    {"spoolss",               "rprn"}
+};
+
+LOCAL const char *arkime_sigma_zeek_endpoint(const char *endpoint)
+{
+    for (guint i = 0; i < G_N_ELEMENTS(sigmaZeekEndpoints); i++) {
+        if (g_ascii_strcasecmp(endpoint, sigmaZeekEndpoints[i].zeek) == 0)
+            return sigmaZeekEndpoints[i].arkime;
+    }
+    return endpoint;
 }
 
 LOCAL const char *sigmaZeekServices[] = {"conn", "dns", "http", "ssl", "x509", "kerberos", "smb_files", "smb_mapping", "dce_rpc", "ftp", "smtp", "ssh", "rdp", NULL};
@@ -2066,6 +2107,8 @@ LOCAL gboolean arkime_sigma_entry(ArkimeSigma_t *sigma, const YamlNode_t *node, 
             g_string_append(out, mods.all ? " && " : " || ");
         if (value && strcmp(exp, "protocols.confirmed") == 0)
             value = arkime_zeek_service_to_protocol(value);
+        if (value && strcmp(parts[0], "endpoint") == 0 && strcmp(sigma->logsource, "zeek:dce_rpc") == 0)
+            value = arkime_sigma_zeek_endpoint(value);
         if (!value)
             g_string_append_printf(out, "%s != EXISTS!", exp);
         else if (!arkime_sigma_value(sigma, out, exp, pos, value, &mods))

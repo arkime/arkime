@@ -16,7 +16,7 @@ AC_CONFIG_FILES([
   capture/plugins/napatech/Makefile
   capture/plugins/lua/Makefile
   capture/plugins/kafka/Makefile
-  capture/plugins/zeeklog/Makefile
+  capture/plugins/nsmlog/Makefile
   capture/plugins/mongodb/Makefile
   capture/plugins/mysqldb/Makefile
   arkstore/Makefile

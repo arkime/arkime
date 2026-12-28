@@ -1,9 +1,11 @@
-/* zeeklog.c  -- Write Zeek style log files (conn.log, dns.log, http.log, ...)
+/* nsmlog.c  -- Write Zeek-formatted log files (conn.log, dns.log, http.log, ...)
+ *
+ * Not affiliated with or endorsed by the Zeek Project.
  *
  * Every Arkime session save produces rows in the Zeek logs whose trigger
  * protocol the session carries.  Columns are mapped from Arkime fields and a
  * handful of computed "specials" (@ts, @uid, @conn_state, ...).  The default
- * schemas mirror the Zeek base scripts, and [zeeklog-<path>] config sections
+ * schemas mirror the Zeek base scripts, and [nsmlog-<path>] config sections
  * add, replace, include or exclude columns like a Zeek Log::Filter.
  *
  * SPDX-License-Identifier: Apache-2.0
@@ -23,11 +25,11 @@
 
 extern ArkimeConfig_t        config;
 
-#define ZEEKLOG_MAX_SOURCES   8
-#define ZEEKLOG_MAX_ITEMS     1024
-#define ZEEKLOG_ITEM_BUF_SIZE 0x10000
-#define ZEEKLOG_ROW_BUF_SIZE  0x20000
-#define ZEEKLOG_UID_LEN       18
+#define NSMLOG_MAX_SOURCES   8
+#define NSMLOG_MAX_ITEMS     1024
+#define NSMLOG_ITEM_BUF_SIZE 0x10000
+#define NSMLOG_ROW_BUF_SIZE  0x20000
+#define NSMLOG_UID_LEN       18
 
 /******************************************************************************/
 typedef enum {
@@ -53,7 +55,7 @@ typedef struct {
     char            *spec;
     ZeekBase_t       base;
     ZeekContainer_t  container;
-    ZeekSource_t     sources[ZEEKLOG_MAX_SOURCES];
+    ZeekSource_t     sources[NSMLOG_MAX_SOURCES];
     int              numSources;
 } ZeekColumn_t;
 
@@ -89,14 +91,14 @@ typedef struct {
     ArkimeCertsInfo_t *cert;
     gboolean           clientCert;
     ZeekFile_t         file;
-    char               uid[ZEEKLOG_UID_LEN + 1];
+    char               uid[NSMLOG_UID_LEN + 1];
 } ZeekRow_t;
 
 typedef struct {
-    char        buf[ZEEKLOG_ITEM_BUF_SIZE];
+    char        buf[NSMLOG_ITEM_BUF_SIZE];
     BSB         bsb;
-    const char *items[ZEEKLOG_MAX_ITEMS];
-    int         lens[ZEEKLOG_MAX_ITEMS];
+    const char *items[NSMLOG_MAX_ITEMS];
+    int         lens[NSMLOG_MAX_ITEMS];
     int         num;
     gboolean    present;
 } ZeekItems_t;
@@ -104,7 +106,7 @@ typedef struct {
 typedef struct {
     ZeekItems_t items;
     ZeekItems_t scratch;
-    char        row[ZEEKLOG_ROW_BUF_SIZE];
+    char        row[NSMLOG_ROW_BUF_SIZE];
 } ZeekThread_t;
 
 typedef struct {
@@ -458,8 +460,8 @@ LOCAL ZeekFileSource_t zeekFileSources[] = {
 };
 
 /******************************************************************************/
-LOCAL GPtrArray     *zeekLogs;
-LOCAL char          *zeekLogDir;
+LOCAL GPtrArray     *nsmLogs;
+LOCAL char          *nsmLogDir;
 LOCAL gboolean       zeekJson;
 LOCAL gboolean       zeekUtf8;
 LOCAL uint32_t       zeekRotateSeconds;
@@ -498,14 +500,14 @@ LOCAL int modbusExcField;
 LOCAL int vlanField;
 
 /******************************************************************************/
-LOCAL const ArkimeField_t *zeeklog_session_field(const ArkimeSession_t *session, int pos)
+LOCAL const ArkimeField_t *nsmlog_session_field(const ArkimeSession_t *session, int pos)
 {
     if (pos < 0 || pos >= session->maxFields)
         return NULL;
     return session->fields[pos];
 }
 /******************************************************************************/
-LOCAL void zeeklog_make_uid(char prefix, const uint8_t *data, int len, char *out)
+LOCAL void nsmlog_make_uid(char prefix, const uint8_t *data, int len, char *out)
 {
     static const char b62[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
     uint64_t h1 = 0xcbf29ce484222325ULL;
@@ -523,25 +525,25 @@ LOCAL void zeeklog_make_uid(char prefix, const uint8_t *data, int len, char *out
         out[i] = b62[h1 % 62];
         h1 /= 62;
     }
-    for (; i < ZEEKLOG_UID_LEN; i++) {
+    for (; i < NSMLOG_UID_LEN; i++) {
         out[i] = b62[h2 % 62];
         h2 /= 62;
     }
-    out[ZEEKLOG_UID_LEN] = 0;
+    out[NSMLOG_UID_LEN] = 0;
 }
 /******************************************************************************/
 /* Items: the list of values a column produced for one row */
-LOCAL void zeeklog_items_reset(ZeekItems_t *items)
+LOCAL void nsmlog_items_reset(ZeekItems_t *items)
 {
     BSB_INIT(items->bsb, items->buf, sizeof(items->buf));
     items->num = 0;
     items->present = FALSE;
 }
 /******************************************************************************/
-LOCAL void zeeklog_items_add(ZeekItems_t *items, const char *str, int len)
+LOCAL void nsmlog_items_add(ZeekItems_t *items, const char *str, int len)
 {
     items->present = TRUE;
-    if (!str || len < 0 || items->num >= ZEEKLOG_MAX_ITEMS || BSB_REMAINING(items->bsb) < (uint32_t)len + 1)
+    if (!str || len < 0 || items->num >= NSMLOG_MAX_ITEMS || BSB_REMAINING(items->bsb) < (uint32_t)len + 1)
         return;
     items->items[items->num] = (char *)BSB_WORK_PTR(items->bsb);
     items->lens[items->num] = len;
@@ -550,16 +552,16 @@ LOCAL void zeeklog_items_add(ZeekItems_t *items, const char *str, int len)
     items->num++;
 }
 /******************************************************************************/
-LOCAL void zeeklog_items_add_str(ZeekItems_t *items, const char *str)
+LOCAL void nsmlog_items_add_str(ZeekItems_t *items, const char *str)
 {
     if (!str) {
         items->present = TRUE;
         return;
     }
-    zeeklog_items_add(items, str, strlen(str));
+    nsmlog_items_add(items, str, strlen(str));
 }
 /******************************************************************************/
-LOCAL void zeeklog_items_addf(ZeekItems_t *items, const char *fmt, ...)
+LOCAL void nsmlog_items_addf(ZeekItems_t *items, const char *fmt, ...)
 {
     char    tmp[512];
     va_list args;
@@ -569,36 +571,36 @@ LOCAL void zeeklog_items_addf(ZeekItems_t *items, const char *fmt, ...)
     va_end(args);
     if (len >= (int)sizeof(tmp))
         len = sizeof(tmp) - 1;
-    zeeklog_items_add(items, tmp, len);
+    nsmlog_items_add(items, tmp, len);
 }
 /******************************************************************************/
-LOCAL void zeeklog_items_add_bool(ZeekItems_t *items, gboolean value)
+LOCAL void nsmlog_items_add_bool(ZeekItems_t *items, gboolean value)
 {
-    zeeklog_items_add(items, value ? "T" : "F", 1);
+    nsmlog_items_add(items, value ? "T" : "F", 1);
 }
 /******************************************************************************/
-LOCAL void zeeklog_items_add_int(ZeekItems_t *items, ZeekBase_t base, int64_t value)
+LOCAL void nsmlog_items_add_int(ZeekItems_t *items, ZeekBase_t base, int64_t value)
 {
     switch (base) {
     case ZB_BOOL:
-        zeeklog_items_add_bool(items, value != 0);
+        nsmlog_items_add_bool(items, value != 0);
         break;
     case ZB_TIME:
     case ZB_INTERVAL:
-        zeeklog_items_addf(items, "%" PRId64 ".000000", value);
+        nsmlog_items_addf(items, "%" PRId64 ".000000", value);
         break;
     default:
-        zeeklog_items_addf(items, "%" PRId64, value);
+        nsmlog_items_addf(items, "%" PRId64, value);
         break;
     }
 }
 /******************************************************************************/
-LOCAL void zeeklog_items_add_timeval(ZeekItems_t *items, const struct timeval *tv)
+LOCAL void nsmlog_items_add_timeval(ZeekItems_t *items, const struct timeval *tv)
 {
-    zeeklog_items_addf(items, "%ld.%06ld", (long)tv->tv_sec, (long)tv->tv_usec);
+    nsmlog_items_addf(items, "%ld.%06ld", (long)tv->tv_sec, (long)tv->tv_usec);
 }
 /******************************************************************************/
-LOCAL void zeeklog_items_add_ip(ZeekItems_t *items, const struct in6_addr *ip)
+LOCAL void nsmlog_items_add_ip(ZeekItems_t *items, const struct in6_addr *ip)
 {
     char buf[INET6_ADDRSTRLEN];
 
@@ -607,18 +609,18 @@ LOCAL void zeeklog_items_add_ip(ZeekItems_t *items, const struct in6_addr *ip)
     } else {
         inet_ntop(AF_INET6, ip, buf, sizeof(buf));
     }
-    zeeklog_items_add_str(items, buf);
+    nsmlog_items_add_str(items, buf);
 }
 /******************************************************************************/
-LOCAL void zeeklog_items_add_string_head(ZeekItems_t *items, const ArkimeStringHead_t *head)
+LOCAL void nsmlog_items_add_string_head(ZeekItems_t *items, const ArkimeStringHead_t *head)
 {
     ArkimeString_t *string;
     DLL_FOREACH(s_, head, string) {
-        zeeklog_items_add(items, string->str, string->len);
+        nsmlog_items_add(items, string->str, string->len);
     }
 }
 /******************************************************************************/
-LOCAL gboolean zeeklog_items_contains(const ZeekItems_t *items, const char *value)
+LOCAL gboolean nsmlog_items_contains(const ZeekItems_t *items, const char *value)
 {
     for (int i = 0; i < items->num; i++) {
         if (strcasecmp(items->items[i], value) == 0)
@@ -628,9 +630,9 @@ LOCAL gboolean zeeklog_items_contains(const ZeekItems_t *items, const char *valu
 }
 /******************************************************************************/
 /* Collect the values of an Arkime field */
-LOCAL gboolean zeeklog_field_items(ZeekItems_t *items, const ArkimeSession_t *session, int pos, ZeekBase_t base)
+LOCAL gboolean nsmlog_field_items(ZeekItems_t *items, const ArkimeSession_t *session, int pos, ZeekBase_t base)
 {
-    const ArkimeField_t *field = zeeklog_session_field(session, pos);
+    const ArkimeField_t *field = nsmlog_session_field(session, pos);
     if (!field)
         return FALSE;
 
@@ -642,74 +644,74 @@ LOCAL gboolean zeeklog_field_items(ZeekItems_t *items, const ArkimeSession_t *se
 
     switch (info->type) {
     case ARKIME_FIELD_TYPE_INT:
-        zeeklog_items_add_int(items, base, field->i);
+        nsmlog_items_add_int(items, base, field->i);
         break;
     case ARKIME_FIELD_TYPE_INT_ARRAY:
     case ARKIME_FIELD_TYPE_INT_ARRAY_UNIQUE:
         items->present = TRUE;
         for (uint32_t i = 0; i < field->iarray->len; i++) {
-            zeeklog_items_add_int(items, base, g_array_index(field->iarray, uint32_t, i));
+            nsmlog_items_add_int(items, base, g_array_index(field->iarray, uint32_t, i));
         }
         break;
     case ARKIME_FIELD_TYPE_INT_HASH:
         items->present = TRUE;
         HASH_FORALL2(i_, *field->ihash, hint) {
-            zeeklog_items_add_int(items, base, hint->i_hash);
+            nsmlog_items_add_int(items, base, hint->i_hash);
         }
         break;
     case ARKIME_FIELD_TYPE_INT_GHASH:
         items->present = TRUE;
         g_hash_table_iter_init(&iter, field->ghash);
         while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
-            zeeklog_items_add_int(items, base, (int64_t)(long)ikey);
+            nsmlog_items_add_int(items, base, (int64_t)(long)ikey);
         }
         break;
     case ARKIME_FIELD_TYPE_STR:
-        zeeklog_items_add_str(items, field->str);
+        nsmlog_items_add_str(items, field->str);
         break;
     case ARKIME_FIELD_TYPE_STR_ARRAY:
         items->present = TRUE;
         for (uint32_t i = 0; i < field->sarray->len; i++) {
-            zeeklog_items_add_str(items, g_ptr_array_index(field->sarray, i));
+            nsmlog_items_add_str(items, g_ptr_array_index(field->sarray, i));
         }
         break;
     case ARKIME_FIELD_TYPE_STR_HASH:
         items->present = TRUE;
         HASH_FORALL2(s_, *field->shash, hstring) {
-            zeeklog_items_add(items, hstring->str, hstring->len);
+            nsmlog_items_add(items, hstring->str, hstring->len);
         }
         break;
     case ARKIME_FIELD_TYPE_STR_GHASH:
         items->present = TRUE;
         g_hash_table_iter_init(&iter, field->ghash);
         while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
-            zeeklog_items_add_str(items, ikey);
+            nsmlog_items_add_str(items, ikey);
         }
         break;
     case ARKIME_FIELD_TYPE_IP:
-        zeeklog_items_add_ip(items, field->ip);
+        nsmlog_items_add_ip(items, field->ip);
         break;
     case ARKIME_FIELD_TYPE_IP_GHASH:
         items->present = TRUE;
         g_hash_table_iter_init(&iter, field->ghash);
         while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
-            zeeklog_items_add_ip(items, ikey);
+            nsmlog_items_add_ip(items, ikey);
         }
         break;
     case ARKIME_FIELD_TYPE_FLOAT:
-        zeeklog_items_addf(items, "%f", field->f);
+        nsmlog_items_addf(items, "%f", field->f);
         break;
     case ARKIME_FIELD_TYPE_FLOAT_ARRAY:
         items->present = TRUE;
         for (uint32_t i = 0; i < field->farray->len; i++) {
-            zeeklog_items_addf(items, "%f", g_array_index(field->farray, float, i));
+            nsmlog_items_addf(items, "%f", g_array_index(field->farray, float, i));
         }
         break;
     case ARKIME_FIELD_TYPE_FLOAT_GHASH:
         items->present = TRUE;
         g_hash_table_iter_init(&iter, field->ghash);
         while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
-            zeeklog_items_addf(items, "%f", POINTER_TO_FLOAT(ikey));
+            nsmlog_items_addf(items, "%f", POINTER_TO_FLOAT(ikey));
         }
         break;
     case ARKIME_FIELD_TYPE_OBJECT:
@@ -718,7 +720,7 @@ LOCAL gboolean zeeklog_field_items(ZeekItems_t *items, const ArkimeSession_t *se
     return TRUE;
 }
 /******************************************************************************/
-LOCAL const char *zeeklog_service_name(const char *protocol, int ipProtocol)
+LOCAL const char *nsmlog_service_name(const char *protocol, int ipProtocol)
 {
     static const char *skip[] = {"tcp", "udp", "icmp", "sctp", "gre", "ppp", "pppoe", "vxlan", "vxlan-gpe", "gtp", "geneve", "mpls", "erspan", "esp", "ah", "l2tp", NULL};
     for (int i = 0; skip[i]; i++) {
@@ -728,7 +730,7 @@ LOCAL const char *zeeklog_service_name(const char *protocol, int ipProtocol)
     return arkime_zeek_service_from_protocol(protocol, ipProtocol);
 }
 /******************************************************************************/
-LOCAL void zeeklog_conn_state(ZeekItems_t *items, const ArkimeSession_t *session)
+LOCAL void nsmlog_conn_state(ZeekItems_t *items, const ArkimeSession_t *session)
 {
     const char *state;
 
@@ -769,10 +771,10 @@ LOCAL void zeeklog_conn_state(ZeekItems_t *items, const ArkimeSession_t *session
     } else {
         state = "OTH";
     }
-    zeeklog_items_add_str(items, state);
+    nsmlog_items_add_str(items, state);
 }
 /******************************************************************************/
-LOCAL void zeeklog_history(ZeekItems_t *items, const ArkimeSession_t *session)
+LOCAL void nsmlog_history(ZeekItems_t *items, const ArkimeSession_t *session)
 {
     char history[16];
     int  len = 0;
@@ -808,13 +810,13 @@ LOCAL void zeeklog_history(ZeekItems_t *items, const ArkimeSession_t *session)
         if (session->databytes[1] || session->packets[1])
             history[len++] = 'd';
     }
-    zeeklog_items_add(items, history, len);
+    nsmlog_items_add(items, history, len);
 }
 /******************************************************************************/
-LOCAL void zeeklog_dn(ZeekItems_t *items, const char *dn, const ArkimeCertInfo_t *info)
+LOCAL void nsmlog_dn(ZeekItems_t *items, const char *dn, const ArkimeCertInfo_t *info)
 {
     if (dn) {
-        zeeklog_items_add_str(items, dn);
+        nsmlog_items_add_str(items, dn);
         return;
     }
 
@@ -836,7 +838,7 @@ LOCAL void zeeklog_dn(ZeekItems_t *items, const char *dn, const ArkimeCertInfo_t
     }
     if (BSB_IS_ERROR(bsb) || BSB_LENGTH(bsb) == 0)
         return;
-    zeeklog_items_add(items, buf, BSB_LENGTH(bsb) - 1);
+    nsmlog_items_add(items, buf, BSB_LENGTH(bsb) - 1);
 }
 /******************************************************************************/
 LOCAL const char *modbusFuncNames[0x80] = {
@@ -861,7 +863,7 @@ LOCAL const char *modbusExcNames[0x0C] = {
 };
 /******************************************************************************/
 // Zeek folds requests and responses into one opcode and names binds by auth type
-LOCAL void zeeklog_ldap_opcode(ZeekItems_t *items, const ArkimeSession_t *session, ZeekItems_t *scratch)
+LOCAL void nsmlog_ldap_opcode(ZeekItems_t *items, const ArkimeSession_t *session, ZeekItems_t *scratch)
 {
     LOCAL const struct {
         const char *arkime;
@@ -880,8 +882,8 @@ LOCAL void zeeklog_ldap_opcode(ZeekItems_t *items, const ArkimeSession_t *sessio
         {"ntlmsspNegotiate", "sicily_negotiate"}, {"ntlmsspAuth", "sicily_response"}
     };
 
-    zeeklog_items_reset(scratch);
-    if (!zeeklog_field_items(scratch, session, ldapOpField, ZB_STRING))
+    nsmlog_items_reset(scratch);
+    if (!nsmlog_field_items(scratch, session, ldapOpField, ZB_STRING))
         return;
     items->present = TRUE;
 
@@ -898,31 +900,31 @@ LOCAL void zeeklog_ldap_opcode(ZeekItems_t *items, const ArkimeSession_t *sessio
             bind = TRUE;
             continue;
         }
-        if (!zeeklog_items_contains(items, op))
-            zeeklog_items_add_str(items, op);
+        if (!nsmlog_items_contains(items, op))
+            nsmlog_items_add_str(items, op);
     }
 
     if (!bind)
         return;
 
-    zeeklog_items_reset(scratch);
-    zeeklog_field_items(scratch, session, ldapAuthTypeField, ZB_STRING);
+    nsmlog_items_reset(scratch);
+    nsmlog_field_items(scratch, session, ldapAuthTypeField, ZB_STRING);
     gboolean named = FALSE;
     for (int i = 0; i < scratch->num; i++) {
         for (int b = 0; b < (int)ARRAY_LEN(binds); b++) {
-            if (strcmp(scratch->items[i], binds[b].arkime) == 0 && !zeeklog_items_contains(items, binds[b].zeek)) {
-                zeeklog_items_add_str(items, binds[b].zeek);
+            if (strcmp(scratch->items[i], binds[b].arkime) == 0 && !nsmlog_items_contains(items, binds[b].zeek)) {
+                nsmlog_items_add_str(items, binds[b].zeek);
                 named = TRUE;
             }
         }
     }
-    if (!named && !zeeklog_items_contains(items, "bind"))
-        zeeklog_items_add_str(items, "bind");
+    if (!named && !nsmlog_items_contains(items, "bind"))
+        nsmlog_items_add_str(items, "bind");
 }
 /******************************************************************************/
-LOCAL ArkimeCertsInfo_t *zeeklog_leaf_cert(const ArkimeSession_t *session, int pos)
+LOCAL ArkimeCertsInfo_t *nsmlog_leaf_cert(const ArkimeSession_t *session, int pos)
 {
-    const ArkimeField_t *field = zeeklog_session_field(session, pos);
+    const ArkimeField_t *field = nsmlog_session_field(session, pos);
     if (!field)
         return NULL;
 
@@ -940,7 +942,7 @@ LOCAL ArkimeCertsInfo_t *zeeklog_leaf_cert(const ArkimeSession_t *session, int p
     return first;
 }
 /******************************************************************************/
-LOCAL const char *zeeklog_dns_class_name(const char *name)
+LOCAL const char *nsmlog_dns_class_name(const char *name)
 {
     if (!name)
         return NULL;
@@ -959,7 +961,7 @@ LOCAL const char *zeeklog_dns_class_name(const char *name)
     return name;
 }
 /******************************************************************************/
-LOCAL const char *zeeklog_dns_opcode_name(int opcode)
+LOCAL const char *nsmlog_dns_opcode_name(int opcode)
 {
     switch (opcode) {
     case 0:
@@ -979,26 +981,26 @@ LOCAL const char *zeeklog_dns_opcode_name(int opcode)
     }
 }
 /******************************************************************************/
-LOCAL void zeeklog_dns_query(ZeekItems_t *items, const DNS_t *dns)
+LOCAL void nsmlog_dns_query(ZeekItems_t *items, const DNS_t *dns)
 {
     // Zeek logs the wire name, Arkime decodes punycode and uses <root> for an empty name
     if (dns->punyHosts && HASH_COUNT(s_, *dns->punyHosts) > 0) {
         ArkimeString_t *hstring;
         HASH_FORALL2(s_, *dns->punyHosts, hstring) {
-            zeeklog_items_add(items, hstring->str, hstring->len);
+            nsmlog_items_add(items, hstring->str, hstring->len);
             return;
         }
     }
     if (!dns->query.hostname || strcmp(dns->query.hostname, "<root>") == 0)
-        zeeklog_items_add(items, "", 0);
+        nsmlog_items_add(items, "", 0);
     else
-        zeeklog_items_add_str(items, dns->query.hostname);
+        nsmlog_items_add_str(items, dns->query.hostname);
 }
 /******************************************************************************/
-LOCAL void zeeklog_tls_version(ZeekItems_t *items, const ArkimeSession_t *session, ZeekItems_t *scratch)
+LOCAL void nsmlog_tls_version(ZeekItems_t *items, const ArkimeSession_t *session, ZeekItems_t *scratch)
 {
-    zeeklog_items_reset(scratch);
-    zeeklog_field_items(scratch, session, tlsVersionField, ZB_STRING);
+    nsmlog_items_reset(scratch);
+    nsmlog_field_items(scratch, session, tlsVersionField, ZB_STRING);
     for (int i = 0; i < scratch->num; i++) {
         // TLSv1.2 -> TLSv12, TLSv1.3-draft-18 -> TLSv13-draft18
         char  buf[64];
@@ -1014,11 +1016,11 @@ LOCAL void zeeklog_tls_version(ZeekItems_t *items, const ArkimeSession_t *sessio
         // TLSv1 is TLSv10 in Zeek
         if (len > 2 && buf[len - 2] == 'v' && buf[len - 1] == '1' && len < (int)sizeof(buf) - 1)
             buf[len++] = '0';
-        zeeklog_items_add(items, buf, len);
+        nsmlog_items_add(items, buf, len);
     }
 }
 /******************************************************************************/
-LOCAL gboolean zeeklog_name_matches(const char *pattern, const char *name)
+LOCAL gboolean nsmlog_name_matches(const char *pattern, const char *name)
 {
     if (strncmp(pattern, "*.", 2) == 0) {
         const char *dot = strchr(name, '.');
@@ -1027,7 +1029,7 @@ LOCAL gboolean zeeklog_name_matches(const char *pattern, const char *name)
     return strcasecmp(pattern, name) == 0;
 }
 /******************************************************************************/
-LOCAL void zeeklog_dns_answers(ZeekItems_t *items, const DNS_t *dns, gboolean ttls)
+LOCAL void nsmlog_dns_answers(ZeekItems_t *items, const DNS_t *dns, gboolean ttls)
 {
     DNSAnswer_t *answer;
     char         buf[INET6_ADDRSTRLEN];
@@ -1037,69 +1039,69 @@ LOCAL void zeeklog_dns_answers(ZeekItems_t *items, const DNS_t *dns, gboolean tt
         if (answer->section != RESULT_RECORD_ANSWER)
             continue;
         if (ttls) {
-            zeeklog_items_addf(items, "%u.000000", answer->ttl);
+            nsmlog_items_addf(items, "%u.000000", answer->ttl);
             continue;
         }
         switch (answer->type_id) {
         case DNS_RR_A: {
             uint32_t ip = answer->ipA;
-            zeeklog_items_addf(items, "%u.%u.%u.%u", ip & 0xff, (ip >> 8) & 0xff, (ip >> 16) & 0xff, (ip >> 24) & 0xff);
+            nsmlog_items_addf(items, "%u.%u.%u.%u", ip & 0xff, (ip >> 8) & 0xff, (ip >> 16) & 0xff, (ip >> 24) & 0xff);
             break;
         }
         case DNS_RR_AAAA:
-            zeeklog_items_add_ip(items, answer->ipAAAA);
+            nsmlog_items_add_ip(items, answer->ipAAAA);
             break;
         case DNS_RR_NS:
-            zeeklog_items_add_str(items, answer->nsdname);
+            nsmlog_items_add_str(items, answer->nsdname);
             break;
         case DNS_RR_CNAME:
-            zeeklog_items_add_str(items, answer->cname);
+            nsmlog_items_add_str(items, answer->cname);
             break;
         case DNS_RR_PTR:
-            zeeklog_items_add_str(items, answer->ptrdname);
+            nsmlog_items_add_str(items, answer->ptrdname);
             break;
         case DNS_RR_MX:
-            zeeklog_items_add_str(items, answer->mx ? answer->mx->exchange : NULL);
+            nsmlog_items_add_str(items, answer->mx ? answer->mx->exchange : NULL);
             break;
         case DNS_RR_SRV:
-            zeeklog_items_add_str(items, answer->srv ? answer->srv->target : NULL);
+            nsmlog_items_add_str(items, answer->srv ? answer->srv->target : NULL);
             break;
         case DNS_RR_HTTPS:
-            zeeklog_items_add_str(items, answer->svcb ? answer->svcb->dname : NULL);
+            nsmlog_items_add_str(items, answer->svcb ? answer->svcb->dname : NULL);
             break;
         case DNS_RR_TXT:
             if (answer->txts && answer->txts->len > 0) {
                 const char *txt = g_ptr_array_index(answer->txts, 0);
-                zeeklog_items_addf(items, "TXT %d %s", (int)strlen(txt), txt);
+                nsmlog_items_addf(items, "TXT %d %s", (int)strlen(txt), txt);
             } else {
-                zeeklog_items_add_str(items, "TXT 0 ");
+                nsmlog_items_add_str(items, "TXT 0 ");
             }
             break;
         case DNS_RR_RRSIG:
             if (answer->rrsig)
-                zeeklog_items_addf(items, "RRSIG %u %s", answer->rrsig->typeCovered, answer->rrsig->signerName && *answer->rrsig->signerName ? answer->rrsig->signerName : "<Root>");
+                nsmlog_items_addf(items, "RRSIG %u %s", answer->rrsig->typeCovered, answer->rrsig->signerName && *answer->rrsig->signerName ? answer->rrsig->signerName : "<Root>");
             break;
         case DNS_RR_DS:
             if (answer->ds)
-                zeeklog_items_addf(items, "DS %u %u", answer->ds->algorithm, answer->ds->digestType);
+                nsmlog_items_addf(items, "DS %u %u", answer->ds->algorithm, answer->ds->digestType);
             break;
         case DNS_RR_CAA:
             if (answer->caa) {
                 snprintf(buf, sizeof(buf), "%u %s", answer->caa->flags, answer->caa->tag ? answer->caa->tag : "");
-                zeeklog_items_add_str(items, buf);
+                nsmlog_items_add_str(items, buf);
             }
             break;
         default:
-            zeeklog_items_add_str(items, answer->type ? answer->type : "?");
+            nsmlog_items_add_str(items, answer->type ? answer->type : "?");
             break;
         }
     }
 }
 /******************************************************************************/
-LOCAL void zeeklog_ssh_version(ZeekItems_t *items, const ArkimeSession_t *session, ZeekItems_t *scratch)
+LOCAL void nsmlog_ssh_version(ZeekItems_t *items, const ArkimeSession_t *session, ZeekItems_t *scratch)
 {
-    zeeklog_items_reset(scratch);
-    if (!zeeklog_field_items(scratch, session, sshVerField, ZB_STRING))
+    nsmlog_items_reset(scratch);
+    if (!nsmlog_field_items(scratch, session, sshVerField, ZB_STRING))
         return;
 
     int version = 0;
@@ -1111,13 +1113,13 @@ LOCAL void zeeklog_ssh_version(ZeekItems_t *items, const ArkimeSession_t *sessio
             version = 1;
     }
     if (version)
-        zeeklog_items_addf(items, "%d", version);
+        nsmlog_items_addf(items, "%d", version);
 }
 /******************************************************************************/
-LOCAL void zeeklog_ssh_fingerprint(ZeekItems_t *items, const ArkimeSession_t *session, ZeekItems_t *scratch)
+LOCAL void nsmlog_ssh_fingerprint(ZeekItems_t *items, const ArkimeSession_t *session, ZeekItems_t *scratch)
 {
-    zeeklog_items_reset(scratch);
-    if (!zeeklog_field_items(scratch, session, sshKeyField, ZB_STRING) || scratch->num == 0)
+    nsmlog_items_reset(scratch);
+    if (!nsmlog_field_items(scratch, session, sshKeyField, ZB_STRING) || scratch->num == 0)
         return;
 
     gsize    len = 0;
@@ -1138,33 +1140,33 @@ LOCAL void zeeklog_ssh_fingerprint(ZeekItems_t *items, const ArkimeSession_t *se
     int    blen = strlen(b64);
     while (blen > 0 && b64[blen - 1] == '=')
         blen--;
-    zeeklog_items_addf(items, "SHA256:%.*s", blen, b64);
+    nsmlog_items_addf(items, "SHA256:%.*s", blen, b64);
     g_free(b64);
 }
 /******************************************************************************/
 // Arkime counts wire bytes, Zeek counts IP bytes, so strip the Ethernet header
-LOCAL uint64_t zeeklog_ip_bytes(const ArkimeSession_t *session, int which)
+LOCAL uint64_t nsmlog_ip_bytes(const ArkimeSession_t *session, int which)
 {
     uint64_t header = 14;
-    if (zeeklog_session_field(session, vlanField))
+    if (nsmlog_session_field(session, vlanField))
         header += 4;
     uint64_t overhead = header * session->packets[which];
     return session->bytes[which] > overhead ? session->bytes[which] - overhead : 0;
 }
 /******************************************************************************/
-LOCAL void zeeklog_tunnel_type(ZeekItems_t *items, const ArkimeSession_t *session)
+LOCAL void nsmlog_tunnel_type(ZeekItems_t *items, const ArkimeSession_t *session)
 {
     if (arkime_session_has_protocol((ArkimeSession_t *)session, "gre"))
-        zeeklog_items_add_str(items, "Tunnel::GRE");
+        nsmlog_items_add_str(items, "Tunnel::GRE");
     else if (arkime_session_has_protocol((ArkimeSession_t *)session, "vxlan"))
-        zeeklog_items_add_str(items, "Tunnel::VXLAN");
+        nsmlog_items_add_str(items, "Tunnel::VXLAN");
     else if (arkime_session_has_protocol((ArkimeSession_t *)session, "gtp"))
-        zeeklog_items_add_str(items, "Tunnel::GTPv1");
+        nsmlog_items_add_str(items, "Tunnel::GTPv1");
     else if (arkime_session_has_protocol((ArkimeSession_t *)session, "geneve"))
-        zeeklog_items_add_str(items, "Tunnel::GENEVE");
+        nsmlog_items_add_str(items, "Tunnel::GENEVE");
 }
 /******************************************************************************/
-LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_t *row, ZeekItems_t *scratch)
+LOCAL void nsmlog_special_items(ZeekItems_t *items, int special, const ZeekRow_t *row, ZeekItems_t *scratch)
 {
     const ArkimeSession_t *session = row->session;
     const DNS_t           *dns = row->dns;
@@ -1175,44 +1177,44 @@ LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_
     switch (special) {
     case ZS_TS:
         if (dns && dns->queryTime.tv_sec)
-            zeeklog_items_add_timeval(items, &dns->queryTime);
+            nsmlog_items_add_timeval(items, &dns->queryTime);
         else if (dns && dns->responseTime.tv_sec)
-            zeeklog_items_add_timeval(items, &dns->responseTime);
+            nsmlog_items_add_timeval(items, &dns->responseTime);
         else
-            zeeklog_items_add_timeval(items, &session->firstPacket);
+            nsmlog_items_add_timeval(items, &session->firstPacket);
         break;
     case ZS_EMPTY:
         items->present = TRUE;
         break;
     case ZS_UID:
-        zeeklog_items_add(items, row->uid, ZEEKLOG_UID_LEN);
+        nsmlog_items_add(items, row->uid, NSMLOG_UID_LEN);
         break;
     case ZS_ORIG_H:
-        zeeklog_items_add_ip(items, &session->addr1);
+        nsmlog_items_add_ip(items, &session->addr1);
         break;
     case ZS_RESP_H:
-        zeeklog_items_add_ip(items, &session->addr2);
+        nsmlog_items_add_ip(items, &session->addr2);
         break;
     case ZS_ORIG_P:
-        zeeklog_items_addf(items, "%u", session->port1);
+        nsmlog_items_addf(items, "%u", session->port1);
         break;
     case ZS_RESP_P:
-        zeeklog_items_addf(items, "%u", session->port2);
+        nsmlog_items_addf(items, "%u", session->port2);
         break;
     case ZS_PROTO:
         switch (session->ipProtocol) {
         case IPPROTO_TCP:
-            zeeklog_items_add_str(items, "tcp");
+            nsmlog_items_add_str(items, "tcp");
             break;
         case IPPROTO_UDP:
-            zeeklog_items_add_str(items, "udp");
+            nsmlog_items_add_str(items, "udp");
             break;
         case IPPROTO_ICMP:
         case IPPROTO_ICMPV6:
-            zeeklog_items_add_str(items, "icmp");
+            nsmlog_items_add_str(items, "icmp");
             break;
         default:
-            zeeklog_items_add_str(items, "unknown_transport");
+            nsmlog_items_add_str(items, "unknown_transport");
             break;
         }
         break;
@@ -1222,104 +1224,104 @@ LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_
         BSB  bsb;
         BSB_INIT(bsb, buf, sizeof(buf));
         // @service like Zeek has only the protocols the server answered in
-        field = zeeklog_session_field(session, special == ZS_SERVICE ? confirmedField : protocolField);
+        field = nsmlog_session_field(session, special == ZS_SERVICE ? confirmedField : protocolField);
         if (field) {
             HASH_FORALL2(s_, *field->shash, hstring) {
-                const char *name = zeeklog_service_name(hstring->str, session->ipProtocol);
+                const char *name = nsmlog_service_name(hstring->str, session->ipProtocol);
                 if (name)
                     BSB_EXPORT_sprintf(bsb, "%s,", name);
             }
         }
         if (!BSB_IS_ERROR(bsb) && BSB_LENGTH(bsb) > 0)
-            zeeklog_items_add(items, buf, BSB_LENGTH(bsb) - 1);
+            nsmlog_items_add(items, buf, BSB_LENGTH(bsb) - 1);
         break;
     }
     case ZS_DURATION: {
         struct timeval d;
         timersub(&session->lastPacket, &session->firstPacket, &d);
-        zeeklog_items_add_timeval(items, &d);
+        nsmlog_items_add_timeval(items, &d);
         break;
     }
     case ZS_ORIG_BYTES:
-        zeeklog_items_addf(items, "%" PRIu64, session->databytes[0]);
+        nsmlog_items_addf(items, "%" PRIu64, session->databytes[0]);
         break;
     case ZS_RESP_BYTES:
-        zeeklog_items_addf(items, "%" PRIu64, session->databytes[1]);
+        nsmlog_items_addf(items, "%" PRIu64, session->databytes[1]);
         break;
     case ZS_ORIG_PKTS:
-        zeeklog_items_addf(items, "%u", session->packets[0]);
+        nsmlog_items_addf(items, "%u", session->packets[0]);
         break;
     case ZS_RESP_PKTS:
-        zeeklog_items_addf(items, "%u", session->packets[1]);
+        nsmlog_items_addf(items, "%u", session->packets[1]);
         break;
     case ZS_ORIG_IP_BYTES:
-        zeeklog_items_addf(items, "%" PRIu64, zeeklog_ip_bytes(session, 0));
+        nsmlog_items_addf(items, "%" PRIu64, nsmlog_ip_bytes(session, 0));
         break;
     case ZS_RESP_IP_BYTES:
-        zeeklog_items_addf(items, "%" PRIu64, zeeklog_ip_bytes(session, 1));
+        nsmlog_items_addf(items, "%" PRIu64, nsmlog_ip_bytes(session, 1));
         break;
     case ZS_CONN_STATE:
-        zeeklog_conn_state(items, session);
+        nsmlog_conn_state(items, session);
         break;
     case ZS_HISTORY:
-        zeeklog_history(items, session);
+        nsmlog_history(items, session);
         break;
     case ZS_MISSED_BYTES:
     case ZS_ZERO:
-        zeeklog_items_add_str(items, "0");
+        nsmlog_items_add_str(items, "0");
         break;
     case ZS_IP_PROTO:
-        zeeklog_items_addf(items, "%u", session->ipProtocol);
+        nsmlog_items_addf(items, "%u", session->ipProtocol);
         break;
     case ZS_TRANS_DEPTH:
-        zeeklog_items_add_str(items, "1");
+        nsmlog_items_add_str(items, "1");
         break;
     case ZS_NODE:
-        zeeklog_items_add_str(items, config.nodeName);
+        nsmlog_items_add_str(items, config.nodeName);
         break;
     case ZS_SESSION_ID: {
         char buf[ARKIME_SESSIONID_LEN * 2 + 8];
         arkime_session_id_string(session->sessionId, buf);
-        zeeklog_items_add_str(items, buf);
+        nsmlog_items_add_str(items, buf);
         break;
     }
     case ZS_TRUE:
-        zeeklog_items_add_bool(items, TRUE);
+        nsmlog_items_add_bool(items, TRUE);
         break;
     case ZS_FALSE:
-        zeeklog_items_add_bool(items, FALSE);
+        nsmlog_items_add_bool(items, FALSE);
         break;
     case ZS_TLS_RESUMED:
-        zeeklog_items_reset(scratch);
-        zeeklog_field_items(scratch, session, tlsHandshakeField, ZB_STRING);
-        zeeklog_items_add_bool(items, zeeklog_items_contains(scratch, "resumed"));
+        nsmlog_items_reset(scratch);
+        nsmlog_field_items(scratch, session, tlsHandshakeField, ZB_STRING);
+        nsmlog_items_add_bool(items, nsmlog_items_contains(scratch, "resumed"));
         break;
     case ZS_TLS_ESTABLISHED:
         // Only the tls parser follows the handshake to its end
-        zeeklog_items_add_bool(items, zeeklog_session_field(session, arkime_session_has_protocol((ArkimeSession_t *)session, "tls") ? tlsHandshakeField : tlsCipherField) != NULL);
+        nsmlog_items_add_bool(items, nsmlog_session_field(session, arkime_session_has_protocol((ArkimeSession_t *)session, "tls") ? tlsHandshakeField : tlsCipherField) != NULL);
         break;
     case ZS_TLS_VERSION:
-        zeeklog_tls_version(items, session, scratch);
+        nsmlog_tls_version(items, session, scratch);
         break;
     case ZS_TLS_SNI_MATCHES_CERT: {
-        cert = zeeklog_leaf_cert(session, certsField);
-        zeeklog_items_reset(scratch);
-        zeeklog_field_items(scratch, session, httpHostField, ZB_STRING);
+        cert = nsmlog_leaf_cert(session, certsField);
+        nsmlog_items_reset(scratch);
+        nsmlog_field_items(scratch, session, httpHostField, ZB_STRING);
         if (!cert || scratch->num == 0)
             break;
         gboolean        match = FALSE;
         ArkimeString_t *string;
         for (int i = 0; i < scratch->num && !match; i++) {
             DLL_FOREACH(s_, &cert->subject.commonName, string) {
-                if (zeeklog_name_matches(string->str, scratch->items[i]))
+                if (nsmlog_name_matches(string->str, scratch->items[i]))
                     match = TRUE;
             }
             DLL_FOREACH(s_, &cert->alt, string) {
-                if (zeeklog_name_matches(string->str, scratch->items[i]))
+                if (nsmlog_name_matches(string->str, scratch->items[i]))
                     match = TRUE;
             }
         }
-        zeeklog_items_add_bool(items, match);
+        nsmlog_items_add_bool(items, match);
         break;
     }
     case ZS_SSL_CERT_CHAIN_FPS:
@@ -1327,139 +1329,139 @@ LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_
         // Zeek's client chain is empty, not unset, when the client sent none
         if (special == ZS_SSL_CLIENT_CERT_CHAIN_FPS)
             items->present = TRUE;
-        field = zeeklog_session_field(session, special == ZS_SSL_CERT_CHAIN_FPS ? certsField : clientCertsField);
+        field = nsmlog_session_field(session, special == ZS_SSL_CERT_CHAIN_FPS ? certsField : clientCertsField);
         if (field) {
             ArkimeFieldObject_t *object;
             items->present = TRUE;
             HASH_FORALL2(o_, *field->ohash, object) {
                 if (object->object)
-                    zeeklog_items_add_str(items, ((ArkimeCertsInfo_t *)object->object)->sha256);
+                    nsmlog_items_add_str(items, ((ArkimeCertsInfo_t *)object->object)->sha256);
             }
         }
         break;
     case ZS_SSL_SUBJECT:
     case ZS_SSL_CLIENT_SUBJECT:
-        cert = zeeklog_leaf_cert(session, special == ZS_SSL_SUBJECT ? certsField : clientCertsField);
+        cert = nsmlog_leaf_cert(session, special == ZS_SSL_SUBJECT ? certsField : clientCertsField);
         if (cert)
-            zeeklog_dn(items, cert->subjectDN, &cert->subject);
+            nsmlog_dn(items, cert->subjectDN, &cert->subject);
         break;
     case ZS_SSL_ISSUER:
     case ZS_SSL_CLIENT_ISSUER:
-        cert = zeeklog_leaf_cert(session, special == ZS_SSL_ISSUER ? certsField : clientCertsField);
+        cert = nsmlog_leaf_cert(session, special == ZS_SSL_ISSUER ? certsField : clientCertsField);
         if (cert)
-            zeeklog_dn(items, cert->issuerDN, &cert->issuer);
+            nsmlog_dn(items, cert->issuerDN, &cert->issuer);
         break;
     case ZS_SSH_VERSION:
-        zeeklog_ssh_version(items, session, scratch);
+        nsmlog_ssh_version(items, session, scratch);
         break;
     case ZS_SSH_HOST_KEY_FINGERPRINT:
-        zeeklog_ssh_fingerprint(items, session, scratch);
+        nsmlog_ssh_fingerprint(items, session, scratch);
         break;
     case ZS_TUNNEL_TYPE:
-        zeeklog_tunnel_type(items, session);
+        nsmlog_tunnel_type(items, session);
         break;
     case ZS_TUNNEL_ACTION:
-        zeeklog_items_add_str(items, "Tunnel::DISCOVER");
+        nsmlog_items_add_str(items, "Tunnel::DISCOVER");
         break;
     case ZS_KRB_CLIENT: {
-        zeeklog_items_reset(scratch);
-        zeeklog_field_items(scratch, session, krbCnameField, ZB_STRING);
+        nsmlog_items_reset(scratch);
+        nsmlog_field_items(scratch, session, krbCnameField, ZB_STRING);
         if (scratch->num == 0)
             break;
         int cnames = scratch->num;
-        zeeklog_field_items(scratch, session, krbRealmField, ZB_STRING);
+        nsmlog_field_items(scratch, session, krbRealmField, ZB_STRING);
         if (scratch->num > cnames)
-            zeeklog_items_addf(items, "%s/%s", scratch->items[0], scratch->items[cnames]);
+            nsmlog_items_addf(items, "%s/%s", scratch->items[0], scratch->items[cnames]);
         else
-            zeeklog_items_add_str(items, scratch->items[0]);
+            nsmlog_items_add_str(items, scratch->items[0]);
         break;
     }
 
     case ZS_DNS_TRANS_ID:
         if (dns)
-            zeeklog_items_addf(items, "%u", dns->query.packet_uid);
+            nsmlog_items_addf(items, "%u", dns->query.packet_uid);
         break;
     case ZS_DNS_RTT:
         if (dns && dns->queryTime.tv_sec && dns->responseTime.tv_sec && timercmp(&dns->responseTime, &dns->queryTime, >=)) {
             struct timeval d;
             timersub(&dns->responseTime, &dns->queryTime, &d);
-            zeeklog_items_add_timeval(items, &d);
+            nsmlog_items_add_timeval(items, &d);
         }
         break;
     case ZS_DNS_QUERY:
         if (dns)
-            zeeklog_dns_query(items, dns);
+            nsmlog_dns_query(items, dns);
         break;
     case ZS_DNS_QCLASS:
         if (dns)
-            zeeklog_items_addf(items, "%u", dns->query.class_id);
+            nsmlog_items_addf(items, "%u", dns->query.class_id);
         break;
     case ZS_DNS_QCLASS_NAME:
         if (dns)
-            zeeklog_items_add_str(items, zeeklog_dns_class_name(dns->query.class));
+            nsmlog_items_add_str(items, nsmlog_dns_class_name(dns->query.class));
         break;
     case ZS_DNS_QTYPE:
         if (dns)
-            zeeklog_items_addf(items, "%u", dns->query.type_id);
+            nsmlog_items_addf(items, "%u", dns->query.type_id);
         break;
     case ZS_DNS_QTYPE_NAME:
         if (dns && dns->query.type)
-            zeeklog_items_add_str(items, strcmp(dns->query.type, "ANY") == 0 ? "*" : dns->query.type);
+            nsmlog_items_add_str(items, strcmp(dns->query.type, "ANY") == 0 ? "*" : dns->query.type);
         break;
     case ZS_DNS_RCODE:
         if (dns && dns->rcode_id != -1)
-            zeeklog_items_addf(items, "%d", dns->rcode_id);
+            nsmlog_items_addf(items, "%d", dns->rcode_id);
         break;
     case ZS_DNS_RCODE_NAME:
         if (dns && dns->rcode_id != -1)
-            zeeklog_items_add_str(items, dns->rcode_id == 4 ? "NOTIMP" : dns->rcode);
+            nsmlog_items_add_str(items, dns->rcode_id == 4 ? "NOTIMP" : dns->rcode);
         break;
     // Zeek takes RD from the query and AA/TC/RA/Z from the reply
     case ZS_DNS_AA:
-        zeeklog_items_add_bool(items, dns && (dns->responseFlags & 0x40));
+        nsmlog_items_add_bool(items, dns && (dns->responseFlags & 0x40));
         break;
     case ZS_DNS_TC:
-        zeeklog_items_add_bool(items, dns && (dns->responseFlags & 0x20));
+        nsmlog_items_add_bool(items, dns && (dns->responseFlags & 0x20));
         break;
     case ZS_DNS_RD:
-        zeeklog_items_add_bool(items, dns && ((dns->queryTime.tv_sec ? dns->queryFlags : dns->responseFlags) & 0x10));
+        nsmlog_items_add_bool(items, dns && ((dns->queryTime.tv_sec ? dns->queryFlags : dns->responseFlags) & 0x10));
         break;
     case ZS_DNS_RA:
-        zeeklog_items_add_bool(items, dns && (dns->responseFlags & 0x08));
+        nsmlog_items_add_bool(items, dns && (dns->responseFlags & 0x08));
         break;
     case ZS_DNS_Z:
-        zeeklog_items_addf(items, "%u", dns ? (dns->responseFlags & 0x07) : 0);
+        nsmlog_items_addf(items, "%u", dns ? (dns->responseFlags & 0x07) : 0);
         break;
     case ZS_DNS_ANSWERS:
         if (dns && dns->rcode_id != -1)
-            zeeklog_dns_answers(items, dns, FALSE);
+            nsmlog_dns_answers(items, dns, FALSE);
         break;
     case ZS_DNS_TTLS:
         if (dns && dns->rcode_id != -1)
-            zeeklog_dns_answers(items, dns, TRUE);
+            nsmlog_dns_answers(items, dns, TRUE);
         break;
     case ZS_DNS_REJECTED:
         // Zeek: a reply that carries no resource records at all
-        zeeklog_items_add_bool(items, dns && dns->responseTime.tv_sec && DLL_COUNT(t_, &dns->answers) == 0);
+        nsmlog_items_add_bool(items, dns && dns->responseTime.tv_sec && DLL_COUNT(t_, &dns->answers) == 0);
         break;
     case ZS_DNS_OPCODE:
         if (dns)
-            zeeklog_items_addf(items, "%u", dns->query.opcode_id);
+            nsmlog_items_addf(items, "%u", dns->query.opcode_id);
         break;
     case ZS_DNS_OPCODE_NAME:
         if (dns) {
-            const char *name = zeeklog_dns_opcode_name(dns->query.opcode_id);
+            const char *name = nsmlog_dns_opcode_name(dns->query.opcode_id);
             if (name)
-                zeeklog_items_add_str(items, name);
+                nsmlog_items_add_str(items, name);
             else
-                zeeklog_items_addf(items, "opcode-%u", dns->query.opcode_id);
+                nsmlog_items_addf(items, "opcode-%u", dns->query.opcode_id);
         }
         break;
 
     case ZS_X509_FINGERPRINT:
         // Not set when the end of the certificate wasn't captured
         if (cert && cert->sha256[0])
-            zeeklog_items_add_str(items, cert->sha256);
+            nsmlog_items_add_str(items, cert->sha256);
         break;
     case ZS_X509_SERIAL:
         if (cert && cert->serialNumber) {
@@ -1470,126 +1472,126 @@ LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_
                 BSB_EXPORT_sprintf(bsb, "%02X", cert->serialNumber[k]);
             }
             if (!BSB_IS_ERROR(bsb))
-                zeeklog_items_add(items, buf, BSB_LENGTH(bsb));
+                nsmlog_items_add(items, buf, BSB_LENGTH(bsb));
         }
         break;
     case ZS_X509_SUBJECT:
         if (cert)
-            zeeklog_dn(items, cert->subjectDN, &cert->subject);
+            nsmlog_dn(items, cert->subjectDN, &cert->subject);
         break;
     case ZS_X509_ISSUER:
         if (cert)
-            zeeklog_dn(items, cert->issuerDN, &cert->issuer);
+            nsmlog_dn(items, cert->issuerDN, &cert->issuer);
         break;
     case ZS_X509_NOT_VALID_BEFORE:
         if (cert)
-            zeeklog_items_addf(items, "%" PRIu64 ".000000", cert->notBefore);
+            nsmlog_items_addf(items, "%" PRIu64 ".000000", cert->notBefore);
         break;
     case ZS_X509_NOT_VALID_AFTER:
         if (cert)
-            zeeklog_items_addf(items, "%" PRIu64 ".000000", cert->notAfter);
+            nsmlog_items_addf(items, "%" PRIu64 ".000000", cert->notAfter);
         break;
     case ZS_X509_KEY_ALG:
         if (cert)
-            zeeklog_items_add_str(items, cert->publicAlgorithm);
+            nsmlog_items_add_str(items, cert->publicAlgorithm);
         break;
     case ZS_X509_KEY_TYPE:
         if (cert && cert->publicAlgorithm) {
             if (strcasestr(cert->publicAlgorithm, "rsa"))
-                zeeklog_items_add_str(items, "rsa");
+                nsmlog_items_add_str(items, "rsa");
             else if (strcasestr(cert->publicAlgorithm, "ec"))
-                zeeklog_items_add_str(items, "ecdsa");
+                nsmlog_items_add_str(items, "ecdsa");
             else if (strcasestr(cert->publicAlgorithm, "dsa"))
-                zeeklog_items_add_str(items, "dsa");
+                nsmlog_items_add_str(items, "dsa");
         }
         break;
     case ZS_X509_CURVE:
         if (cert)
-            zeeklog_items_add_str(items, cert->curve);
+            nsmlog_items_add_str(items, cert->curve);
         break;
     case ZS_X509_SAN_DNS:
         if (cert) {
             items->present = TRUE;
-            zeeklog_items_add_string_head(items, &cert->alt);
+            nsmlog_items_add_string_head(items, &cert->alt);
         }
         break;
     case ZS_X509_CA:
         if (cert)
-            zeeklog_items_add_bool(items, cert->basicConstraintsCA);
+            nsmlog_items_add_bool(items, cert->basicConstraintsCA);
         break;
     case ZS_X509_HOST_CERT:
         if (cert)
-            zeeklog_items_add_bool(items, !cert->basicConstraintsCA);
+            nsmlog_items_add_bool(items, !cert->basicConstraintsCA);
         break;
     case ZS_X509_CLIENT_CERT:
         if (cert)
-            zeeklog_items_add_bool(items, row->clientCert);
+            nsmlog_items_add_bool(items, row->clientCert);
         break;
     case ZS_X509_VERSION:
         if (cert)
-            zeeklog_items_addf(items, "%u", cert->version);
+            nsmlog_items_addf(items, "%u", cert->version);
         break;
     case ZS_X509_SIG_ALG:
         if (cert)
-            zeeklog_items_add_str(items, cert->signatureAlgorithm);
+            nsmlog_items_add_str(items, cert->signatureAlgorithm);
         break;
     case ZS_X509_KEY_LENGTH:
         if (cert && cert->keyLength)
-            zeeklog_items_addf(items, "%u", cert->keyLength);
+            nsmlog_items_addf(items, "%u", cert->keyLength);
         break;
     case ZS_X509_EXPONENT:
         if (cert && cert->exponent)
-            zeeklog_items_addf(items, "%" PRIu64, cert->exponent);
+            nsmlog_items_addf(items, "%" PRIu64, cert->exponent);
         break;
     case ZS_X509_PATH_LEN:
         if (cert && cert->pathLen >= 0)
-            zeeklog_items_addf(items, "%d", cert->pathLen);
+            nsmlog_items_addf(items, "%d", cert->pathLen);
         break;
     case ZS_X509_SAN_EMAIL:
         if (cert && cert->altEmail.s_count) {
             items->present = TRUE;
-            zeeklog_items_add_string_head(items, &cert->altEmail);
+            nsmlog_items_add_string_head(items, &cert->altEmail);
         }
         break;
     case ZS_X509_SAN_URI:
         if (cert && cert->altUri.s_count) {
             items->present = TRUE;
-            zeeklog_items_add_string_head(items, &cert->altUri);
+            nsmlog_items_add_string_head(items, &cert->altUri);
         }
         break;
     case ZS_X509_SAN_IP:
         if (cert && cert->altIp.s_count) {
             items->present = TRUE;
-            zeeklog_items_add_string_head(items, &cert->altIp);
+            nsmlog_items_add_string_head(items, &cert->altIp);
         }
         break;
     case ZS_KRB_SUCCESS:
-        zeeklog_items_reset(scratch);
-        zeeklog_field_items(scratch, session, krbMsgTypeField, ZB_STRING);
-        if (zeeklog_items_contains(scratch, "AS-REP") || zeeklog_items_contains(scratch, "TGS-REP")) {
-            zeeklog_items_add_bool(items, TRUE);
+        nsmlog_items_reset(scratch);
+        nsmlog_field_items(scratch, session, krbMsgTypeField, ZB_STRING);
+        if (nsmlog_items_contains(scratch, "AS-REP") || nsmlog_items_contains(scratch, "TGS-REP")) {
+            nsmlog_items_add_bool(items, TRUE);
             break;
         }
         // Being told to send preauth is a normal step, not a failure
-        zeeklog_items_reset(scratch);
-        zeeklog_field_items(scratch, session, krbErrorField, ZB_STRING);
+        nsmlog_items_reset(scratch);
+        nsmlog_field_items(scratch, session, krbErrorField, ZB_STRING);
         for (int i = 0; i < scratch->num; i++) {
             if (strcmp(scratch->items[i], "KDC_ERR_PREAUTH_REQUIRED") != 0) {
-                zeeklog_items_add_bool(items, FALSE);
+                nsmlog_items_add_bool(items, FALSE);
                 break;
             }
         }
         break;
     case ZS_SMB_ACTION:
         // Only the ones the server said worked, smb.fn also has files that failed to open
-        if (zeeklog_session_field(session, smbDeletedField))
-            zeeklog_items_add_str(items, "SMB::FILE_DELETE");
-        if (zeeklog_session_field(session, smbRenamedField))
-            zeeklog_items_add_str(items, "SMB::FILE_RENAME");
+        if (nsmlog_session_field(session, smbDeletedField))
+            nsmlog_items_add_str(items, "SMB::FILE_DELETE");
+        if (nsmlog_session_field(session, smbRenamedField))
+            nsmlog_items_add_str(items, "SMB::FILE_RENAME");
         break;
     case ZS_KRB_REQUEST_TYPE: {
-        zeeklog_items_reset(scratch);
-        zeeklog_field_items(scratch, session, krbMsgTypeField, ZB_STRING);
+        nsmlog_items_reset(scratch);
+        nsmlog_field_items(scratch, session, krbMsgTypeField, ZB_STRING);
         const char *type = NULL;
         for (int i = 0; i < scratch->num; i++) {
             if (strncmp(scratch->items[i], "TGS", 3) == 0)
@@ -1597,17 +1599,17 @@ LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_
             else if (strncmp(scratch->items[i], "AS", 2) == 0 && !type)
                 type = "AS";
         }
-        zeeklog_items_add_str(items, type);
+        nsmlog_items_add_str(items, type);
         break;
     }
     case ZS_NTP_MODE: {
         static const char *modes[] = {"reserved", "symmetric-active", "symmetric-passive", "client", "server", "broadcast", "control", "private"};
-        zeeklog_items_reset(scratch);
-        zeeklog_field_items(scratch, session, ntpModeField, ZB_STRING);
+        nsmlog_items_reset(scratch);
+        nsmlog_field_items(scratch, session, ntpModeField, ZB_STRING);
         for (int i = 0; i < scratch->num; i++) {
             for (int m = 0; m < (int)ARRAY_LEN(modes); m++) {
                 if (strcmp(scratch->items[i], modes[m]) == 0)
-                    zeeklog_items_addf(items, "%d", m);
+                    nsmlog_items_addf(items, "%d", m);
             }
         }
         break;
@@ -1637,10 +1639,10 @@ LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_
             divisor = 1000000.0;
             break;
         }
-        zeeklog_items_reset(scratch);
-        zeeklog_field_items(scratch, session, pos, ZB_STRING);
+        nsmlog_items_reset(scratch);
+        nsmlog_field_items(scratch, session, pos, ZB_STRING);
         for (int i = 0; i < scratch->num; i++)
-            zeeklog_items_addf(items, "%.6f", atoll(scratch->items[i]) / divisor);
+            nsmlog_items_addf(items, "%.6f", atoll(scratch->items[i]) / divisor);
         break;
     }
     case ZS_SOCKS_STATUS: {
@@ -1655,20 +1657,20 @@ LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_
             {"rejected", "general SOCKS server failure"}, {"no-identd", "request failed because client is not running identd"},
             {"identd-mismatch", "request failed because client's identd could not confirm the user ID string in the request"}
         };
-        zeeklog_items_reset(scratch);
-        zeeklog_field_items(scratch, session, socksStatusField, ZB_STRING);
+        nsmlog_items_reset(scratch);
+        nsmlog_field_items(scratch, session, socksStatusField, ZB_STRING);
         for (int i = 0; i < scratch->num; i++) {
             for (int n = 0; n < (int)ARRAY_LEN(names); n++) {
                 if (strcmp(scratch->items[i], names[n].arkime) == 0)
-                    zeeklog_items_add_str(items, names[n].zeek);
+                    nsmlog_items_add_str(items, names[n].zeek);
             }
         }
         break;
     }
     case ZS_LDAP_RESULT: {
         // invalidCredentials -> invalid credentials, notAllowedOnRDN -> not allowed on RDN
-        zeeklog_items_reset(scratch);
-        zeeklog_field_items(scratch, session, ldapResultField, ZB_STRING);
+        nsmlog_items_reset(scratch);
+        nsmlog_field_items(scratch, session, ldapResultField, ZB_STRING);
         for (int i = 0; i < scratch->num; i++) {
             const char *in = scratch->items[i];
             char        out[128];
@@ -1681,18 +1683,18 @@ LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_
                 gboolean acronym = upper && (isupper((unsigned char)in[c + 1]) || (c > 0 && isupper((unsigned char)in[c - 1]) && !islower((unsigned char)in[c + 1])));
                 out[len++] = acronym ? in[c] : tolower((unsigned char)in[c]);
             }
-            zeeklog_items_add(items, out, len);
+            nsmlog_items_add(items, out, len);
         }
         break;
     }
     case ZS_LDAP_OPCODE:
-        zeeklog_ldap_opcode(items, session, scratch);
+        nsmlog_ldap_opcode(items, session, scratch);
         break;
     case ZS_SNMP_VERSION:
-        zeeklog_items_reset(scratch);
-        zeeklog_field_items(scratch, session, snmpVersionField, ZB_COUNT);
+        nsmlog_items_reset(scratch);
+        nsmlog_field_items(scratch, session, snmpVersionField, ZB_COUNT);
         for (int i = 0; i < scratch->num; i++) {
-            zeeklog_items_add_str(items, strcmp(scratch->items[i], "2") == 0 ? "2c" : scratch->items[i]);
+            nsmlog_items_add_str(items, strcmp(scratch->items[i], "2") == 0 ? "2c" : scratch->items[i]);
         }
         break;
     case ZS_MODBUS_FUNC:
@@ -1700,61 +1702,61 @@ LOCAL void zeeklog_special_items(ZeekItems_t *items, int special, const ZeekRow_
         gboolean            isFunc = special == ZS_MODBUS_FUNC;
         const char * const *names = isFunc ? modbusFuncNames : modbusExcNames;
         int                 num = isFunc ? ARRAY_LEN(modbusFuncNames) : ARRAY_LEN(modbusExcNames);
-        zeeklog_items_reset(scratch);
-        zeeklog_field_items(scratch, session, isFunc ? modbusFuncField : modbusExcField, ZB_COUNT);
+        nsmlog_items_reset(scratch);
+        nsmlog_field_items(scratch, session, isFunc ? modbusFuncField : modbusExcField, ZB_COUNT);
         for (int i = 0; i < scratch->num; i++) {
             int code = atoi(scratch->items[i]);
             if (code >= 0 && code < num && names[code])
-                zeeklog_items_add_str(items, names[code]);
+                nsmlog_items_add_str(items, names[code]);
             else
-                zeeklog_items_addf(items, "unknown-%d", code);
+                nsmlog_items_addf(items, "unknown-%d", code);
         }
         break;
     }
     case ZS_HTTP_STATUS_CODE:
     case ZS_HTTP_INFO_CODE: {
-        zeeklog_items_reset(scratch);
-        zeeklog_field_items(scratch, session, httpStatusField, ZB_COUNT);
+        nsmlog_items_reset(scratch);
+        nsmlog_field_items(scratch, session, httpStatusField, ZB_COUNT);
         for (int i = 0; i < scratch->num; i++) {
             int code = atoi(scratch->items[i]);
             if ((special == ZS_HTTP_INFO_CODE) == (code < 200))
-                zeeklog_items_add_str(items, scratch->items[i]);
+                nsmlog_items_add_str(items, scratch->items[i]);
         }
         break;
     }
 
     case ZS_FILE_FUID:
         if (row->file.md5) {
-            char fuid[ZEEKLOG_UID_LEN + 1];
-            zeeklog_make_uid('F', (const uint8_t *)row->file.md5, strlen(row->file.md5), fuid);
-            zeeklog_items_add(items, fuid, ZEEKLOG_UID_LEN);
+            char fuid[NSMLOG_UID_LEN + 1];
+            nsmlog_make_uid('F', (const uint8_t *)row->file.md5, strlen(row->file.md5), fuid);
+            nsmlog_items_add(items, fuid, NSMLOG_UID_LEN);
         }
         break;
     case ZS_FILE_SOURCE:
-        zeeklog_items_add_str(items, row->file.source);
+        nsmlog_items_add_str(items, row->file.source);
         break;
     case ZS_FILE_MIME_TYPE:
-        zeeklog_items_add_str(items, row->file.mime);
+        nsmlog_items_add_str(items, row->file.mime);
         break;
     case ZS_FILE_MD5:
-        zeeklog_items_add_str(items, row->file.md5);
+        nsmlog_items_add_str(items, row->file.md5);
         break;
     case ZS_FILE_SHA256:
-        zeeklog_items_add_str(items, row->file.sha256);
+        nsmlog_items_add_str(items, row->file.sha256);
         break;
     case ZS_FILE_FILENAME:
-        zeeklog_items_add_str(items, row->file.filename);
+        nsmlog_items_add_str(items, row->file.filename);
         break;
     case ZS_FILE_IS_ORIG:
         if (row->file.isOrig != -1)
-            zeeklog_items_add_bool(items, row->file.isOrig);
+            nsmlog_items_add_bool(items, row->file.isOrig);
         break;
     }
 }
 /******************************************************************************/
-LOCAL void zeeklog_column_items(ZeekItems_t *items, const ZeekColumn_t *col, const ZeekRow_t *row, ZeekItems_t *scratch)
+LOCAL void nsmlog_column_items(ZeekItems_t *items, const ZeekColumn_t *col, const ZeekRow_t *row, ZeekItems_t *scratch)
 {
-    zeeklog_items_reset(items);
+    nsmlog_items_reset(items);
 
     for (int s = 0; s < col->numSources; s++) {
         const ZeekSource_t *src = &col->sources[s];
@@ -1762,23 +1764,23 @@ LOCAL void zeeklog_column_items(ZeekItems_t *items, const ZeekColumn_t *col, con
         case ZSRC_NONE:
             break;
         case ZSRC_SPECIAL:
-            zeeklog_special_items(items, src->special, row, scratch);
+            nsmlog_special_items(items, src->special, row, scratch);
             break;
         case ZSRC_FIELD:
-            zeeklog_field_items(items, row->session, src->pos, col->base);
+            nsmlog_field_items(items, row->session, src->pos, col->base);
             break;
         case ZSRC_CONTAINS:
-            zeeklog_items_reset(scratch);
+            nsmlog_items_reset(scratch);
             // Without the field there is nothing to say yes or no about
-            if (zeeklog_field_items(scratch, row->session, src->pos, ZB_STRING))
-                zeeklog_items_add_bool(items, zeeklog_items_contains(scratch, src->value));
+            if (nsmlog_field_items(scratch, row->session, src->pos, ZB_STRING))
+                nsmlog_items_add_bool(items, nsmlog_items_contains(scratch, src->value));
             break;
         }
     }
 }
 /******************************************************************************/
 /* Output formatting */
-LOCAL void zeeklog_ascii_escape(BSB *bsb, const char *str, int len, gboolean inSet)
+LOCAL void nsmlog_ascii_escape(BSB *bsb, const char *str, int len, gboolean inSet)
 {
     if (len == 0) {
         BSB_EXPORT_cstr(*bsb, "(empty)");
@@ -1816,7 +1818,7 @@ LOCAL void zeeklog_ascii_escape(BSB *bsb, const char *str, int len, gboolean inS
     }
 }
 /******************************************************************************/
-LOCAL void zeeklog_ascii_cell(BSB *bsb, const ZeekColumn_t *col, const ZeekItems_t *items)
+LOCAL void nsmlog_ascii_cell(BSB *bsb, const ZeekColumn_t *col, const ZeekItems_t *items)
 {
     if (items->num == 0) {
         if (items->present && col->container != ZC_SCALAR)
@@ -1830,11 +1832,11 @@ LOCAL void zeeklog_ascii_cell(BSB *bsb, const ZeekColumn_t *col, const ZeekItems
     for (int i = 0; i < items->num; i++) {
         if (i > 0)
             BSB_EXPORT_u08(*bsb, ',');
-        zeeklog_ascii_escape(bsb, items->items[i], items->lens[i], inSet);
+        nsmlog_ascii_escape(bsb, items->items[i], items->lens[i], inSet);
     }
 }
 /******************************************************************************/
-LOCAL gboolean zeeklog_is_number(const char *str)
+LOCAL gboolean nsmlog_is_number(const char *str)
 {
     if (*str == '-')
         str++;
@@ -1847,7 +1849,7 @@ LOCAL gboolean zeeklog_is_number(const char *str)
     return TRUE;
 }
 /******************************************************************************/
-LOCAL void zeeklog_json_value(BSB *bsb, const ZeekColumn_t *col, const char *item)
+LOCAL void nsmlog_json_value(BSB *bsb, const ZeekColumn_t *col, const char *item)
 {
     switch (col->base) {
     case ZB_BOOL:
@@ -1862,7 +1864,7 @@ LOCAL void zeeklog_json_value(BSB *bsb, const ZeekColumn_t *col, const char *ite
     case ZB_TIME:
     case ZB_INTERVAL:
     case ZB_PORT:
-        if (zeeklog_is_number(item)) {
+        if (nsmlog_is_number(item)) {
             BSB_EXPORT_ptr(*bsb, item, strlen(item));
             break;
         }
@@ -1873,7 +1875,7 @@ LOCAL void zeeklog_json_value(BSB *bsb, const ZeekColumn_t *col, const char *ite
     }
 }
 /******************************************************************************/
-LOCAL void zeeklog_json_cell(BSB *bsb, const ZeekColumn_t *col, const ZeekItems_t *items)
+LOCAL void nsmlog_json_cell(BSB *bsb, const ZeekColumn_t *col, const ZeekItems_t *items)
 {
     if (items->num == 0 && !(items->present && col->container != ZC_SCALAR))
         return;
@@ -1881,9 +1883,9 @@ LOCAL void zeeklog_json_cell(BSB *bsb, const ZeekColumn_t *col, const ZeekItems_
     BSB_EXPORT_sprintf(*bsb, "\"%s\":", col->name);
     if (col->container == ZC_SCALAR) {
         if (items->num == 1 || col->base != ZB_STRING) {
-            zeeklog_json_value(bsb, col, items->items[0]);
+            nsmlog_json_value(bsb, col, items->items[0]);
         } else {
-            char   joined[ZEEKLOG_ITEM_BUF_SIZE];
+            char   joined[NSMLOG_ITEM_BUF_SIZE];
             BSB    jbsb;
             BSB_INIT(jbsb, joined, sizeof(joined));
             for (int i = 0; i < items->num; i++) {
@@ -1902,7 +1904,7 @@ LOCAL void zeeklog_json_cell(BSB *bsb, const ZeekColumn_t *col, const ZeekItems_
         for (int i = 0; i < items->num; i++) {
             if (i > 0)
                 BSB_EXPORT_u08(*bsb, ',');
-            zeeklog_json_value(bsb, col, items->items[i]);
+            nsmlog_json_value(bsb, col, items->items[i]);
         }
         BSB_EXPORT_u08(*bsb, ']');
     }
@@ -1910,20 +1912,20 @@ LOCAL void zeeklog_json_cell(BSB *bsb, const ZeekColumn_t *col, const ZeekItems_
 }
 /******************************************************************************/
 /* File handling, always called with log->lock held */
-LOCAL void zeeklog_timestamp(time_t t, char *buf, int len)
+LOCAL void nsmlog_timestamp(time_t t, char *buf, int len)
 {
     struct tm tm;
     localtime_r(&t, &tm);
     strftime(buf, len, "%Y-%m-%d-%H-%M-%S", &tm);
 }
 /******************************************************************************/
-LOCAL void zeeklog_write_header(ZeekLog_t *log)
+LOCAL void nsmlog_write_header(ZeekLog_t *log)
 {
     if (zeekJson)
         return;
 
     char stamp[32];
-    zeeklog_timestamp(log->openTime, stamp, sizeof(stamp));
+    nsmlog_timestamp(log->openTime, stamp, sizeof(stamp));
 
     fprintf(log->fp, "#separator \\x09\n#set_separator\t,\n#empty_field\t(empty)\n#unset_field\t-\n#path\t%s\n#open\t%s\n", log->path, stamp);
 
@@ -1940,14 +1942,14 @@ LOCAL void zeeklog_write_header(ZeekLog_t *log)
     fputs("\n", log->fp);
 }
 /******************************************************************************/
-LOCAL void zeeklog_close(ZeekLog_t *log, gboolean rotate)
+LOCAL void nsmlog_close(ZeekLog_t *log, gboolean rotate)
 {
     if (!log->fp)
         return;
 
     if (!zeekJson) {
         char stamp[32];
-        zeeklog_timestamp(time(NULL), stamp, sizeof(stamp));
+        nsmlog_timestamp(time(NULL), stamp, sizeof(stamp));
         fprintf(log->fp, "#close\t%s\n", stamp);
     }
     if (fclose(log->fp) != 0)
@@ -1956,8 +1958,8 @@ LOCAL void zeeklog_close(ZeekLog_t *log, gboolean rotate)
 
     if (rotate) {
         char stamp[32];
-        zeeklog_timestamp(log->openTime, stamp, sizeof(stamp));
-        char *rotated = g_strdup_printf("%s/%s.%s.log", zeekLogDir, log->path, stamp);
+        nsmlog_timestamp(log->openTime, stamp, sizeof(stamp));
+        char *rotated = g_strdup_printf("%s/%s.%s.log", nsmLogDir, log->path, stamp);
         if (rename(log->filename, rotated) != 0) {
             LOG("ERROR - Couldn't rotate %s to %s: %s", log->filename, rotated, strerror(errno));
         }
@@ -1965,7 +1967,7 @@ LOCAL void zeeklog_close(ZeekLog_t *log, gboolean rotate)
     }
 }
 /******************************************************************************/
-LOCAL gboolean zeeklog_open(ZeekLog_t *log)
+LOCAL gboolean nsmlog_open(ZeekLog_t *log)
 {
     if (log->fp)
         return TRUE;
@@ -1974,8 +1976,8 @@ LOCAL gboolean zeeklog_open(ZeekLog_t *log)
     const char *mode = "w";
     if (stat(log->filename, &st) == 0 && st.st_size > 0) {
         char stamp[32];
-        zeeklog_timestamp(st.st_mtime, stamp, sizeof(stamp));
-        char *leftover = g_strdup_printf("%s/%s.%s.log", zeekLogDir, log->path, stamp);
+        nsmlog_timestamp(st.st_mtime, stamp, sizeof(stamp));
+        char *leftover = g_strdup_printf("%s/%s.%s.log", nsmLogDir, log->path, stamp);
         if (rename(log->filename, leftover) != 0) {
             LOG("ERROR - Couldn't move leftover %s to %s, appending: %s", log->filename, leftover, strerror(errno));
             mode = "a";
@@ -1990,11 +1992,11 @@ LOCAL gboolean zeeklog_open(ZeekLog_t *log)
     }
     setvbuf(log->fp, NULL, _IOFBF, 0x10000);
     log->openTime = time(NULL);
-    zeeklog_write_header(log);
+    nsmlog_write_header(log);
     return TRUE;
 }
 /******************************************************************************/
-LOCAL void zeeklog_write_row(ZeekLog_t *log, ZeekRow_t *row)
+LOCAL void nsmlog_write_row(ZeekLog_t *log, ZeekRow_t *row)
 {
     ZeekThread_t *td = zeekThreads[row->session->thread];
     BSB           bsb;
@@ -2006,13 +2008,13 @@ LOCAL void zeeklog_write_row(ZeekLog_t *log, ZeekRow_t *row)
 
     for (guint i = 0; i < log->columns->len; i++) {
         ZeekColumn_t *col = g_ptr_array_index(log->columns, i);
-        zeeklog_column_items(&td->items, col, row, &td->scratch);
+        nsmlog_column_items(&td->items, col, row, &td->scratch);
         if (zeekJson) {
-            zeeklog_json_cell(&bsb, col, &td->items);
+            nsmlog_json_cell(&bsb, col, &td->items);
         } else {
             if (i > 0)
                 BSB_EXPORT_u08(bsb, '\t');
-            zeeklog_ascii_cell(&bsb, col, &td->items);
+            nsmlog_ascii_cell(&bsb, col, &td->items);
         }
     }
 
@@ -2025,12 +2027,12 @@ LOCAL void zeeklog_write_row(ZeekLog_t *log, ZeekRow_t *row)
 
     if (BSB_IS_ERROR(bsb)) {
         if (__sync_fetch_and_add(&log->dropped, 1) == 0)
-            LOG("WARNING - zeeklog row too long for %s.log, dropping", log->path);
+            LOG("WARNING - nsmlog row too long for %s.log, dropping", log->path);
         return;
     }
 
     pthread_mutex_lock(&log->lock);
-    if (zeeklog_open(log)) {
+    if (nsmlog_open(log)) {
         if (fwrite(td->row, 1, BSB_LENGTH(bsb), log->fp) != (size_t)BSB_LENGTH(bsb)) {
             LOG("ERROR - Couldn't write %s: %s", log->filename, strerror(errno));
             fclose(log->fp);
@@ -2042,7 +2044,7 @@ LOCAL void zeeklog_write_row(ZeekLog_t *log, ZeekRow_t *row)
     pthread_mutex_unlock(&log->lock);
 }
 /******************************************************************************/
-LOCAL gboolean zeeklog_log_matches(const ZeekLog_t *log, ArkimeSession_t *session)
+LOCAL gboolean nsmlog_log_matches(const ZeekLog_t *log, ArkimeSession_t *session)
 {
     if (!log->protocols)
         return TRUE;
@@ -2053,16 +2055,16 @@ LOCAL gboolean zeeklog_log_matches(const ZeekLog_t *log, ArkimeSession_t *sessio
     return FALSE;
 }
 /******************************************************************************/
-LOCAL const char *zeeklog_single_item(ZeekItems_t *scratch, const ArkimeSession_t *session, int pos)
+LOCAL const char *nsmlog_single_item(ZeekItems_t *scratch, const ArkimeSession_t *session, int pos)
 {
-    zeeklog_items_reset(scratch);
-    zeeklog_field_items(scratch, session, pos, ZB_STRING);
+    nsmlog_items_reset(scratch);
+    nsmlog_field_items(scratch, session, pos, ZB_STRING);
     return scratch->num == 1 ? scratch->items[0] : NULL;
 }
 /******************************************************************************/
 // Registered as an arkime_session_save named func so it runs after plugin save hooks and after the
-// python save hooks of anything loaded before it, list zeeklog.so last in plugins=
-LOCAL uint32_t zeeklog_session_save(ArkimeSession_t *session, const uint8_t *UNUSED(data), int UNUSED(final), void *UNUSED(uw), void *UNUSED(cbuw))
+// python save hooks of anything loaded before it, list nsmlog.so last in plugins=
+LOCAL uint32_t nsmlog_session_save(ArkimeSession_t *session, const uint8_t *UNUSED(data), int UNUSED(final), void *UNUSED(uw), void *UNUSED(cbuw))
 {
     ZeekRow_t row;
 
@@ -2073,11 +2075,11 @@ LOCAL uint32_t zeeklog_session_save(ArkimeSession_t *session, const uint8_t *UNU
     int     uidLen = session->sessionId[0];
     memcpy(uidData, session->sessionId, uidLen);
     memcpy(uidData + uidLen, &session->firstPacket, sizeof(session->firstPacket));
-    zeeklog_make_uid('C', uidData, uidLen + sizeof(session->firstPacket), row.uid);
+    nsmlog_make_uid('C', uidData, uidLen + sizeof(session->firstPacket), row.uid);
 
-    for (guint l = 0; l < zeekLogs->len; l++) {
-        ZeekLog_t *log = g_ptr_array_index(zeekLogs, l);
-        if (!log->enabled || !zeeklog_log_matches(log, session))
+    for (guint l = 0; l < nsmLogs->len; l++) {
+        ZeekLog_t *log = g_ptr_array_index(nsmLogs, l);
+        if (!log->enabled || !nsmlog_log_matches(log, session))
             continue;
         // Zeek only logs IP flows, arp/lldp/isis and friends have no conn row
         if (log->builtin && session->ipProtocol == 0)
@@ -2085,17 +2087,17 @@ LOCAL uint32_t zeeklog_session_save(ArkimeSession_t *session, const uint8_t *UNU
 
         switch (log->iter) {
         case ZITER_SESSION:
-            zeeklog_write_row(log, &row);
+            nsmlog_write_row(log, &row);
             break;
         case ZITER_DNS: {
-            const ArkimeField_t *field = zeeklog_session_field(session, dnsField);
+            const ArkimeField_t *field = nsmlog_session_field(session, dnsField);
             if (!field)
                 break;
             ArkimeFieldObject_t *object;
             HASH_FORALL2(o_, *field->ohash, object) {
                 row.dns = object->object;
                 if (row.dns)
-                    zeeklog_write_row(log, &row);
+                    nsmlog_write_row(log, &row);
             }
             row.dns = NULL;
             break;
@@ -2103,7 +2105,7 @@ LOCAL uint32_t zeeklog_session_save(ArkimeSession_t *session, const uint8_t *UNU
         case ZITER_CERT: {
             const int positions[] = {certsField, clientCertsField};
             for (int p = 0; p < ARRAY_LEN(positions); p++) {
-                const ArkimeField_t *field = zeeklog_session_field(session, positions[p]);
+                const ArkimeField_t *field = nsmlog_session_field(session, positions[p]);
                 if (!field)
                     continue;
                 ArkimeFieldObject_t *object;
@@ -2111,7 +2113,7 @@ LOCAL uint32_t zeeklog_session_save(ArkimeSession_t *session, const uint8_t *UNU
                 HASH_FORALL2(o_, *field->ohash, object) {
                     row.cert = object->object;
                     if (row.cert)
-                        zeeklog_write_row(log, &row);
+                        nsmlog_write_row(log, &row);
                 }
             }
             row.cert = NULL;
@@ -2122,8 +2124,8 @@ LOCAL uint32_t zeeklog_session_save(ArkimeSession_t *session, const uint8_t *UNU
             ZeekThread_t *td = zeekThreads[session->thread];
             for (int f = 0; f < ARRAY_LEN(zeekFileSources); f++) {
                 ZeekFileSource_t *fs = &zeekFileSources[f];
-                zeeklog_items_reset(&td->scratch);
-                if (!zeeklog_field_items(&td->scratch, session, fs->md5Pos, ZB_STRING) || td->scratch.num == 0)
+                nsmlog_items_reset(&td->scratch);
+                if (!nsmlog_field_items(&td->scratch, session, fs->md5Pos, ZB_STRING) || td->scratch.num == 0)
                     continue;
 
                 // Snapshot, the scratch buffer is reused while writing rows
@@ -2135,13 +2137,13 @@ LOCAL uint32_t zeeklog_session_save(ArkimeSession_t *session, const uint8_t *UNU
 
                 row.file.source   = fs->source;
                 row.file.isOrig   = fs->isOrig;
-                row.file.sha256   = num == 1 ? g_strdup(zeeklog_single_item(&td->scratch, session, fs->sha256Pos)) : NULL;
-                row.file.mime     = num == 1 ? g_strdup(zeeklog_single_item(&td->scratch, session, fs->mimePos)) : NULL;
-                row.file.filename = num == 1 ? g_strdup(zeeklog_single_item(&td->scratch, session, fs->filenamePos)) : NULL;
+                row.file.sha256   = num == 1 ? g_strdup(nsmlog_single_item(&td->scratch, session, fs->sha256Pos)) : NULL;
+                row.file.mime     = num == 1 ? g_strdup(nsmlog_single_item(&td->scratch, session, fs->mimePos)) : NULL;
+                row.file.filename = num == 1 ? g_strdup(nsmlog_single_item(&td->scratch, session, fs->filenamePos)) : NULL;
 
                 for (int i = 0; i < num; i++) {
                     row.file.md5 = md5s[i];
-                    zeeklog_write_row(log, &row);
+                    nsmlog_write_row(log, &row);
                 }
                 g_strfreev(md5s);
                 g_free((char *)row.file.sha256);
@@ -2157,16 +2159,16 @@ LOCAL uint32_t zeeklog_session_save(ArkimeSession_t *session, const uint8_t *UNU
     return 0;
 }
 /******************************************************************************/
-LOCAL gboolean zeeklog_timer(gpointer UNUSED(user_data))
+LOCAL gboolean nsmlog_timer(gpointer UNUSED(user_data))
 {
     time_t now = time(NULL);
 
-    for (guint l = 0; l < zeekLogs->len; l++) {
-        ZeekLog_t *log = g_ptr_array_index(zeekLogs, l);
+    for (guint l = 0; l < nsmLogs->len; l++) {
+        ZeekLog_t *log = g_ptr_array_index(nsmLogs, l);
         pthread_mutex_lock(&log->lock);
         if (log->fp) {
             if (zeekRotateSeconds && now - log->openTime >= zeekRotateSeconds)
-                zeeklog_close(log, TRUE);
+                nsmlog_close(log, TRUE);
             else
                 fflush(log->fp);
         }
@@ -2175,20 +2177,20 @@ LOCAL gboolean zeeklog_timer(gpointer UNUSED(user_data))
     return G_SOURCE_CONTINUE;
 }
 /******************************************************************************/
-LOCAL void zeeklog_plugin_exit()
+LOCAL void nsmlog_plugin_exit()
 {
-    for (guint l = 0; l < zeekLogs->len; l++) {
-        ZeekLog_t *log = g_ptr_array_index(zeekLogs, l);
+    for (guint l = 0; l < nsmLogs->len; l++) {
+        ZeekLog_t *log = g_ptr_array_index(nsmLogs, l);
         pthread_mutex_lock(&log->lock);
-        zeeklog_close(log, FALSE);
+        nsmlog_close(log, FALSE);
         pthread_mutex_unlock(&log->lock);
         if (config.debug && log->rows)
-            LOG("zeeklog %s.log rows=%" PRIu64 " dropped=%" PRIu64, log->path, log->rows, log->dropped);
+            LOG("nsmlog %s.log rows=%" PRIu64 " dropped=%" PRIu64, log->path, log->rows, log->dropped);
     }
 }
 /******************************************************************************/
 /* Schema construction */
-LOCAL gboolean zeeklog_parse_type(const char *str, ZeekBase_t *base, ZeekContainer_t *container)
+LOCAL gboolean nsmlog_parse_type(const char *str, ZeekBase_t *base, ZeekContainer_t *container)
 {
     char  buf[64];
     char *inner = NULL;
@@ -2217,7 +2219,7 @@ LOCAL gboolean zeeklog_parse_type(const char *str, ZeekBase_t *base, ZeekContain
     return FALSE;
 }
 /******************************************************************************/
-LOCAL char *zeeklog_type_name(ZeekBase_t base, ZeekContainer_t container, const char *explicitName)
+LOCAL char *nsmlog_type_name(ZeekBase_t base, ZeekContainer_t container, const char *explicitName)
 {
     if (explicitName) {
         char *name = g_strdup(explicitName);
@@ -2234,7 +2236,7 @@ LOCAL char *zeeklog_type_name(ZeekBase_t base, ZeekContainer_t container, const 
     }
 }
 /******************************************************************************/
-LOCAL int zeeklog_special_find(const char *name)
+LOCAL int nsmlog_special_find(const char *name)
 {
     for (int i = 0; i < ZS_MAX; i++) {
         if (zeekSpecials[i].name && strcmp(zeekSpecials[i].name, name) == 0)
@@ -2243,7 +2245,7 @@ LOCAL int zeeklog_special_find(const char *name)
     return -1;
 }
 /******************************************************************************/
-LOCAL void zeeklog_infer_field_type(int pos, ZeekBase_t *base, ZeekContainer_t *container)
+LOCAL void nsmlog_infer_field_type(int pos, ZeekBase_t *base, ZeekContainer_t *container)
 {
     *base = ZB_STRING;
     *container = ZC_SCALAR;
@@ -2296,22 +2298,22 @@ LOCAL void zeeklog_infer_field_type(int pos, ZeekBase_t *base, ZeekContainer_t *
     }
 }
 /******************************************************************************/
-LOCAL int zeeklog_field_lookup(const char *expression, const char *where)
+LOCAL int nsmlog_field_lookup(const char *expression, const char *where)
 {
     int pos = arkime_field_by_exp_ignore_error(expression);
     if (pos < 0) {
         if (config.debug)
-            LOG("zeeklog %s: unknown Arkime field '%s', column will always be unset", where, expression);
+            LOG("nsmlog %s: unknown Arkime field '%s', column will always be unset", where, expression);
         return -1;
     }
     if (pos >= config.minInternalField || config.fields[pos]->getCb || (config.fields[pos]->flags & ARKIME_FIELD_FLAG_FAKE)) {
-        LOG("WARNING - zeeklog %s: field '%s' is not stored on sessions, column will always be unset", where, expression);
+        LOG("WARNING - nsmlog %s: field '%s' is not stored on sessions, column will always be unset", where, expression);
         return -1;
     }
     return pos;
 }
 /******************************************************************************/
-LOCAL void zeeklog_column_free(ZeekColumn_t *col)
+LOCAL void nsmlog_column_free(ZeekColumn_t *col)
 {
     for (int i = 0; i < col->numSources; i++) {
         g_free(col->sources[i].value);
@@ -2322,7 +2324,7 @@ LOCAL void zeeklog_column_free(ZeekColumn_t *col)
     ARKIME_TYPE_FREE(ZeekColumn_t, col);
 }
 /******************************************************************************/
-LOCAL ZeekColumn_t *zeeklog_column_find(const ZeekLog_t *log, const char *name, guint *index)
+LOCAL ZeekColumn_t *nsmlog_column_find(const ZeekLog_t *log, const char *name, guint *index)
 {
     for (guint i = 0; i < log->columns->len; i++) {
         ZeekColumn_t *col = g_ptr_array_index(log->columns, i);
@@ -2337,7 +2339,7 @@ LOCAL ZeekColumn_t *zeeklog_column_find(const ZeekLog_t *log, const char *name, 
 /******************************************************************************/
 /* spec is "source[+source...][:type]" where source is @special, @none,
  * an Arkime field expression, or expression?VALUE for a boolean contains test */
-LOCAL gboolean zeeklog_column_set(ZeekLog_t *log, const char *name, const char *spec)
+LOCAL gboolean nsmlog_column_set(ZeekLog_t *log, const char *name, const char *spec)
 {
     char *where = g_strdup_printf("%s.log column %s", log->path, name);
     char *s = g_strdup(spec);
@@ -2350,13 +2352,13 @@ LOCAL gboolean zeeklog_column_set(ZeekLog_t *log, const char *name, const char *
     gboolean    haveType = FALSE;
     const char *explicitType = NULL;
     char       *colon = strrchr(s, ':');
-    if (colon && zeeklog_parse_type(colon + 1, &col->base, &col->container)) {
+    if (colon && nsmlog_parse_type(colon + 1, &col->base, &col->container)) {
         *colon = 0;
         explicitType = colon + 1;
         haveType = TRUE;
     }
 
-    char **parts = g_strsplit(s, "+", ZEEKLOG_MAX_SOURCES);
+    char **parts = g_strsplit(s, "+", NSMLOG_MAX_SOURCES);
     for (int p = 0; parts[p]; p++) {
         char *part = g_strstrip(parts[p]);
         if (!*part)
@@ -2369,13 +2371,13 @@ LOCAL gboolean zeeklog_column_set(ZeekLog_t *log, const char *name, const char *
         if (strcmp(part, "@none") == 0) {
             src->kind = ZSRC_NONE;
         } else if (part[0] == '@') {
-            int special = zeeklog_special_find(part + 1);
+            int special = nsmlog_special_find(part + 1);
             if (special < 0) {
-                LOG("ERROR - zeeklog %s: unknown special '%s'", where, part);
+                LOG("ERROR - nsmlog %s: unknown special '%s'", where, part);
                 g_strfreev(parts);
                 g_free(s);
                 g_free(where);
-                zeeklog_column_free(col);
+                nsmlog_column_free(col);
                 return FALSE;
             }
             src->kind = ZSRC_SPECIAL;
@@ -2392,13 +2394,13 @@ LOCAL gboolean zeeklog_column_set(ZeekLog_t *log, const char *name, const char *
             } else {
                 src->kind = ZSRC_FIELD;
             }
-            src->pos = zeeklog_field_lookup(part, where);
+            src->pos = nsmlog_field_lookup(part, where);
             if (src->pos < 0) {
                 g_free(src->value);
                 src->value = NULL;
                 src->kind = ZSRC_NONE;
             } else if (!q) {
-                zeeklog_infer_field_type(src->pos, &base, &container);
+                nsmlog_infer_field_type(src->pos, &base, &container);
             }
         }
 
@@ -2415,12 +2417,12 @@ LOCAL gboolean zeeklog_column_set(ZeekLog_t *log, const char *name, const char *
         col->base = ZB_STRING;
         col->container = ZC_SCALAR;
     }
-    col->typeName = zeeklog_type_name(col->base, col->container, explicitType);
+    col->typeName = nsmlog_type_name(col->base, col->container, explicitType);
 
     guint         index;
-    ZeekColumn_t *old = zeeklog_column_find(log, name, &index);
+    ZeekColumn_t *old = nsmlog_column_find(log, name, &index);
     if (old) {
-        zeeklog_column_free(old);
+        nsmlog_column_free(old);
         g_ptr_array_index(log->columns, index) = col;
     } else {
         g_ptr_array_add(log->columns, col);
@@ -2431,7 +2433,7 @@ LOCAL gboolean zeeklog_column_set(ZeekLog_t *log, const char *name, const char *
     return TRUE;
 }
 /******************************************************************************/
-LOCAL void zeeklog_apply_spec(ZeekLog_t *log, const char *spec)
+LOCAL void nsmlog_apply_spec(ZeekLog_t *log, const char *spec)
 {
     char **items = g_strsplit_set(spec, " \t\n", 0);
     for (int i = 0; items[i]; i++) {
@@ -2439,15 +2441,15 @@ LOCAL void zeeklog_apply_spec(ZeekLog_t *log, const char *spec)
             continue;
         char *eq = strchr(items[i], '=');
         if (!eq)
-            CONFIGEXIT("zeeklog %s.log: bad column spec '%s'", log->path, items[i]);
+            CONFIGEXIT("nsmlog %s.log: bad column spec '%s'", log->path, items[i]);
         *eq = 0;
-        if (!zeeklog_column_set(log, items[i], eq + 1))
-            CONFIGEXIT("zeeklog %s.log: bad column spec '%s=%s'", log->path, items[i], eq + 1);
+        if (!nsmlog_column_set(log, items[i], eq + 1))
+            CONFIGEXIT("nsmlog %s.log: bad column spec '%s=%s'", log->path, items[i], eq + 1);
     }
     g_strfreev(items);
 }
 /******************************************************************************/
-LOCAL void zeeklog_set_protocols(ZeekLog_t *log, const char *protocols)
+LOCAL void nsmlog_set_protocols(ZeekLog_t *log, const char *protocols)
 {
     g_strfreev(log->protocols);
     log->protocols = NULL;
@@ -2460,21 +2462,21 @@ LOCAL void zeeklog_set_protocols(ZeekLog_t *log, const char *protocols)
     }
 }
 /******************************************************************************/
-LOCAL ZeekLog_t *zeeklog_log_find(const char *path)
+LOCAL ZeekLog_t *nsmlog_log_find(const char *path)
 {
-    for (guint i = 0; i < zeekLogs->len; i++) {
-        ZeekLog_t *log = g_ptr_array_index(zeekLogs, i);
+    for (guint i = 0; i < nsmLogs->len; i++) {
+        ZeekLog_t *log = g_ptr_array_index(nsmLogs, i);
         if (strcmp(log->path, path) == 0)
             return log;
     }
     return NULL;
 }
 /******************************************************************************/
-LOCAL ZeekLog_t *zeeklog_log_create(const char *path, const ZeekBuiltin_t *builtin)
+LOCAL ZeekLog_t *nsmlog_log_create(const char *path, const ZeekBuiltin_t *builtin)
 {
     ZeekLog_t *log = ARKIME_TYPE_ALLOC0(ZeekLog_t);
     log->path     = g_strdup(path);
-    log->filename = g_strdup_printf("%s/%s.log", zeekLogDir, path);
+    log->filename = g_strdup_printf("%s/%s.log", nsmLogDir, path);
     log->columns  = g_ptr_array_new();
     log->enabled  = TRUE;
     log->builtin  = builtin != NULL;
@@ -2482,14 +2484,14 @@ LOCAL ZeekLog_t *zeeklog_log_create(const char *path, const ZeekBuiltin_t *built
 
     if (builtin) {
         log->iter = builtin->iter;
-        zeeklog_set_protocols(log, builtin->protocols);
-        zeeklog_apply_spec(log, builtin->spec);
+        nsmlog_set_protocols(log, builtin->protocols);
+        nsmlog_apply_spec(log, builtin->spec);
     }
-    g_ptr_array_add(zeekLogs, log);
+    g_ptr_array_add(nsmLogs, log);
     return log;
 }
 /******************************************************************************/
-LOCAL void zeeklog_filter_columns(ZeekLog_t *log, const char *list, gboolean include)
+LOCAL void nsmlog_filter_columns(ZeekLog_t *log, const char *list, gboolean include)
 {
     char **names = g_strsplit_set(list, ", ", 0);
     GPtrArray *keep = g_ptr_array_new();
@@ -2500,14 +2502,14 @@ LOCAL void zeeklog_filter_columns(ZeekLog_t *log, const char *list, gboolean inc
             if (!*names[i])
                 continue;
             guint         index;
-            ZeekColumn_t *col = zeeklog_column_find(log, names[i], &index);
+            ZeekColumn_t *col = nsmlog_column_find(log, names[i], &index);
             if (!col)
-                CONFIGEXIT("zeeklog %s.log include: unknown column '%s'", log->path, names[i]);
+                CONFIGEXIT("nsmlog %s.log include: unknown column '%s'", log->path, names[i]);
             g_ptr_array_add(keep, col);
             g_ptr_array_remove_index(log->columns, index);
         }
         for (guint i = 0; i < log->columns->len; i++) {
-            zeeklog_column_free(g_ptr_array_index(log->columns, i));
+            nsmlog_column_free(g_ptr_array_index(log->columns, i));
         }
     } else {
         for (guint i = 0; i < log->columns->len; i++) {
@@ -2517,7 +2519,7 @@ LOCAL void zeeklog_filter_columns(ZeekLog_t *log, const char *list, gboolean inc
                 drop = strcmp(g_strstrip(names[n]), col->name) == 0;
             }
             if (drop)
-                zeeklog_column_free(col);
+                nsmlog_column_free(col);
             else
                 g_ptr_array_add(keep, col);
         }
@@ -2527,7 +2529,7 @@ LOCAL void zeeklog_filter_columns(ZeekLog_t *log, const char *list, gboolean inc
     g_strfreev(names);
 }
 /******************************************************************************/
-LOCAL void zeeklog_apply_section(ZeekLog_t *log, const char *section)
+LOCAL void nsmlog_apply_section(ZeekLog_t *log, const char *section)
 {
     gsize   keysLen = 0;
     gchar **keys = arkime_config_section_keys(NULL, section, &keysLen);
@@ -2543,7 +2545,7 @@ LOCAL void zeeklog_apply_section(ZeekLog_t *log, const char *section)
         if (strcmp(keys[k], "enabled") == 0) {
             log->enabled = strcasecmp(value, "false") != 0 && strcmp(value, "0") != 0;
         } else if (strcmp(keys[k], "protocols") == 0) {
-            zeeklog_set_protocols(log, value);
+            nsmlog_set_protocols(log, value);
         } else if (strcmp(keys[k], "iterate") == 0) {
             if (strcmp(value, "session") == 0)
                 log->iter = ZITER_SESSION;
@@ -2556,10 +2558,10 @@ LOCAL void zeeklog_apply_section(ZeekLog_t *log, const char *section)
             else
                 CONFIGEXIT("[%s] iterate must be session, dns, cert or file", section);
         } else if (strcmp(keys[k], "include") == 0) {
-            zeeklog_filter_columns(log, value, TRUE);
+            nsmlog_filter_columns(log, value, TRUE);
         } else if (strcmp(keys[k], "exclude") == 0) {
-            zeeklog_filter_columns(log, value, FALSE);
-        } else if (!zeeklog_column_set(log, keys[k], value)) {
+            nsmlog_filter_columns(log, value, FALSE);
+        } else if (!nsmlog_column_set(log, keys[k], value)) {
             CONFIGEXIT("[%s] bad column spec '%s=%s'", section, keys[k], value);
         }
         g_free(value);
@@ -2567,11 +2569,11 @@ LOCAL void zeeklog_apply_section(ZeekLog_t *log, const char *section)
     g_strfreev(keys);
 }
 /******************************************************************************/
-LOCAL void zeeklog_dump_schema()
+LOCAL void nsmlog_dump_schema()
 {
-    for (guint l = 0; l < zeekLogs->len; l++) {
-        ZeekLog_t *log = g_ptr_array_index(zeekLogs, l);
-        LOG("zeeklog %s.log enabled=%d iterate=%d", log->path, log->enabled, log->iter);
+    for (guint l = 0; l < nsmLogs->len; l++) {
+        ZeekLog_t *log = g_ptr_array_index(nsmLogs, l);
+        LOG("nsmlog %s.log enabled=%d iterate=%d", log->path, log->enabled, log->iter);
         for (guint i = 0; i < log->columns->len; i++) {
             ZeekColumn_t *col = g_ptr_array_index(log->columns, i);
             LOG("    %-28s %-18s %s", col->name, col->typeName, col->spec);
@@ -2581,23 +2583,23 @@ LOCAL void zeeklog_dump_schema()
 /******************************************************************************/
 void arkime_plugin_init()
 {
-    arkime_plugins_register("zeeklog", FALSE);
+    arkime_plugins_register("nsmlog", FALSE);
 
-    zeekLogs = g_ptr_array_new();
+    nsmLogs = g_ptr_array_new();
 
-    zeekLogDir = arkime_config_str(NULL, "zeekLogDir", ".");
-    if (g_mkdir_with_parents(zeekLogDir, 0755) != 0)
-        CONFIGEXIT("zeekLogDir %s couldn't be created: %s", zeekLogDir, strerror(errno));
+    nsmLogDir = arkime_config_str(NULL, "nsmLogDir", ".");
+    if (g_mkdir_with_parents(nsmLogDir, 0755) != 0)
+        CONFIGEXIT("nsmLogDir %s couldn't be created: %s", nsmLogDir, strerror(errno));
 
-    char *format = arkime_config_str(NULL, "zeekLogFormat", "ascii");
+    char *format = arkime_config_str(NULL, "nsmLogFormat", "ascii");
     if (strcasecmp(format, "json") == 0)
         zeekJson = TRUE;
     else if (strcasecmp(format, "ascii") != 0)
-        CONFIGEXIT("zeekLogFormat must be ascii or json");
+        CONFIGEXIT("nsmLogFormat must be ascii or json");
     g_free(format);
 
-    zeekUtf8 = arkime_config_boolean(NULL, "zeekLogUtf8", TRUE);
-    zeekRotateSeconds = arkime_config_int(NULL, "zeekLogRotateSeconds", 0, 0, 0x7fffffff);
+    zeekUtf8 = arkime_config_boolean(NULL, "nsmLogUtf8", TRUE);
+    zeekRotateSeconds = arkime_config_int(NULL, "nsmLogRotateSeconds", 0, 0, 0x7fffffff);
 
     confirmedField       = arkime_field_by_exp("protocols.confirmed");
     protocolField        = arkime_field_by_exp("protocols");
@@ -2639,38 +2641,38 @@ void arkime_plugin_init()
         fs->filenamePos = fs->filename ? arkime_field_by_exp_ignore_error(fs->filename) : -1;
     }
 
-    char **names = arkime_config_str_list(NULL, "zeekLogs", "*");
+    char **names = arkime_config_str_list(NULL, "nsmLogs", "*");
     for (int i = 0; names[i]; i++) {
         g_strstrip(names[i]);
         if (!*names[i])
             continue;
         if (strcmp(names[i], "*") == 0) {
             for (int b = 0; b < ARRAY_LEN(zeekBuiltins); b++) {
-                if (!zeeklog_log_find(zeekBuiltins[b].path))
-                    zeeklog_log_create(zeekBuiltins[b].path, &zeekBuiltins[b]);
+                if (!nsmlog_log_find(zeekBuiltins[b].path))
+                    nsmlog_log_create(zeekBuiltins[b].path, &zeekBuiltins[b]);
             }
             continue;
         }
-        if (zeeklog_log_find(names[i]))
+        if (nsmlog_log_find(names[i]))
             continue;
         const ZeekBuiltin_t *builtin = NULL;
         for (int b = 0; b < ARRAY_LEN(zeekBuiltins); b++) {
             if (strcmp(zeekBuiltins[b].path, names[i]) == 0)
                 builtin = &zeekBuiltins[b];
         }
-        zeeklog_log_create(names[i], builtin);
+        nsmlog_log_create(names[i], builtin);
     }
     g_strfreev(names);
 
-    for (guint l = 0; l < zeekLogs->len; l++) {
-        ZeekLog_t *log = g_ptr_array_index(zeekLogs, l);
-        char *section = g_strdup_printf("zeeklog-%s", log->path);
-        zeeklog_apply_section(log, section);
+    for (guint l = 0; l < nsmLogs->len; l++) {
+        ZeekLog_t *log = g_ptr_array_index(nsmLogs, l);
+        char *section = g_strdup_printf("nsmlog-%s", log->path);
+        nsmlog_apply_section(log, section);
         g_free(section);
         if (log->columns->len == 0)
-            CONFIGEXIT("zeeklog %s.log has no columns, define them in a [zeeklog-%s] section", log->path, log->path);
+            CONFIGEXIT("nsmlog %s.log has no columns, define them in a [nsmlog-%s] section", log->path, log->path);
         if (!log->builtin && !log->protocols)
-            LOG("WARNING - zeeklog %s.log has no protocols setting, every session will be logged", log->path);
+            LOG("WARNING - nsmlog %s.log has no protocols setting, every session will be logged", log->path);
     }
 
     for (int t = 0; t < config.packetThreads; t++) {
@@ -2678,19 +2680,19 @@ void arkime_plugin_init()
     }
 
     if (config.debug)
-        zeeklog_dump_schema();
+        nsmlog_dump_schema();
 
-    arkime_parsers_add_named_func2("arkime_session_save", zeeklog_session_save, NULL);
-    arkime_plugins_set_cb("zeeklog",
+    arkime_parsers_add_named_func2("arkime_session_save", nsmlog_session_save, NULL);
+    arkime_plugins_set_cb("nsmlog",
                           NULL,
                           NULL,
                           NULL,
                           NULL,
                           NULL,
                           NULL,
-                          zeeklog_plugin_exit,
+                          nsmlog_plugin_exit,
                           NULL
                          );
 
-    g_timeout_add_seconds(1, zeeklog_timer, 0);
+    g_timeout_add_seconds(1, nsmlog_timer, 0);
 }

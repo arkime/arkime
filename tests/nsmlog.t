@@ -1,16 +1,16 @@
-# Test the zeeklog plugin writes Zeek style logs, runs capture in --tests mode
+# Test the nsmlog plugin writes Zeek-formatted logs, runs capture in --tests mode
 # so no Elasticsearch is needed
 use Test::More tests => 62;
 use Cwd qw(getcwd);
 use File::Path qw(make_path remove_tree);
 use strict;
 
-my $dir = "/tmp/arkime-zeeklog-" . int(rand() * 1000000);
+my $dir = "/tmp/arkime-nsmlog-" . int(rand() * 1000000);
 make_path($dir);
 
 sub runCapture {
     my ($pcap, @extra) = @_;
-    system("../capture/capture --tests -c config.test.ini -n test -r pcap/$pcap -o plugins=zeeklog.so -o zeekLogDir=$dir @extra > /dev/null 2>&1");
+    system("../capture/capture --tests -c config.test.ini -n test -r pcap/$pcap -o plugins=nsmlog.so -o nsmLogDir=$dir @extra > /dev/null 2>&1");
 }
 
 sub readLog {
@@ -86,9 +86,9 @@ open(my $cfg, ">", "$dir/config.ini");
 open(my $base, "<", "config.test.ini");
 print $cfg $_ while (<$base>);
 close($base);
-print $cfg "\n[zeeklog-conn]\nexclude=local_orig,local_resp,tunnel_parents\nnode=\@node\n\n[zeeklog-mylog]\nprotocols=dns\niterate=dns\nts=\@ts\nquery=\@dns.query\nproto=\@proto\n";
+print $cfg "\n[nsmlog-conn]\nexclude=local_orig,local_resp,tunnel_parents\nnode=\@node\n\n[nsmlog-mylog]\nprotocols=dns\niterate=dns\nts=\@ts\nquery=\@dns.query\nproto=\@proto\n";
 close($cfg);
-system("../capture/capture --tests -c $dir/config.ini -n test -r pcap/dns-mx.pcap -o plugins=zeeklog.so -o zeekLogDir=$dir -o zeekLogFormat=json -o 'zeekLogs=*;mylog' > /dev/null 2>&1");
+system("../capture/capture --tests -c $dir/config.ini -n test -r pcap/dns-mx.pcap -o plugins=nsmlog.so -o nsmLogDir=$dir -o nsmLogFormat=json -o 'nsmLogs=*;mylog' > /dev/null 2>&1");
 open(my $jfh, "<", "$dir/conn.log");
 my $jline = <$jfh>;
 close($jfh);
@@ -115,9 +115,9 @@ open($cfg, ">", "$dir/config.ini");
 open($base, "<", "config.test.ini");
 print $cfg $_ while (<$base>);
 close($base);
-print $cfg "\n[zeeklog-conn]\nservice=\@service.all\n";
+print $cfg "\n[nsmlog-conn]\nservice=\@service.all\n";
 close($cfg);
-system("../capture/capture --tests -c $dir/config.ini -n test -r pcap/arkime_detections_synthetic.pcap -o plugins=zeeklog.so -o zeekLogDir=$dir > /dev/null 2>&1");
+system("../capture/capture --tests -c $dir/config.ini -n test -r pcap/arkime_detections_synthetic.pcap -o plugins=nsmlog.so -o nsmLogDir=$dir > /dev/null 2>&1");
 $conn = readLog("conn.log");
 %services = map { (col($conn, $_, "id.orig_h") . ":" . col($conn, $_, "id.orig_p") => col($conn, $_, "service")) } @{$conn->{rows}};
 is_deeply([map { join(",", sort split(/,/, $_)) } @services{qw(198.51.100.7:40001 198.51.100.9:40003 198.51.100.9:40004 10.20.0.21:40018)}], ["smb", "smb", "rdp", "dce_rpc,smb,svcctl"], "\@service.all has every protocol with Zeek names, answered or not");
@@ -202,7 +202,7 @@ remove_tree($dir); make_path($dir);
 runCapture("ldap-and-search.pcap");
 like((colValues(readLog("ldap.log"), "argument"))[0], qr/^\(.*\)$/, "ldap argument has the filter");
 
-# scrubspi shortening a value zeeklog writes, zeeklog writes the string's length
+# scrubspi shortening a value nsmlog writes, nsmlog writes the string's length
 remove_tree($dir); make_path($dir);
 open($cfg, ">", "$dir/config.ini");
 open($base, "<", "config.test.ini");
@@ -212,7 +212,7 @@ while (my $line = <$base>) {
 }
 close($base);
 close($cfg);
-system("../capture/capture --tests -c $dir/config.ini -n test -r pcap/http-simple-get.pcap -o 'plugins=scrubspi.so;zeeklog.so' -o zeekLogDir=$dir > /dev/null 2>&1");
+system("../capture/capture --tests -c $dir/config.ini -n test -r pcap/http-simple-get.pcap -o 'plugins=scrubspi.so;nsmlog.so' -o nsmLogDir=$dir > /dev/null 2>&1");
 is((colValues(readLog("http.log"), "host"))[0], "h.com", "scrubspi shortened host written at its new length");
 
 remove_tree($dir);
