@@ -807,6 +807,7 @@ typedef struct arkime_sctp {
     uint32_t                 pendingInitTag; // tag in a restart INIT, used once the restart is seen to finish
     uint32_t                 pendingPeerTag; // tag the other side answered the restart INIT with in its INIT ACK
     uint8_t                  pendingDir;     // side that sent the restart INIT
+    uint16_t                 streamId;       // stream whose parsers are, or last were, in session->parserInfo
 } ArkimeSCTP_t;
 /******************************************************************************/
 /*

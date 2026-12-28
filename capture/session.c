@@ -949,6 +949,7 @@ void arkime_session_swap_sctp_parsers(ArkimeSession_t *session, ArkimeSctpStream
     FLIP_SWAP(ArkimeParserInfo_t *, session->parserInfo, stream->parserInfo);
     FLIP_SWAP(uint8_t, session->parserLen, stream->parserLen);
     FLIP_SWAP(uint8_t, session->parserNum, stream->parserNum);
+    session->sctpData.streamId = stream->id;
 }
 /******************************************************************************/
 LOCAL void arkime_session_save_parsers(ArkimeSession_t *session, int final)

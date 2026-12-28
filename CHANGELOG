@@ -74,6 +74,13 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4643 New modbus.address, modbus.value, dnp3.object and enip.cipStatus fields
   - #4643 New httpDecompressBodies setting, off by default since it uses more CPU, adds the hashes and type of gzip, deflate and zstd HTTP bodies after they are decompressed to http.md5, http.sha256 and http.bodymagic, httpMaxDecompressedSize sets the biggest one, default 64MB
   - #4643 nsmlog fills in more columns from the new fields
+  - #4652 (since rc3) nsmlog writes a http.log row for each request instead of one for the session, each with its own time, trans_depth and response, and fills in status_msg, info_msg, origin, proxied and the file ids and names. The uri has the query and the host has the port, like Zeek
+  - #4652 (since rc3) nsmlog writes a files.log row for each HTTP body with its own type and name, and only the hash of the decompressed body when it was compressed
+  - #4652 Lua, Python and C detections get the md5, sha256, bodymagic and filename of the body as new arguments at the end of the http.request.done and http.response.done events
+  - #4652 An HTTP/2 body whose stream ends with trailers, such as gRPC, gets its http.md5 and http.sha256
+  - #4652 http.bodymagic of an HTTP/2 body is from its start, not also from the start of each of its frames
+  - #4652 HTTP/2 CONNECT requests, and requests past the 16 streams followed at once, fire the http.request event, the latter are also in http.uri
+  - #4652 The num of the http.response events matches its request when the capture starts after a request was sent
   - #4643 Fix packets captured on a host with segmentation offload being dropped as corrupt, when their IP length is 0
   - #4643 Fix Wi-Fi QoS data frames, frames between access points and padded headers being ignored
   - #4643 Fix TLS sessions missing certificates or server fields when the server sends an alert first or splits its handshake across records, and a certificate that wasn't wholly captured no longer has a wrong hash
