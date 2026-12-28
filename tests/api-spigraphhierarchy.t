@@ -1,4 +1,4 @@
-use Test::More tests => 90;
+use Test::More tests => 100;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -151,6 +151,17 @@ my $nested = get("date=-1&exp=ip.protocol,ip.dst,port.dst&size=2&other=true");
 ok (otherOk($nested->{hierarchicalResults}, [2, 2, 2], 0), "nested pie: every level adds up with its Other");
 cmp_ok (scalar(grep { $_->{other} } map { @{$_->{children} || []} } @{$nested->{hierarchicalResults}->{children}}), '>', 0,
     "nested pie: Other below the first level");
+
+# three fields deep the first field's top values are searched for before what is under
+# them: the same as the top of a search for all of its values at once
+foreach my $exp ("ip.src,port.dst,ip.dst", "protocols,ip.src,port.dst") {
+    my $steps = get("date=-1&exp=$exp&size=3&other=true");
+    my @allKids = @{get("date=-1&exp=$exp&size=3&sizes=5000&other=true")->{hierarchicalResults}->{children}};
+    my @stepKids = @{$steps->{hierarchicalResults}->{children}};
+    ok ($stepKids[3]->{other}, "$exp: has an Other");
+    eq_or_diff ([@stepKids[0 .. 2]], [@allKids[0 .. 2]], "$exp: the top values match a search for every value");
+    is (topTotal($steps->{hierarchicalResults}), topTotal({children => \@allKids}), "$exp: Other holds the rest");
+}
 
 # no Other when the top values are every value, or when it isn't asked for
 is (countOther(get("date=-1&exp=node&size=10&other=true&expression=$files")->{hierarchicalResults}), 0, "no Other when nothing is left over");

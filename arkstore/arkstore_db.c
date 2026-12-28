@@ -987,19 +987,20 @@ LOCAL int trim_cmp(const void *a, const void *b)
     uint64_t x = ((const TrimSeg *)a)->used, y = ((const TrimSeg *)b)->used;
     return x < y ? -1 : x > y;
 }
-void arkstore_trim(ArkstoreDb *db)
+size_t arkstore_trim(ArkstoreDb *db)
 {
     size_t budget = arkstore_col_budget();
-    if (!budget || arkstore_col_bytes() <= budget) return;
+    if (!budget || arkstore_col_bytes() <= budget) return 0;
     // down to 3/4 of the budget, so the next searches don't each evict a little
-    arkstore_trim_to(db, budget / 4 * 3);
+    return arkstore_trim_to(db, budget / 4 * 3);
 }
-// Evicts the least recently used columns of the segments no search holds, down to target bytes
-void arkstore_trim_to(ArkstoreDb *db, size_t target)
+// Evicts the least recently used columns that no search is using, down to target bytes. Returns the bytes it freed
+size_t arkstore_trim_to(ArkstoreDb *db, size_t target)
 {
-    if (arkstore_col_bytes() <= target) return;
+    if (arkstore_col_bytes() <= target) return 0;
+    size_t freed = 0;
     static pthread_mutex_t trimLock = PTHREAD_MUTEX_INITIALIZER;
-    if (pthread_mutex_trylock(&trimLock) != 0) return;   // another search is already trimming
+    if (pthread_mutex_trylock(&trimLock) != 0) return 0;   // another search is already trimming
 
     GPtrArray *ixs = g_ptr_array_new();
     pthread_mutex_lock(&db->lock);
@@ -1034,14 +1035,23 @@ void arkstore_trim_to(ArkstoreDb *db, size_t target)
     }
     if (cands->len) qsort(cands->data, cands->len, sizeof(TrimSeg), trim_cmp);
 
+    const uint64_t before = arkstore_use_before();
     for (guint i = 0; i < cands->len && arkstore_col_bytes() > target; i++) {
         TrimSeg *t = &g_array_index(cands, TrimSeg, i);
-        // Under the index lock no search can take the segment, and with only the index's ref and ours none has it
+        // Under the index lock no search can take the segment, and with only the index's ref and ours none has it. When the
+        // others are all searches', the columns none of them has used can go. refs is read first: a search takes its ref
+        // before it is counted, and is no longer counted before it gives it back, so one that isn't a search's shows
         pthread_mutex_lock(&t->ix->lock);
         int live = 0;
         for (guint j = 0; j < t->ix->segs->len && !live; j++)
             live = g_ptr_array_index(t->ix->segs, j) == t->s;
-        if (live && __atomic_load_n(&t->s->refs, __ATOMIC_ACQUIRE) == 2) col_evict(t->s, &t->s->cols[t->col]);
+        const int refs = __atomic_load_n(&t->s->refs, __ATOMIC_SEQ_CST), searches = __atomic_load_n(&t->s->searches, __ATOMIC_SEQ_CST);
+        Col *c = &t->s->cols[t->col];
+        const size_t had = __atomic_load_n(&c->memBytes, __ATOMIC_RELAXED);
+        if (live && refs == 2) {
+            col_evict(t->s, c);
+            freed += had;
+        } else if (live && refs == 2 + searches && t->used < before && col_evict_unused(t->s, c, before)) freed += had;
         pthread_mutex_unlock(&t->ix->lock);
     }
     for (guint i = 0; i < held->len; i++)
@@ -1052,6 +1062,7 @@ void arkstore_trim_to(ArkstoreDb *db, size_t target)
         index_unref(g_ptr_array_index(ixs, i));
     g_ptr_array_free(ixs, TRUE);
     pthread_mutex_unlock(&trimLock);
+    return freed;
 }
 /******************************************************************************/
 LOCAL GPtrArray *list_index_names(ArkstoreDb *db);
@@ -1148,7 +1159,7 @@ void arkstore_col_report(ArkstoreDb *db, FILE *f, int top)
                 }
                 r->bytes += __atomic_load_n(&col->memBytes, __ATOMIC_RELAXED);
                 r->segs++;
-                if (col->loaded) r->codes += col->cRaw + col->vRaw + ((col->flags & CF_MULTI) ? 4 * ((size_t)s->rows + 1) : 0);
+                if (col->loaded) r->codes += col->cRaw + col->vRaw + col_offs_bytes(col, s->rows);
                 if (col->dictLoaded && col->type != T_KEYWORD && col->type != T_RAW) r->dict += col->dRaw;
             }
         }
@@ -1424,7 +1435,7 @@ LOCAL int buf_add_seg(Buf *b, Seg *s, uint32_t base, const uint32_t *rowMap, cha
         if (c->flags & CF_MULTI) {
             uint32_t most = 0;
             for (uint32_t r = 0; r < s->rows; r++)
-                if (c->offs[r + 1] - c->offs[r] > most) most = c->offs[r + 1] - c->offs[r];
+                if (col_cnt(c, r) > most) most = col_cnt(c, r);
             if (most > cap) {
                 cap = most;
                 codes = realloc(codes, sizeof(uint32_t) * cap);

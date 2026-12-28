@@ -2740,6 +2740,22 @@ class SessionAPIs {
   }
 
   // --------------------------------------------------------------------------
+  // Whether a field's values, as an aggregation answers them, can be searched
+  // for by name: a date's can't without its format
+  static #canNameValues (field) {
+    return !!field?.dbField && field.type !== 'seconds' && field.type !== 'date';
+  }
+
+  // Limit a search, and a terms aggregation of it, to these values of the
+  // aggregation's field. The filter leaves out the sessions without any of
+  // them, include the other values of the sessions that have several.
+  static #onlyValues (query, terms, values) {
+    query.query.bool.filter = [...[].concat(query.query.bool.filter ?? []), { terms: { [terms.field]: values } }];
+    terms.include = values;
+    terms.size = values.length;
+  }
+
+  // --------------------------------------------------------------------------
   /**
    * POST/GET - /api/spigraphhierarchy
    *
@@ -2846,7 +2862,37 @@ class SessionAPIs {
         options.cancelId = `${req.user.userId}::${req.query.cancelId}`;
       }
 
-      Db.searchSessions(indices, query, options, (err, result) => {
+      // Counting every value of the first field with its nested ones, to show
+      // only the top few, is most of a search three or more fields deep, so
+      // OpenSearch/Elasticsearch is asked for the first field's top values, then
+      // for what is under those. With two fields the extra search costs as much
+      // as it saves.
+      const search = async () => {
+        const firstField = query.aggregations.field?.terms.field;
+        if (unique || fields.length < 3 || !firstField || !Db.sessionsOnEs() || !SessionAPIs.#canNameValues(fields[0])) {
+          return Db.searchSessions(indices, query, options);
+        }
+        const first = await Db.searchSessions(indices, { ...query, aggregations: { field: { terms: query.aggregations.field.terms } } }, options);
+        const topValues = first.aggregations?.field;
+        // a multi viewer merges more values than were asked for
+        cutToSize(topValues, levelSizes[0]);
+        // no values, or all of them are shown
+        if (!topValues?.buckets?.length) { return first; }
+        if (!(topValues.sum_other_doc_count > 0)) { return Db.searchSessions(indices, query, options); }
+
+        const nested = structuredClone(query);
+        SessionAPIs.#onlyValues(nested, nested.aggregations.field.terms, topValues.buckets.map(b => b.key));
+        const result = await Db.searchSessions(indices, nested, options);
+        const agg = result.aggregations?.field;
+        if (agg) {
+          // the rest: what the first search left out, less what its counts missed of the top values
+          const sessions = (buckets) => buckets.reduce((sum, b) => sum + b.doc_count, 0);
+          agg.sum_other_doc_count = Math.max(0, topValues.sum_other_doc_count + sessions(topValues.buckets) - sessions(agg.buckets));
+        }
+        return result;
+      };
+
+      const answer = (err, result) => {
         if (err) {
           console.log(`ERROR - ${req.method} /api/spigraphhierarchy`, util.inspect(err, false, 50));
           const info = ViewerUtils.errorInfo(err);
@@ -2942,7 +2988,8 @@ class SessionAPIs {
           tableResults,
           hierarchicalResults
         });
-      });
+      };
+      search().then(result => answer(null, result), err => answer(err));
     });
   }
 
@@ -4422,6 +4469,9 @@ class SessionAPIs {
       cvLastMax: { max: { field: 'lastPacket' } }
     };
     async function searchPairLevels (indices, options, wquery, spec, widgetAggs, termsOrder) {
+      if (Db.sessionsInSteps() && [spec.field, spec.pairField].every(exp => SessionAPIs.#canNameValues(fieldsMap[exp]))) {
+        return searchPairsInSteps(indices, options, wquery, spec, widgetAggs, termsOrder);
+      }
       const rank = (bucket) => (spec.sortExp ? bucketMetrics(bucket, spec)[spec.sortExp] : bucket.doc_count);
       const maxFirst = Math.floor(IP_DST_PORT_MAX_PAIRS / spec.length);
       const sizes = [...new Set([spec.length * 3, Math.min(spec.length * 12, maxFirst)])];
@@ -4440,6 +4490,72 @@ class SessionAPIs {
         if (complete) { break; }
       }
       return answer;
+    }
+
+    // The same pairs, asking for less at a time: the field's top values alone
+    // (12 for every pair wanted), the pairs of the first of those (3 for every
+    // pair wanted), then the pairs of the others that have as much as the last
+    // pair found. On OpenSearch/Elasticsearch the sums of every pair, to show
+    // only a few, are most of the time, so there they are searched for at the
+    // end, for just the pairs shown.
+    async function searchPairsInSteps (indices, options, wquery, spec, widgetAggs, termsOrder) {
+      const [field, pairField] = [spec.dbField, spec.pairDbField];
+      const rank = (bucket) => (spec.sortExp ? bucketMetrics(bucket, spec)[spec.sortExp] : bucket.doc_count);
+      const firstSize = spec.length * 3;
+      const maxSize = Math.max(firstSize, Math.min(spec.length * 12, Math.floor(IP_DST_PORT_MAX_PAIRS / spec.length)));
+      const sortAggs = spec.sortAggKey ? { [spec.sortAggKey]: widgetAggs[spec.sortAggKey] } : {};
+      const allAggs = { ...widgetAggs, ...PAIR_AGGS };
+      // the pairs shown are searched as their first values by their second ones
+      const sumsLast = Db.sessionsOnEs() && spec.length * spec.length <= IP_DST_PORT_MAX_PAIRS && Object.keys(allAggs).length > Object.keys(sortAggs).length;
+
+      const topValues = await Db.searchSessions(indices, {
+        ...wquery, aggregations: { ips: { terms: { field, size: maxSize, order: termsOrder }, aggs: sortAggs } }
+      }, { ...options });
+      const topAgg = topValues.aggregations?.ips;
+      const values = (topAgg?.buckets ?? []).slice(0, maxSize);
+      const more = (topAgg?.sum_other_doc_count ?? 0) > 0 || (topAgg?.buckets?.length ?? 0) > maxSize;
+      if (!values.length) { return { ...topValues, aggregations: { [spec.aggName]: { buckets: [] } } }; }
+
+      const pairsOf = async (some) => {
+        const search = structuredClone({
+          ...wquery,
+          aggregations: {
+            ips: {
+              terms: { field, size: some.length, order: termsOrder },
+              aggs: { ...sortAggs, port: { terms: { field: pairField, size: spec.length, order: termsOrder }, aggs: sumsLast ? sortAggs : allAggs } }
+            }
+          }
+        });
+        if (more || some.length < values.length) { SessionAPIs.#onlyValues(search, search.aggregations.ips.terms, some.map(b => b.key)); }
+        return (await Db.searchSessions(indices, search, { ...options })).aggregations?.ips?.buckets ?? [];
+      };
+
+      const found = await pairsOf(values.slice(0, firstSize));
+      let { buckets } = ViewerUtils.ipPortPairs(found, found.length, spec.length, rank);
+      const least = () => (buckets.length === spec.length ? rank(buckets[buckets.length - 1]) : -Infinity);
+      const others = values.slice(firstSize).filter(b => rank(b) >= least());
+      if (others.length) {
+        found.push(...await pairsOf(others));
+        buckets = ViewerUtils.ipPortPairs(found, found.length, spec.length, rank).buckets;
+      }
+
+      if (sumsLast && buckets.length) {
+        const sums = structuredClone({
+          ...wquery,
+          aggregations: { ips: { terms: { field }, aggs: { port: { terms: { field: pairField }, aggs: allAggs } } } }
+        });
+        const { ips } = sums.aggregations;
+        SessionAPIs.#onlyValues(sums, ips.terms, [...new Set(buckets.map(b => b.pair[0]))]);
+        SessionAPIs.#onlyValues(sums, ips.aggs.port.terms, [...new Set(buckets.map(b => b.pair[1]))]);
+        const answer = await Db.searchSessions(indices, sums, { ...options });
+        const byPair = new Map();
+        for (const ip of answer.aggregations?.ips?.buckets ?? []) {
+          for (const port of ip.port?.buckets ?? []) { byPair.set(`${ip.key}_${port.key}`, port); }
+        }
+        buckets = buckets.map(b => ({ ...b, ...byPair.get(b.key), key: b.key }))
+          .sort((a, b) => (rank(b) - rank(a)) || (a.key < b.key ? -1 : (a.key > b.key ? 1 : 0)));
+      }
+      return { ...topValues, aggregations: { [spec.aggName]: { buckets } } };
     }
 
     // A bottom N (fewest sessions, or least of a metric: the fewest distinct

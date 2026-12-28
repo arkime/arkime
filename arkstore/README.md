@@ -105,10 +105,12 @@ The viewer's settings:
 | Filters | 1/16 | Each segment's matching rows for recent query terms |
 
 One aggregation takes at most a quarter of the segments' share, so a list of millions of ip:ports or uris doesn't push out
-every other widget's.
+every other widget's. For the segments over a day old only the top 16,384 or so values of such a list are kept, and a
+search that can't be sure of its top values from those is worked out from all of them.
 
-Searches run together while the columns they read fit in the columns' share, and the others wait their turn. One that
-reads more than that runs alone and lets each segment's columns go as it finishes with it.
+Searches run together while the columns they read fit in the columns' share, and the others wait their turn. Columns no
+running search is using are dropped first to make room. One that reads more than that runs alone and lets each segment's
+columns go as it finishes with it.
 
 It isn't a limit on the viewer's memory, searches use more while they run. Each viewer, multies included, has its own
 caches. With glibc, arkstore sets malloc's `MALLOC_ARENA_MAX` to 2 and `MALLOC_MMAP_THRESHOLD_` and

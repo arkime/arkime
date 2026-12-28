@@ -1,4 +1,4 @@
-use Test::More tests => 281;
+use Test::More tests => 287;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -356,6 +356,18 @@ my $top = $pChunk->{data}->[0];
 my $pairSessions = viewerGet("/sessions.json?date=-1&length=1&expression=" . uri_escape("ip.src == $top->{item} && ip.dst == $top->{pair}"));
 is($pairSessions->{recordsFiltered}, $top->{sessions}, "the top pair's session count matches a search for it");
 like(getChunk($chunks, 'wPairBad')->{error}, qr/ranks its pairs/, "a pair widget can't rank bottom first");
+
+# the pairs' sums are searched last, for just the ones shown (past 109 pairs with
+# them all): the same pairs and traffic either way, by sessions and by bytes
+foreach my $metric ('sessions', 'bytes') {
+    my @pairSpec = (field => 'ip.src', pair => 'ip.dst', metricType => $metric, metrics => ['sessions', 'bytes', 'packets'], sortMetric => $metric);
+    my $body = to_json({ widgets => [ { id => 'wPairFew', length => 10, @pairSpec }, { id => 'wPairMany', length => 120, @pairSpec } ] });
+    my $few = viewerPost("/api/sessions/summary?date=-1", $body);
+    my $many = getChunk($few, 'wPairMany')->{data};
+    is(scalar @{$many}, 120, "pairs by $metric: 120 of them");
+    eq_or_diff(getChunk($few, 'wPairFew')->{data}, [@{$many}[0 .. 9]], "pairs by $metric: the first 10 match");
+    eq_or_diff(getChunk(multiPost("/api/sessions/summary?date=-1", $body), 'wPairFew')->{data}, [@{$many}[0 .. 9]], "pairs by $metric: the multi viewer has the same");
+}
 
 # Bottom-N by metric - order=asc ranks ascending by the sort metric
 $chunks = postSummary("/api/sessions/summary?date=-1", {

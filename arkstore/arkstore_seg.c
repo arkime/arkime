@@ -17,10 +17,53 @@ static size_t colBytes;      // every segment's memBytes
 static size_t colBudget;     // 0 no limit
 static uint64_t useTick;
 static uint64_t colLoads, colEvictions;
-uint64_t arkstore_col_tick(int advance)
+// The running searches' numbers. A search marks a column with the newest number, which is its own or higher, each time before
+// it uses it (col_use), so a column whose mark is lower than every running search's number is in use by none of them, though
+// they hold its segment. One that starts later gets a higher number and finds the column loaded or loads it.
+static pthread_mutex_t useLock = PTHREAD_MUTEX_INITIALIZER;
+static uint64_t       *useNow;
+static int             useN, useRoom;
+uint64_t arkstore_use_begin(void)
 {
-    if (advance) return __atomic_add_fetch(&useTick, 1, __ATOMIC_RELAXED);
-    return __atomic_load_n(&useTick, __ATOMIC_RELAXED);
+    pthread_mutex_lock(&useLock);
+    if (useN == useRoom) useNow = realloc(useNow, sizeof(uint64_t) * (useRoom = useRoom ? useRoom * 2 : 16));
+    const uint64_t n = __atomic_add_fetch(&useTick, 1, __ATOMIC_SEQ_CST);
+    useNow[useN++] = n;
+    pthread_mutex_unlock(&useLock);
+    return n;
+}
+void arkstore_use_end(uint64_t n)
+{
+    pthread_mutex_lock(&useLock);
+    for (int i = 0; i < useN; i++) {
+        if (useNow[i] != n) continue;
+        useNow[i] = useNow[--useN];
+        break;
+    }
+    pthread_mutex_unlock(&useLock);
+}
+// The lowest running search's number, or the next one's
+uint64_t arkstore_use_before(void)
+{
+    pthread_mutex_lock(&useLock);
+    uint64_t n = __atomic_load_n(&useTick, __ATOMIC_SEQ_CST) + 1;
+    for (int i = 0; i < useN; i++)
+        if (useNow[i] < n) n = useNow[i];
+    pthread_mutex_unlock(&useLock);
+    return n;
+}
+void col_use(Col *c)
+{
+    const uint64_t n = __atomic_load_n(&useTick, __ATOMIC_SEQ_CST);
+    uint64_t was = __atomic_load_n(&c->lastUsed, __ATOMIC_SEQ_CST);
+    // only up: a slow thread of an older search would take a newer one's mark away
+    while (was < n && !__atomic_compare_exchange_n(&c->lastUsed, &was, n, 1, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST));
+}
+// Marks it, then whether what's flagged is loaded and stays: either this sees evicting or col_evict_unused sees the mark
+LOCAL int col_have(Col *c, volatile int *flag)
+{
+    col_use(c);
+    return !__atomic_load_n(&c->evicting, __ATOMIC_SEQ_CST) && __atomic_load_n(flag, __ATOMIC_ACQUIRE);
 }
 size_t arkstore_col_bytes(void)
 {
@@ -390,11 +433,11 @@ LOCAL void col_drop(Col *c)
     }
     free(c->blocks);
     free(c->docCounts);
-    c->docCounts = NULL;
+    __atomic_store_n(&c->docCounts, NULL, __ATOMIC_RELEASE);
     free(c->codeBits);
-    c->codeBits = NULL;
+    __atomic_store_n(&c->codeBits, NULL, __ATOMIC_RELEASE);
     free(c->all);
-    c->all = NULL;
+    __atomic_store_n(&c->all, NULL, __ATOMIC_RELEASE);
     c->codes = c->vals = NULL;
     c->offs = NULL;
     c->di = NULL;
@@ -402,7 +445,9 @@ LOCAL void col_drop(Col *c)
     c->dip = NULL;
     c->blocks = NULL;
     c->nblocks = 0;
-    c->loaded = c->dictLoaded = 0;
+    // a search about to look whether it's loaded reads these without the lock
+    __atomic_store_n(&c->loaded, 0, __ATOMIC_RELEASE);
+    __atomic_store_n(&c->dictLoaded, 0, __ATOMIC_RELEASE);
 }
 /******************************************************************************/
 const uint64_t *col_code_bits(Seg *s, Col *c)
@@ -422,8 +467,8 @@ const uint64_t *col_code_bits(Seg *s, Col *c)
                 if (v) cb[(v - 1) * nw + (r >> 6)] |= 1ULL << (r & 63);
             }
         } else {
-            for (uint32_t r = 0; r < s->rows; r++)
-                for (uint32_t i = c->offs[r]; i < c->offs[r + 1]; i++) {
+            for (uint32_t r = 0, i = 0; r < s->rows; r++)
+                for (uint32_t e = i + col_cnt(c, r); i < e; i++) {
                     uint32_t code = (uint32_t)bp_get(c->vals, c->w, i);
                     if (code < c->ndict) cb[(size_t)code * nw + (r >> 6)] |= 1ULL << (r & 63);
                 }
@@ -451,8 +496,14 @@ const uint32_t *col_doc_counts(Seg *s, Col *c)
         } else {
             // a doc counts once for a code it has more than once
             uint32_t *stamp = calloc(c->ndict, sizeof(uint32_t));
-            for (uint32_t r = 0; r < s->rows; r++) {
-                for (uint32_t i = c->offs[r]; i < c->offs[r + 1]; i++) {
+            for (uint32_t r = 0, i = 0; r < s->rows; r++) {
+                uint32_t n = col_cnt(c, r);
+                if (n == 1) {
+                    uint32_t code = (uint32_t)bp_get(c->vals, c->w, i++);
+                    if (code < c->ndict) dc[code]++;
+                    continue;
+                }
+                for (uint32_t e = i + n; i < e; i++) {
                     uint32_t code = (uint32_t)bp_get(c->vals, c->w, i);
                     if (code >= c->ndict || stamp[code] == r + 1) continue;
                     stamp[code] = r + 1;
@@ -468,16 +519,32 @@ const uint32_t *col_doc_counts(Seg *s, Col *c)
     return __atomic_load_n(&c->docCounts, __ATOMIC_ACQUIRE);
 }
 /******************************************************************************/
-// Frees every decompressed column, they load again on their next use. The caller makes sure no search has the segment.
-void col_evict(Seg *s, Col *c)
+// Under the segment's lock
+LOCAL void col_free(Seg *s, Col *c)
 {
-    pthread_mutex_lock(&s->lock);
     col_drop(c);
     size_t had = __atomic_exchange_n(&c->memBytes, 0, __ATOMIC_RELAXED);
     if (had) __atomic_add_fetch(&colEvictions, 1, __ATOMIC_RELAXED);
     __atomic_sub_fetch(&s->memBytes, had, __ATOMIC_RELAXED);
     __atomic_sub_fetch(&colBytes, had, __ATOMIC_RELAXED);
+}
+// Frees a decompressed column, it loads again on its next use. The caller makes sure no search has the segment.
+void col_evict(Seg *s, Col *c)
+{
+    pthread_mutex_lock(&s->lock);
+    col_free(s, c);
     pthread_mutex_unlock(&s->lock);
+}
+// The same when searches do have the segment, all of them numbered before or higher, unless one uses the column. 1 when freed
+int col_evict_unused(Seg *s, Col *c, uint64_t before)
+{
+    pthread_mutex_lock(&s->lock);
+    __atomic_store_n(&c->evicting, 1, __ATOMIC_SEQ_CST);
+    const int unused = __atomic_load_n(&c->lastUsed, __ATOMIC_SEQ_CST) < before;
+    if (unused) col_free(s, c);
+    __atomic_store_n(&c->evicting, 0, __ATOMIC_SEQ_CST);
+    pthread_mutex_unlock(&s->lock);
+    return unused;
 }
 /******************************************************************************/
 void seg_evict(Seg *s)
@@ -519,8 +586,7 @@ Col *seg_col(Seg *s, const char *name)
 /******************************************************************************/
 int seg_load_col(Seg *s, Col *c)
 {
-    __atomic_store_n(&c->lastUsed, arkstore_col_tick(0), __ATOMIC_RELAXED);
-    if (__atomic_load_n(&c->loaded, __ATOMIC_ACQUIRE)) return 1;
+    if (col_have(c, &c->loaded)) return 1;
     pthread_mutex_lock(&s->lock);
     if (!c->loaded) {
         // a damaged column isn't tried again, it reads as missing
@@ -529,15 +595,16 @@ int seg_load_col(Seg *s, Col *c)
         if (c->codes && (c->flags & CF_MULTI)) {
             c->vals = seg_inflate(s, c, c->vOff, c->vLen, c->vRaw);
             if (c->vals) {
-                c->offs = malloc(sizeof(uint32_t) * (s->rows + 1));
+                c->offs = malloc(col_offs_bytes(c, s->rows));
+                const uint32_t nb = col_blocks(c, s->rows), per = 1U << col_block_shift(c);
                 uint64_t pos = 0;
-                for (uint32_t r = 0; r < s->rows; r++) {
-                    c->offs[r] = pos;
-                    uint32_t cnt = bp_get(c->codes, c->wc, r);
-                    pos += cnt == CNT_MISSING ? 0 : cnt == CNT_SCALAR ? 1 : cnt - 2;
+                for (uint32_t b = 0; b < nb; b++) {
+                    c->offs[b] = pos;
+                    const uint32_t left = s->rows - b * per;
+                    pos += col_block_sum(c, b, left < per ? left : per);
                 }
-                c->offs[s->rows] = pos;
-                seg_mem(s, c, sizeof(uint32_t) * (s->rows + 1));
+                c->offs[nb] = pos;
+                seg_mem(s, c, col_offs_bytes(c, s->rows));
                 if (pos > c->nvals) {
                     if (!col_corrupt(s, c))
                         fprintf(stderr, "arkstore: %s column %s has more values than it holds, arkstoretool verify checks every segment\n", s->path, c->name);
@@ -545,15 +612,16 @@ int seg_load_col(Seg *s, Col *c)
             }
         }
         // every code names a dictionary entry, a damaged footer's ndict would otherwise read and write past it
-        if (c->codes && (!(c->flags & CF_MULTI) || c->vals) && !c->corrupt) {
+        if (c->codes && (!(c->flags & CF_MULTI) || c->vals) && !c->corrupt && !c->checked) {
             int over = 0;
             if (c->flags & CF_MULTI) {
-                for (uint64_t i = 0; i < c->offs[s->rows] && !over; i++)
+                for (uint64_t i = 0, n = c->offs[col_blocks(c, s->rows)]; i < n && !over; i++)
                     over = bp_get(c->vals, c->w, i) >= c->ndict;
             } else {
                 for (uint32_t r = 0; r < s->rows && !over; r++)
                     over = bp_get(c->codes, c->w, r) > c->ndict;
             }
+            c->checked = !over;
             if (over && !col_corrupt(s, c))
                 fprintf(stderr, "arkstore: %s column %s has codes past its dictionary, arkstoretool verify checks every segment\n", s->path, c->name);
         }
@@ -563,7 +631,7 @@ int seg_load_col(Seg *s, Col *c)
             // give back whatever part did load, the dictionary is apart
             if (c->codes) seg_mem(s, c, -(ssize_t)c->cRaw);
             if (c->vals) seg_mem(s, c, -(ssize_t)c->vRaw);
-            if (c->offs) seg_mem(s, c, -(ssize_t)(sizeof(uint32_t) * (s->rows + 1)));
+            if (c->offs) seg_mem(s, c, -(ssize_t)col_offs_bytes(c, s->rows));
             free(c->codes);
             free(c->vals);
             free(c->offs);
@@ -577,8 +645,7 @@ int seg_load_col(Seg *s, Col *c)
 /******************************************************************************/
 int seg_load_dict(Seg *s, Col *c)
 {
-    __atomic_store_n(&c->lastUsed, arkstore_col_tick(0), __ATOMIC_RELAXED);
-    if (__atomic_load_n(&c->dictLoaded, __ATOMIC_ACQUIRE)) return 1;
+    if (col_have(c, &c->dictLoaded)) return 1;
     pthread_mutex_lock(&s->lock);
     if (!c->dictLoaded) {
         int ok = 1;
@@ -807,7 +874,9 @@ uint32_t col_row(Col *c, uint32_t row, uint32_t *codes, uint32_t max, int *isArr
     uint32_t cnt = bp_get(c->codes, c->wc, row);
     *present = cnt != CNT_MISSING;
     *isArray = cnt >= 2;
-    uint32_t start = c->offs[row], n = c->offs[row + 1] - start;
+    uint32_t n = cnt_vals(cnt);
+    if (!n) return 0;
+    uint32_t start = col_off(c, row);
     if (n > max) n = max;
     for (uint32_t i = 0; i < n; i++)
         codes[i] = bp_get(c->vals, c->w, start + i);

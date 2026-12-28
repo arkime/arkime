@@ -143,7 +143,8 @@ typedef struct {
     volatile int sortDesc;      // 0 not known yet, 1 a single valued column whose codes never go up row to row, 2 not
     uint64_t *codes;
     uint64_t *vals;
-    uint32_t *offs;               // MULTI, rows + 1
+    uint32_t *offs;               // MULTI, where the values of the first of each 16 or 32 rows start, and the end: see col_off
+    int       checked;            // its codes were all in the dictionary when it was first loaded, the file never changes
     int64_t  *di;
     double   *dd;
     uint8_t  *dip;                // ndict * 16
@@ -153,7 +154,8 @@ typedef struct {
     uint64_t *codeBits;           // a low cardinality column's rows of each code, nwords(rows) words a code
     struct ColAll *all;           // a numeric column's sum, min, max and count over every row, made on first use
     size_t    memBytes;           // decompressed bytes held, counted in the column budget
-    uint64_t  lastUsed;           // arkstore_col_tick() when a search last loaded or used it
+    uint64_t  lastUsed;           // the newest search's number when one last loaded or used it, see col_use. Never goes down
+    int       evicting;           // col_evict_unused is deciding
 } Col;
 
 typedef struct Seg {
@@ -168,6 +170,7 @@ typedef struct Seg {
     GHashTable     *colByName;
     pthread_mutex_t lock;
     int             refs;
+    int             searches;    // how many of refs are searches', which are numbered: arkstore_use_begin
     size_t          memBytes;    // decompressed columns, counted in arkstore_col_bytes
     int64_t         lastUsed;    // ms, when a search last took it, for evicting the least recently used
     int             idCol;       // index of _id, -1 if none
@@ -192,6 +195,63 @@ static inline int bits_for(uint64_t n)
     int b = 0;
     while (n) { b++; n >>= 1; }
     return b;
+}
+
+// Without a popcount instruction in the build's target the compiler's own is a call
+static inline uint32_t ark_popcount(uint64_t x)
+{
+#if defined(__POPCNT__) || defined(__aarch64__)
+    return __builtin_popcountll(x);
+#else
+    x -= (x >> 1) & 0x5555555555555555ULL;
+    x = (x & 0x3333333333333333ULL) + ((x >> 2) & 0x3333333333333333ULL);
+    x = (x + (x >> 4)) & 0x0f0f0f0f0f0f0f0fULL;
+    return (x * 0x0101010101010101ULL) >> 56;
+#endif
+}
+
+// Where a MULTI column's rows have their values. A uint32 a row is 15 times the rest of a column few sessions have, so only
+// a block of rows' start is kept, and the counts before a row in its block are added up. A block's counts fit a word up to
+// 4 bits each, as nearly every column's do.
+static inline uint32_t cnt_vals(uint32_t cnt) { return cnt < 2 ? cnt : cnt - 2; }
+static inline int      col_block_shift(const Col *c) { return c->wc <= 2 ? 5 : 4; }
+static inline uint32_t col_blocks(const Col *c, uint32_t rows) { return (rows + (1U << col_block_shift(c)) - 1) >> col_block_shift(c); }
+static inline size_t   col_offs_bytes(const Col *c, uint32_t rows) { return (c->flags & CF_MULTI) ? sizeof(uint32_t) * ((size_t)col_blocks(c, rows) + 1) : 0; }
+static inline uint32_t col_cnt(const Col *c, uint32_t r) { return cnt_vals((uint32_t)bp_get(c->codes, c->wc, r)); }
+// The values of the first n rows of block b
+static inline uint64_t col_block_sum(const Col *c, uint32_t b, uint32_t n)
+{
+    const int wc = c->wc;
+    if (!n || !wc) return 0;
+    if (wc > 4) {
+        uint64_t sum = 0;
+        for (uint32_t r = b << 4, e = r + n; r < e; r++) sum += col_cnt(c, r);
+        return sum;
+    }
+    uint64_t x = bp_get(c->codes, wc << col_block_shift(c), b);
+    if (n * wc < 64) x &= (1ULL << (n * wc)) - 1;
+    switch (wc) {
+    case 1: return ark_popcount(x);
+    case 2: return ark_popcount(x & 0x5555555555555555ULL);     // 1 and 3 are one value
+    case 3: {
+        // the low bit is a value, the high one 2 more, and 2 more again with the middle one
+        const uint64_t m = 0x249249249249ULL, hi = (x >> 2) & m;
+        return ark_popcount(x & m) + 2 * ark_popcount(hi | ((hi & (x >> 1)) << 1));
+    }
+    default: {
+        // each less 2 when it is 2 or more, then the 16 added up
+        const uint64_t ge = ((x >> 1) | (x >> 2) | (x >> 3)) & 0x1111111111111111ULL;
+        x -= ge << 1;
+        x = (x & 0x0f0f0f0f0f0f0f0fULL) + ((x >> 4) & 0x0f0f0f0f0f0f0f0fULL);
+        return (x * 0x0101010101010101ULL) >> 56;
+    }
+    }
+}
+// The first of row r's values, r up to and with the segment's rows
+static inline uint32_t col_off(const Col *c, uint32_t r)
+{
+    const int sh = col_block_shift(c);
+    return c->offs[r >> sh] + (uint32_t)col_block_sum(c, r >> sh, r & ((1U << sh) - 1));
 }
 
 // NULL with *err when it won't open, *notSeg (when given) set when the file starts like another format, not a damaged one
@@ -367,7 +427,12 @@ void    seg_evict(Seg *s);
 // Drops one column's decompressed data, the caller makes sure no search has the segment
 void    col_evict(Seg *s, Col *c);
 // A counter that moves on with each search, a column's last use is by it
-uint64_t arkstore_col_tick(int advance);
+int     col_evict_unused(Seg *s, Col *c, uint64_t before);
+// Every search that takes segments has a number, higher than any before it, from before it takes them until it gives them back
+uint64_t arkstore_use_begin(void);
+void    arkstore_use_end(uint64_t n);
+uint64_t arkstore_use_before(void);
+void    col_use(Col *c);
 // The rows with each code of a loaded column, like an inverted index's doc counts, NULL if it can't be made
 const uint32_t *col_doc_counts(Seg *s, Col *c);
 // A loaded column of at most CODE_BITS_MAX codes: each code's rows as a bitmap of (rows + 63) / 64 words, made the
@@ -379,8 +444,8 @@ typedef struct ColAll {
     uint64_t count;
 } ColAll;
 // Evicts the least recently used segments' columns while over the budget
-void    arkstore_trim(ArkstoreDb *db);
-void    arkstore_trim_to(ArkstoreDb *db, size_t target);
+size_t  arkstore_trim(ArkstoreDb *db);
+size_t  arkstore_trim_to(ArkstoreDb *db, size_t target);
 void    arkstore_release_seg(Index *ix, Seg *s);
 void    seg_save_sum(Seg *s, Col *c, double sum);
 int     seg_verify(Seg *s, FILE *out);

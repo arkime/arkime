@@ -799,6 +799,11 @@ Db.cancelsSearches = () => typeof internals.sessionsImpl?.cancelByOpaqueId === '
 // clusters included), not ClickHouse or a dbPlugins scheme
 Db.sessionsOnEs = () => internals.sessionsImpl === internals.esImpl;
 
+// Whether a nested search is faster as several, the later ones for the values
+// the first ones found: on OpenSearch/Elasticsearch and arkstore, which keep
+// the answer for a field's top values
+Db.sessionsInSteps = () => Db.sessionsOnEs() || internals.sessionsImpl?.dbName === 'arkstore';
+
 Db.cancelByOpaqueId = async (cancelId, cluster) => {
   // Searches run on the sessions db, a non ES one cancels them itself
   if (Db.cancelsSearches()) {

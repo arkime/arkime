@@ -932,7 +932,8 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
           'destination.port': n % 3 ? 443 : 53,
           ...(n % 4 ? { 'network.bytes': n * 1000 + d } : {}),
           'network.packets': n + 1,
-          ...(n % 6 ? {} : { tags: ['a', `t${d}`] })
+          ...(n % 6 ? {} : { tags: ['a', `t${d}`] }),
+          ...(n % 3 ? { vlan: n % 2 ? [n, n + d, 500] : [n] } : {})
         };
       };
       const add = (d, from, to) => s.writeSessions(Array.from({ length: to - from }, (_, i) => sess(d, from + i)), { refresh: true });
@@ -948,6 +949,14 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
         hours: { histogram: { field: 'lastPacket', interval: 3600000 }, aggs: { b: sums.b, lo: sums.lo } },
         bytes: sums.b,
         first: { min: { field: 'firstPacket' } },
+        last: { max: { field: 'lastPacket' } },
+        manyLo: { min: { field: 'vlan' } },
+        manyHi: { max: { field: 'vlan' } },
+        manySum: { sum: { field: 'vlan' } },
+        manyCount: { value_count: { field: 'vlan' } },
+        many: { histogram: { field: 'vlan', interval: 10 }, aggs: { b: sums.b } },
+        manyBy: { terms: { field: 'node' }, aggs: { lo: { min: { field: 'vlan' } }, hi: { max: { field: 'vlan' } }, av: { avg: { field: 'vlan' } } } },
+        days: { histogram: { field: 'lastPacket', interval: 86400000 }, aggs: { b: sums.b } },
         ips: { cardinality: { field: 'destination.ip' } },
         nested: { terms: { field: 'node' }, aggs: { t: { terms: { field: 'tags' } } } }
       };
@@ -998,4 +1007,115 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
       }
     });
   }
+
+  // Old segments' totals of a field with very many values keep only its top ones
+  test('the segment cache: the top of a field with very many values is the same as working every segment out', async () => {
+    const { arkstore } = cjsRequire('../arkstore/arkstore.js');
+    const lib = arkstore();
+    const s = make('segments-many');
+    const dayMs = 86400000;
+    const start = Math.floor(Date.now() / dayMs) * dayMs - 5 * dayMs;
+    const PER_DAY = 30000;
+    for (let d = 0; d < 4; d++) {
+      const index = `u_sessions3-${new Date(start + d * dayMs).toISOString().slice(2, 10).replaceAll('-', '')}`;
+      await s.writeSessions(Array.from({ length: PER_DAY }, (_, n) => {
+        const t = start + d * dayMs + n * 2000;
+        return {
+          index,
+          _id: `m${d}-${n}`,
+          firstPacket: t,
+          lastPacket: t,
+          node: 'test',
+          // a third of the sessions are of a few hosts, the rest each of its own
+          host: n % 3 ? `h${d}-${n}` : `top${(n / 3) % 40 % (1 + n % 41)}`,
+          serial: `s${d}-${n}`,
+          'network.bytes': n % 7 ? n % 1000 : 50000 + n
+        };
+      }), { refresh: true });
+    }
+    const b = { sum: { field: 'network.bytes' } };
+    const shapes = {
+      count: { terms: { field: 'host', size: 20 } },
+      sum: { terms: { field: 'host', size: 20, order: { b: 'desc' } }, aggs: { b } },
+      both: { terms: { field: 'host', size: 20 }, aggs: { b } },
+      // the last of these ties with thousands that aren't kept
+      ties: { terms: { field: 'host', size: 100 } },
+      unique: { terms: { field: 'serial', size: 10 } },
+      fewest: { terms: { field: 'host', size: 10, order: { _count: 'asc' } } },
+      distinct: { cardinality: { field: 'serial' } }
+    };
+    const queries = [
+      { match_all: {} },
+      { range: { lastPacket: { gte: start + 7200000, lte: start + 3 * dayMs + 7200000 } } }
+    ];
+    const same = async (what) => {
+      for (const query of queries) {
+        for (const [key, a] of Object.entries(shapes)) {
+          const body = { query, size: 0, aggs: { a } };
+          lib.setSegmentCache(0);
+          const fresh = await s.searchSessions(IDX, body);
+          lib.setSegmentCache(256 * 1024 * 1024);
+          for (const pass of ['first', 'again']) {
+            const kept = await s.searchSessions(IDX, body);
+            assert.deepEqual(kept.aggregations, fresh.aggregations, `${what}: ${key} ${pass} ${JSON.stringify(query)}`);
+            assert.equal(kept.hits.total, fresh.hits.total);
+          }
+        }
+      }
+    };
+    lib.setSearchCache(0);
+    try {
+      await same('old days');
+      // new sessions of values that were among the least of the old ones
+      const now = Date.now();
+      await s.writeSessions(Array.from({ length: 9000 }, (_, n) => ({
+        index: `u_sessions3-${new Date(now).toISOString().slice(2, 10).replaceAll('-', '')}`,
+        _id: `today-${n}`,
+        firstPacket: now - 1000,
+        lastPacket: now - 1000,
+        node: 'test',
+        host: `h${n % 4}-${n % 3 + 1}`,
+        serial: `s1-${n % 5}`,
+        'network.bytes': 5000000
+      })), { refresh: true });
+      await same('and today');
+    } finally {
+      lib.setSearchCache(256 * 1024 * 1024);
+    }
+  });
+
+  // columns leave the cache while other searches are running
+  test('searches at once with little column cache say what each does by itself', async () => {
+    const { arkstore } = cjsRequire('../arkstore/arkstore.js');
+    const lib = arkstore();
+    const s = make('segments-evict');
+    const day = Date.UTC(2026, 11, 1);
+    for (let d = 0; d < 4; d++) {
+      await s.writeSessions(Array.from({ length: 8000 }, (_, n) => {
+        const t = day + d * 86400000 + n * 1000;
+        const more = Object.fromEntries(Array.from({ length: 6 }, (__, f) => [`f${f}`, `v${(n * (f + 7)) % (900 + f)}-${d}`]));
+        return { index: `u_sessions3-26120${d + 1}`, _id: `e${d}-${n}`, firstPacket: t, lastPacket: t, node: 'test', nums: [n % 50, n % 9], 'network.bytes': n, ...more };
+      }), { refresh: true });
+    }
+    const searches = Array.from({ length: 6 }, (_, f) => ({
+      query: { bool: { filter: [{ range: { 'network.bytes': { gte: f * 100 } } }] } },
+      size: 0,
+      aggs: { a: { terms: { field: `f${f}`, size: 15 }, aggs: { n: { max: { field: 'nums' } }, b: { sum: { field: 'network.bytes' } } } } }
+    }));
+    const alone = [];
+    for (const body of searches) { alone.push((await s.searchSessions(IDX, body)).aggregations); }
+    lib.setSearchCache(0);
+    lib.setSegmentCache(0);
+    lib.setColumnCache(256 * 1024);
+    try {
+      for (let i = 0; i < 5; i++) {
+        const got = await Promise.all([...searches, ...searches].map(body => s.searchSessions(IDX, structuredClone(body))));
+        got.forEach((r, k) => assert.deepEqual(r.aggregations, alone[k % searches.length], `round ${i} search ${k}`));
+      }
+    } finally {
+      lib.setColumnCache(256 * 1024 * 1024);
+      lib.setSegmentCache(256 * 1024 * 1024);
+      lib.setSearchCache(256 * 1024 * 1024);
+    }
+  });
 });
