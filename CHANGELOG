@@ -110,6 +110,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4643 The packets of a session uncompress deflate and zstd HTTP bodies too, name HTTP bodies by their Content-Disposition header, and show attachments sent with SMTP BDAT
   - #4644 The Stats page's ES Tasks, AS Queries and CH Queries tabs can also show the last 100 and the 25 slowest queries the viewer finished since it started, with who ran them, how long they took and any error
   - #4649 The Detections menu shows a dot in the color of the highest new detection since the user last opened the Detections page, Settings picks the lowest severity that shows it, Medium by default, or Off
+  - #4653 On OpenSearch/Elasticsearch, dashboard conversation tables, breakdowns of three or more fields, averages and box plots over many sessions load faster
+  - #4653 With ClickHouse, tcp.synValidated and tcp.synAckValidated can be searched, counted and graphed, they always came up empty
 ## Multies
   - #4627 Fix a request multies doesn't support never being answered, which held the viewer's connection open and kept it from shutting down for 20 seconds, it gets a 404 now
   - #4627 Fix the names of a cluster's OpenSearch/Elasticsearch nodes not being saved through multies, and the viewer logging an unhandled rejection when they can't be
@@ -136,6 +138,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4625 A viewer using arkstore gives the memory of big searches back to the system on Linux, it could grow to several times arkstoreCacheMB
   - #4648 With arkstore, dashboards and SPIGraph over many sessions load faster: SPIGraph reads the sessions once for all of its values, and top ip:port and uri lists, unique counts and percentiles use several threads
   - #4648 With arkstore, a Sessions page sorted by a time or a number only reads the part of the time range its sessions can be in
+  - #4653 With arkstore, dashboards over many sessions load faster: a field with many values keeps only its top ones for old segments, fields with several values take less memory, and more searches run at once
   - #4623 capture won't start with arkstore and an hourly rotateIndex, set it to daily, weekly or monthly; hourly indices already in the store are still searched
 ## Contrib
   - #4610 tzsp_forwarder destinations can each have their own port, hostname:port, 37008 when left off

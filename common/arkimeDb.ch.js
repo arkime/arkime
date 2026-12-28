@@ -60,6 +60,9 @@ const DEFAULT_MAX_QUERY_SIZE = 262144;
 
 const ARRAY_FIELDS = new Set(['protocol', 'tags', 'fileId', 'packetPos', 'packetLen', 'huntId', 'huntName']);
 const DATE_FIELDS = new Set(['timestamp', '@timestamp', 'firstPacket', 'lastPacket', 'cert.notBefore', 'cert.notAfter', 'clientCert.notBefore', 'clientCert.notAfter']);
+// Termfields capture writes as one true or false. Their columns read as the
+// strings 'true' and 'false', and their buckets are keyed like ES's.
+const BOOLEAN_FIELDS = new Set(['tcpSynValidated', 'tcpSynAckValidated']);
 const NUMERIC_HINTS = new Set([
   'length', 'ipProtocol', 'source.port', 'source.bytes', 'source.packets', 'srcDataBytes',
   'destination.port', 'destination.bytes', 'destination.packets', 'dstDataBytes', 'totDataBytes',
@@ -245,6 +248,11 @@ function sqlLiteral (value, field) {
   }
   if (typeof value === 'boolean') { return value ? '1' : '0'; }
   return '\'' + String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + '\'';
+}
+
+// A terms bucket's key for a value: a boolean's is 1 or 0 with its name beside it, like ES
+function bucketKey (field, value) {
+  return BOOLEAN_FIELDS.has(field) ? { key: value === 'true' ? 1 : 0, key_as_string: value } : { key: value };
 }
 
 function wildcardToLike (value) {
@@ -693,7 +701,7 @@ class DbCHImpl {
   }
 
   isArrayField (field) {
-    if (MATERIALIZED[field]) { return false; }
+    if (MATERIALIZED[field] || BOOLEAN_FIELDS.has(field)) { return false; }
     // Typed paths declare their type in the DDL — most authoritative.
     const typed = this.typedPaths.get(field);
     if (typed) { return typed.startsWith('Array'); }
@@ -725,6 +733,7 @@ class DbCHImpl {
       if (mat.col.startsWith('`') || mat.col.includes('.')) { return mat.col; }
       return `${quoteIdent(this.prefix + this.table)}.${mat.col}`;
     }
+    if (BOOLEAN_FIELDS.has(field)) { return `toString(${jsonPath(field)}.:\`Bool\`)`; }
     const nested = this.nestedArrayParent(field);
     if (nested) {
       const subType = this.scalarTypeForField(field);
@@ -807,6 +816,7 @@ class DbCHImpl {
 
   predicateForFieldValue (field, op, value) {
     if (op === 'IN' && value.length === 0) { return '0'; }
+    if (BOOLEAN_FIELDS.has(field)) { value = Array.isArray(value) ? value.map(String) : String(value); }
     // ES rounds second-resolution date strings up for lte/gt (lte "10:27:57"
     // means through 10:27:57.999); mirror that so sub-second timestamps match.
     if ((op === '<=' || op === '>') && DATE_FIELDS.has(field) && typeof value === 'string') {
@@ -1041,6 +1051,7 @@ class DbCHImpl {
       const mat = MATERIALIZED[field];
       if (mat && mat.type === 'String') { return `${mat.col} != ''`; }
       if (mat) { return `isNotNull(${mat.col})`; }
+      if (BOOLEAN_FIELDS.has(field)) { return `isNotNull(${this.columnForField(field)})`; }
       const nested = this.nestedArrayParent(field);
       if (nested) {
         return `arrayExists(x -> isNotNull(x), ${this.nestedValues(nested)})`;
@@ -1385,6 +1396,8 @@ class DbCHImpl {
         })
     ]);
 
+    // last, the sub-aggs above find their bucket by the value
+    for (const bucket of buckets) { Object.assign(bucket, bucketKey(field, bucket.key)); }
     return { doc_count_error_upper_bound: 0, sum_other_doc_count: sumOther, buckets };
   }
 
@@ -1464,7 +1477,7 @@ class DbCHImpl {
     for (const row of rows) {
       const bucket = byKey.get(String(row.key));
       if (!bucket) { continue; }
-      const sb = { key: row.subkey, doc_count: Number(row.doc_count) };
+      const sb = { ...bucketKey(terms.field, row.subkey), doc_count: Number(row.doc_count) };
       for (const subSubName of Object.keys(subSubs)) { sb[subSubName] = { value: row[subSubName] ?? 0 }; }
       bucket[subName].buckets.push(sb);
     }

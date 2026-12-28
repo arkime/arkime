@@ -97,6 +97,81 @@ function rankEmptyMetricsLast (aggs) {
   }
 }
 
+// A sum, value_count or avg reads every session's value, and the database reads
+// it again for each of them. When a bucket asks for two or more of a field, one
+// stats aggregation answers them all (and a min or max of it) in one read, half
+// the time or less. min and max alone stay as they are, the database can answer
+// those from its index.
+const STATS_KEYS = { sum: 'sum', avg: 'avg', value_count: 'count', min: 'min', max: 'max' };
+const STATS_READS = ['sum', 'avg', 'value_count'];
+
+// The op and field of an aggregation stats can answer
+function statsPart (agg) {
+  const [op, ...others] = Object.keys(agg ?? {});
+  if (others.length || !Object.hasOwn(STATS_KEYS, op)) { return undefined; }
+  const config = agg[op];
+  return typeof config?.field === 'string' && Object.keys(config).length === 1 ? { op, field: config.field } : undefined;
+}
+
+// aggs with those rewritten, and expand(result) which puts the answers back
+// under the names they were asked for. aggs itself isn't changed, a caller may
+// use it again. undefined when there is nothing to rewrite.
+function shareStats (aggs) {
+  if (!aggs || typeof aggs !== 'object') { return undefined; }
+
+  const byField = new Map();
+  for (const [aggName, agg] of Object.entries(aggs)) {
+    const part = statsPart(agg);
+    if (!part) { continue; }
+    if (!byField.has(part.field)) { byField.set(part.field, []); }
+    byField.get(part.field).push({ aggName, op: part.op });
+  }
+
+  const moved = new Map(); // name -> { from: the stats aggregation's name, key: its value }
+  const result = {};
+  for (const [field, parts] of byField) {
+    if (parts.filter(p => STATS_READS.includes(p.op)).length < 2) { continue; }
+    let from = `${parts[0].aggName}_stats`;
+    while (Object.hasOwn(aggs, from)) { from += '_'; }
+    result[from] = { stats: { field } };
+    for (const { aggName, op } of parts) { moved.set(aggName, { from, key: STATS_KEYS[op] }); }
+  }
+
+  const nested = new Map(); // name -> its sub aggregations' rewrite
+  for (const [aggName, agg] of Object.entries(aggs)) {
+    if (moved.has(aggName)) { continue; }
+    result[aggName] = agg;
+    const subKey = agg?.aggregations ? 'aggregations' : 'aggs';
+    const sub = shareStats(agg?.[subKey]);
+    if (!sub) { continue; }
+    nested.set(aggName, sub);
+    result[aggName] = { ...agg, [subKey]: sub.aggs };
+    for (const type of ['terms', 'histogram', 'date_histogram']) {
+      if (!agg[type]?.order) { continue; }
+      const rename = (one) => Object.fromEntries(Object.entries(one).map(([by, dir]) => {
+        const to = sub.moved.get(by);
+        return [to ? `${to.from}.${to.key}` : by, dir];
+      }));
+      const order = agg[type].order;
+      result[aggName][type] = { ...agg[type], order: Array.isArray(order) ? order.map(rename) : rename(order) };
+    }
+  }
+  if (!moved.size && !nested.size) { return undefined; }
+
+  const expand = (answer) => {
+    if (!answer) { return; }
+    for (const [aggName, { from, key }] of moved) {
+      if (answer[from]) { answer[aggName] = { value: answer[from][key] }; }
+    }
+    for (const { from } of moved.values()) { delete answer[from]; }
+    for (const [aggName, sub] of nested) {
+      const buckets = answer[aggName]?.buckets;
+      for (const bucket of buckets ? Object.values(buckets) : [answer[aggName]]) { sub.expand(bucket); }
+    }
+  };
+  return { aggs: result, moved, expand };
+}
+
 // The parts of a search that only matter to its hits, left out of an aggregations only search
 const HITS_ONLY_KEYS = ['from', 'sort', '_source', 'fields', 'docvalue_fields', 'stored_fields', 'script_fields', 'search_after', 'highlight'];
 
@@ -173,6 +248,17 @@ class DbESImpl {
   }
 
   // --------------------------------------------------------------------------
+  // Db.search with the metrics of the same field read once, see shareStats
+  async #searchAggs (index, query, options) {
+    const aggsKey = query.aggregations ? 'aggregations' : 'aggs';
+    const shared = this.#internals.multiES ? undefined : shareStats(query[aggsKey]);
+    if (!shared) { return this.#Db.search(index, query, options); }
+    const result = await this.#Db.search(index, { ...query, [aggsKey]: shared.aggs }, options);
+    shared.expand(result.aggregations);
+    return result;
+  }
+
+  // --------------------------------------------------------------------------
   // Called by Db.getSession when a session isn't found; refresh the index and
   // return true so the caller retries once.
   async refreshForNotFoundRetry (index) {
@@ -201,7 +287,7 @@ class DbESImpl {
     // Each search gets its own options, Db.search takes the cancelId out of the ones it is given
     const [result, aggsResult] = await Promise.all([
       this.searchScroll(index, hitsQuery, { ...options }),
-      this.#Db.search(index, aggsQuery, { ...options })
+      this.#searchAggs(index, aggsQuery, { ...options })
     ]);
 
     result.aggregations = aggsResult.aggregations;
@@ -241,11 +327,11 @@ class DbESImpl {
 
     if (options?.scroll !== undefined || internals.multiES || wanted === 0 || (!internals.regressionTests && wanted <= 10000)) {
       if (!cb) {
-        return Db.search(index, query, options);
+        return this.#searchAggs(index, query, options);
       }
       let result;
       try {
-        result = await Db.search(index, query, options);
+        result = await this.#searchAggs(index, query, options);
       } catch (err) {
         return cb(err);
       }
@@ -688,5 +774,6 @@ class DbESImpl {
 DbESImpl.SESSION_SCRIPTS = SESSION_SCRIPTS;
 
 DbESImpl.rankEmptyMetricsLast = rankEmptyMetricsLast;
+DbESImpl.shareStats = shareStats;
 
 module.exports = DbESImpl;

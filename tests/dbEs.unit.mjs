@@ -58,6 +58,71 @@ describe('rankEmptyMetricsLast', () => {
   });
 });
 
+describe('shareStats', () => {
+  const field = 'network.bytes';
+
+  test('answers the metrics of one field with one stats aggregation', () => {
+    const aggs = {
+      m0: { sum: { field } }, m0c: { value_count: { field } }, m0o: { avg: { field } }, lo: { min: { field } }, hi: { max: { field } },
+      other: { sum: { field: 'network.packets' } }
+    };
+    const before = structuredClone(aggs);
+    const shared = DbESImpl.shareStats(aggs);
+    assert.deepEqual(shared.aggs, { m0_stats: { stats: { field } }, other: { sum: { field: 'network.packets' } } });
+    assert.deepEqual(aggs, before, 'the caller keeps its own');
+
+    const answer = { m0_stats: { count: 4, min: 1, max: 9, avg: 5, sum: 20 }, other: { value: 7 } };
+    shared.expand(answer);
+    assert.deepEqual(answer, { m0: { value: 20 }, m0c: { value: 4 }, m0o: { value: 5 }, lo: { value: 1 }, hi: { value: 9 }, other: { value: 7 } });
+  });
+
+  test('renames what nested buckets are ordered by', () => {
+    const metrics = { m0: { sum: { field } }, m0c: { value_count: { field } }, m0o: { avg: { field } } };
+    const shared = DbESImpl.shareStats({
+      a: {
+        terms: { field: 'source.ip', order: [{ m0_has: 'desc' }, { m0o: 'desc' }, { _count: 'desc' }] },
+        aggs: { ...metrics, split: { terms: { field: 'protocol', order: { m0o: 'desc' } }, aggs: metrics } }
+      }
+    });
+    assert.deepEqual(shared.aggs.a.terms.order, [{ m0_has: 'desc' }, { 'm0_stats.avg': 'desc' }, { _count: 'desc' }]);
+    assert.deepEqual(shared.aggs.a.aggs.split.terms.order, { 'm0_stats.avg': 'desc' });
+
+    const stats = { count: 0, min: null, max: null, avg: null, sum: 0 };
+    const answer = { a: { buckets: [{ key: 'x', doc_count: 1, m0_stats: { ...stats }, split: { buckets: [{ key: 'y', doc_count: 1, m0_stats: { ...stats } }] } }] } };
+    shared.expand(answer);
+    const empty = { m0: { value: 0 }, m0c: { value: 0 }, m0o: { value: null } };
+    assert.deepEqual(answer.a.buckets, [{ key: 'x', doc_count: 1, ...empty, split: { buckets: [{ key: 'y', doc_count: 1, ...empty }] } }]);
+  });
+
+  test('goes into a filter, and an answer with no aggregations is fine', () => {
+    const shared = DbESImpl.shareStats({ f: { filter: { exists: { field } }, aggregations: { s: { sum: { field } }, v: { avg: { field } } } } });
+    assert.deepEqual(shared.aggs.f.aggregations, { s_stats: { stats: { field } } });
+    const answer = { f: { doc_count: 2, s_stats: { count: 2, min: 1, max: 3, avg: 2, sum: 4 } } };
+    shared.expand(answer);
+    assert.deepEqual(answer, { f: { doc_count: 2, s: { value: 4 }, v: { value: 2 } } });
+    assert.doesNotThrow(() => { shared.expand(undefined); shared.expand({}); });
+  });
+
+  test('leaves alone what one read answers already', () => {
+    for (const aggs of [
+      undefined,
+      {},
+      { s: { sum: { field } } },
+      { lo: { min: { field } }, hi: { max: { field } } },
+      { s: { sum: { field } }, lo: { min: { field } } },
+      { s: { sum: { field } }, a: { avg: { field: 'network.packets' } } },
+      { s: { sum: { field } }, a: { avg: { script: { source: '1' } } }, m: { avg: { field, missing: 0 } } }
+    ]) {
+      assert.equal(DbESImpl.shareStats(aggs), undefined, JSON.stringify(aggs));
+    }
+  });
+
+  test('does not take a name that is used', () => {
+    const shared = DbESImpl.shareStats({ s: { sum: { field } }, a: { avg: { field } }, s_stats: { max: { field: 'source.port' } } });
+    assert.deepEqual(Object.keys(shared.aggs).sort(), ['s_stats', 's_stats_']);
+  });
+});
+
 describe('getIndices', () => {
   const impl = (names) => new DbESImpl({
     Db: { getAliasesCache: async () => Object.fromEntries(names.map(n => [n, {}])) },

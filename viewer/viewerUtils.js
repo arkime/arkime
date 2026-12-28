@@ -256,6 +256,21 @@ class ViewerUtils {
   }
 
   // ----------------------------------------------------------------------------
+  // Pairs from ipPortPairs with what a later search says of each, by its two
+  // values: their joined key can be another pair's too (a and b_c, a_b and c).
+  static addPairSums (pairs, ipBuckets) {
+    const byIp = new Map((ipBuckets ?? []).map(ip => [ip.key, new Map((ip.port?.buckets ?? []).map(port => [port.key, port]))]));
+    return pairs.map(b => ({ ...b, ...byIp.get(b.pair[0])?.get(b.pair[1]), key: b.key }));
+  }
+
+  // ----------------------------------------------------------------------------
+  // A terms bucket's value as a search or an include takes it: a boolean's key
+  // is 0 or 1, which they refuse, its key_as_string is false or true
+  static bucketValue (bucket) {
+    return bucket.key_as_string ?? bucket.key;
+  }
+
+  // ----------------------------------------------------------------------------
   // A requested count (eg a terms size) as an integer from 1 to max (if given);
   // anything else is the fallback. A fractional size reaches array lengths in
   // multies.
