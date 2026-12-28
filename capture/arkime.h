@@ -1736,7 +1736,7 @@ void     arkime_session_flip_src_dst(ArkimeSession_t *session);
 void     arkime_session_swap_sctp_parsers(ArkimeSession_t *session, ArkimeSctpStream_t *stream);
 void     arkime_session_save_sctp_streams(ArkimeSession_t *session, int final);
 
-void     arkime_session_mid_save(ArkimeSession_t *session, uint32_t tv_sec);
+void     arkime_session_mid_save(ArkimeSession_t *session, uint64_t tv_sec);
 
 int      arkime_session_watch_count(int mProtocol); // -1 for all mProtocols
 int      arkime_session_idle_seconds(int mProtocol);

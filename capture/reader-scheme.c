@@ -1039,7 +1039,8 @@ LOCAL int arkime_reader_scheme_processNG(const char *uri, uint8_t *data, int len
             uint64_t tsresol = readerState.tsresol[interfaceId];
             if (tsresol == 0)
                 tsresol = 1000000;
-            readerState.packet->ts.tv_sec = ts / tsresol;
+            // Packet times are 32 bits of seconds everywhere else, like in a pcap file
+            readerState.packet->ts.tv_sec = MIN(ts / tsresol, UINT32_MAX);
             readerState.packet->ts.tv_usec = (ts % tsresol) * 1000000 / tsresol;
 
             readerState.state = ARKIME_SCHEME_NG_PACKET;

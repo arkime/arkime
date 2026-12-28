@@ -1009,7 +1009,7 @@ void arkime_session_save(ArkimeSession_t *session)
     arkime_session_free(session);
 }
 /******************************************************************************/
-void arkime_session_mid_save(ArkimeSession_t *session, uint32_t tv_sec)
+void arkime_session_mid_save(ArkimeSession_t *session, uint64_t tv_sec)
 {
     if (session->mProtocol == mProtocolSctp)
         arkime_session_save_sctp_streams(session, FALSE);
@@ -1039,7 +1039,7 @@ void arkime_session_mid_save(ArkimeSession_t *session, uint32_t tv_sec)
 
     // Don't change saveTime if already closing
     if (!session->closingQ) {
-        session->saveTime = (uint64_t)tv_sec + mProtocols[session->mProtocol].saveTimeout;
+        session->saveTime = tv_sec + mProtocols[session->mProtocol].saveTimeout;
     }
 
     // The packet counts restart at 0, so take the packets already counted off the save limit
