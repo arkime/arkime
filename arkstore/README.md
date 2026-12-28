@@ -227,9 +227,11 @@ valid UTF-8, which capture can write from the wire, is matched as bytes, so ther
 A search or export of hits sorted by time, or not sorted, can page through any number of sessions. Sorted by any other
 field it pages with from and size, which stop at 2,000,000 sessions: past that it fails with a result window error.
 
-A page sorted by a time or a number starts with the segments whose highest or lowest value is best, and leaves out those
-that can't have a session on it, so the newest sessions of a year come from its last day. Sorted by text or an ip, it
-reads that field in every segment with a match.
+A sorted page starts with the segments whose highest or lowest value is best, and leaves out those that can't have a
+session on it, so the newest sessions of a year come from its last day. A time's or a number's highest and lowest are
+kept with the segment. Sorted by text or an ip, it reads each segment's sorted values to find them, but only the
+sessions of the segments that can be on the page. The sessions of a page are then read a few segments at a time, as many
+as decompress to half of the column cache, so whole sessions from all over a year are read one segment at a time.
 
 SPIGraph's search for each value it graphs is answered together with the others, up to 100 at a time: each segment's
 columns are read once for all of them, and the Queries tab shows one search. What each segment adds is kept for each
