@@ -9,6 +9,7 @@
 const util = require('util');
 const cryptoLib = require('crypto');
 const { LRUCache } = require('lru-cache');
+const { AsyncLocalStorage } = require('async_hooks');
 const otplib = require('otplib');
 const QRCode = require('qrcode');
 
@@ -64,6 +65,7 @@ const userIdRegexp = /[^@\w.-]/;
 /******************************************************************************/
 class User {
   static lastUsedMinInterval = 60 * 1000;
+  static #noLastUsed = new AsyncLocalStorage();
 
   static #userCacheTimeout = 5 * 1000;
   static #usersCache = new Map();
@@ -2201,9 +2203,14 @@ class User {
     await this.expandFromRoles(true);
   }
 
+  // A background poll runs its request in this, so an open idle tab doesn't count as using Arkime
+  static withoutLastUsed (fn) {
+    return User.#noLastUsed.run(true, fn);
+  }
+
   // Set last used info for user, should only be used by Auth
   async setLastUsed () {
-    if (!readOnly) {
+    if (!readOnly && !User.#noLastUsed.getStore()) {
       try {
         const now = Date.now();
         if (!this.lastUsed || (now - this.lastUsed) > User.lastUsedMinInterval) {

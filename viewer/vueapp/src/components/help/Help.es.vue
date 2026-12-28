@@ -1242,6 +1242,10 @@ SPDX-License-Identifier: Apache-2.0
           Las sesiones con una detección tienen los campos <code>detection.id</code>, <code>detection.rule</code> y
           <code>detection.severity</code>, y el panel Detecciones de la página Arkime los representa en gráficos.
         </p>
+        <p>
+          Un punto en el menú Detecciones indica que hay detecciones nuevas desde la última vez que el usuario abrió esta página, con el color de la gravedad más alta.
+          La gravedad más baja que lo muestra se establece con Punto de detecciones en Configuración, Media de forma predeterminada.
+        </p>
       </template>
 
       <hr>
@@ -1722,6 +1726,7 @@ SPDX-License-Identifier: Apache-2.0
           <ul>
             <li>Administrar su formato de zona horaria (local, local con zona horaria o UTC) y si se muestran los milisegundos</li>
             <li>Establecer su página de inicio (Arkime, Sesiones o Detecciones)</li>
+            <li>Establecer la gravedad más baja que muestra un punto en el menú Detecciones (Alta, Media, Baja, Info o Desactivado)</li>
             <li>Establecer qué pestaña del detalle de sesión se abre primero (Detalles, Paquetes, Shark o la última usada)</li>
             <li>Establecer su formato predeterminado de paquetes del detalle de sesión</li>
             <li>Establecer su número predeterminado de paquetes devueltos</li>

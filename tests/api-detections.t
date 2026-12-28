@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # The detections APIs, on the records tests/detections raised while tests.pl loaded the test pcaps
-use Test::More tests => 79;
+use Test::More tests => 92;
 use ArkimeTest;
 use JSON;
 use URI::Escape;
@@ -160,6 +160,34 @@ eq_or_diff(detectionCodes("sac-nodet", $noDetToken), [403, 403, 403, 403, 403], 
 unlike(detailHtml("sac-nodet"), qr/detections\?/, "hideDetections: no detections link in session detail");
 my $noDetHtml = detailHtml("sac-nodet");
 ok($noDetHtml =~ /test\.telnet/ && $noDetHtml !~ /A cleartext telnet session/, "hideDetections: the card shows the rule but not the record");
+
+### the newest detection at each severity, for the navbar dot
+my $latestInfo = viewerGet("/api/detections/latest");
+my $latest = $latestInfo->{latest};
+like($latestInfo->{seenState}, qr/^detectionsSeen-[0-9a-f]{16}$/, "latest: a seen state for the cluster");
+is(viewerGet("/api/detections/latest")->{seenState}, $latestInfo->{seenState}, "latest: the same seen state each time");
+ok(viewerPostToken("/api/user/state/$latestInfo->{seenState}", '{"seen": 1234}', $token)->{success}, "latest: seen saved");
+is(viewerGetToken("/api/user/state/$latestInfo->{seenState}", $token)->{seen}, 1234, "latest: seen read back");
+eq_or_diff([sort keys %$latest], [1, 2, 3, 4], "latest: a time for each severity");
+ok((grep { $latest->{$_} > 0 } 1..4), "latest: the loaded detections");
+ok(!exists viewerGet("/api/eshealth")->{detections}, "latest: eshealth doesn't have them");
+is($ArkimeTest::userAgent->get("$base/api/detections/latest?arkimeRegressionUser=sac-nodet")->code, 403, "latest: 403 when hidden");
+viewerPostToken("/api/user/settings?arkimeRegressionUser=sac-nodet", '{"detectionsDot":"high"}', $noDetToken);
+viewerPostToken("/api/user/settings?arkimeRegressionUser=sac-nodet", '{"detectionsDot":"bogus"}', $noDetToken);
+is(viewerGetToken("/api/user/settings?arkimeRegressionUser=sac-nodet", $noDetToken)->{detectionsDot}, "high", "detectionsDot: saved, a bad value ignored");
+
+# the poll isn't the user using Arkime, a real request is
+sub lastUsed {
+    esGet("/_refresh");
+    my ($u) = grep { $_->{userId} eq "sac-dotidle" } @{viewerPost("/api/users", '{"filter":"sac-dotidle"}')->{data}};
+    return $u->{lastUsed} // 0;
+}
+ok(viewerPostToken("/api/user", '{"userId": "sac-dotidle", "userName": "Dot Idle", "enabled":true, "webEnabled":true, "password":"password", "roles":["arkimeUser"]}', $token)->{success}, "latest: idle user created");
+is($ArkimeTest::userAgent->get("$base/api/detections/latest?arkimeRegressionUser=sac-dotidle")->code, 200, "latest: idle user polls");
+is(lastUsed(), 0, "latest: the poll doesn't set last used");
+$ArkimeTest::userAgent->get("$base/api/detections?$loaded&arkimeRegressionUser=sac-dotidle");
+ok(lastUsed() > 0, "latest: a search does set last used");
+viewerDeleteToken("/api/user/sac-dotidle", $token);
 my $noRedirectUA = LWP::UserAgent->new(timeout => 10, max_redirect => 0);
 sub startPage { return $noRedirectUA->get("$base/?arkimeRegressionUser=sac-nodet")->header('Location'); }
 $json = viewerPostToken("/api/user/settings?arkimeRegressionUser=sac-nodet", '{"startPage":"detections"}', $noDetToken);

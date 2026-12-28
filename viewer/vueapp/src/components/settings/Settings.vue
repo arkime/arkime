@@ -285,6 +285,53 @@ SPDX-License-Identifier: Apache-2.0
             </v-col>
           </v-row> <!-- /start page -->
 
+          <!-- detections dot -->
+          <v-row
+            v-if="!$constants.DISABLE_DETECTIONS_UI && !user?.hideDetections"
+            align="center">
+            <v-col
+              tag="label"
+              cols="12"
+              sm="3"
+              class="text-end font-weight-bold align-self-center">
+              {{ $t('settings.general.detectionsDot') }}
+            </v-col>
+            <v-col
+              cols="12"
+              sm="9">
+              <v-btn-toggle
+                density="compact"
+                divided
+                variant="outlined"
+                color="secondary"
+                class="d-inline-flex"
+                :model-value="settings.detectionsDot ?? 'medium'"
+                @update:model-value="updateDetectionsDot"
+                mandatory>
+                <v-btn
+                  v-for="level in ['high', 'medium', 'low', 'info']"
+                  :key="level"
+                  :value="level">
+                  {{ $t(`detections.severity${level[0].toUpperCase()}${level.slice(1)}`) }}
+                </v-btn>
+                <v-btn value="off">
+                  {{ $t('settings.general.detectionsDotOff') }}
+                </v-btn>
+              </v-btn-toggle>
+              <v-icon
+                id="detectionsDotInfo"
+                icon="mdi-information-outline"
+                class="text-muted cursor-help ms-2"
+                :aria-label="$t('settings.general.detectionsDotHelp')" />
+              <v-tooltip
+                activator="#detectionsDotInfo"
+                location="bottom"
+                max-width="400">
+                {{ $t('settings.general.detectionsDotHelp') }}
+              </v-tooltip>
+            </v-col>
+          </v-row> <!-- /detections dot -->
+
           <!-- session detail tab -->
           <v-row align="center">
             <v-col
@@ -1809,6 +1856,10 @@ export default {
     },
     updateStartPage: function (newStartPage) {
       this.settings.startPage = newStartPage;
+      this.update();
+    },
+    updateDetectionsDot: function (level) {
+      this.settings.detectionsDot = level;
       this.update();
     },
     updateSessionDetailTab: function (newSessionDetailTab) {

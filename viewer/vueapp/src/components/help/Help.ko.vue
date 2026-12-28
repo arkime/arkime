@@ -1242,6 +1242,10 @@ SPDX-License-Identifier: Apache-2.0
           탐지가 있는 세션에는 <code>detection.id</code>, <code>detection.rule</code>,
           <code>detection.severity</code> 필드가 있으며, Arkime 페이지의 탐지 대시보드가 이를 차트로 보여 줍니다.
         </p>
+        <p>
+          탐지 메뉴의 점은 사용자가 이 페이지를 마지막으로 연 이후 새 탐지가 있다는 뜻이며, 가장 높은 심각도의 색으로 표시됩니다.
+          점을 표시할 가장 낮은 심각도는 설정의 탐지 점에서 정하며, 기본값은 중간입니다.
+        </p>
       </template>
 
       <hr>
@@ -1722,6 +1726,7 @@ SPDX-License-Identifier: Apache-2.0
           <ul>
             <li>시간대 형식(현지 시간, 현지 시간 + 시간대 또는 UTC)과 밀리초 표시 여부 관리</li>
             <li>시작 페이지 설정 (Arkime, 세션 또는 탐지)</li>
+            <li>탐지 메뉴에 점을 표시할 가장 낮은 심각도 설정 (높음, 중간, 낮음, 정보 또는 끔)</li>
             <li>먼저 열리는 세션 상세 정보 탭 설정 (상세 정보, 패킷, Shark 또는 마지막으로 사용한 탭)</li>
             <li>세션 상세 정보의 기본 패킷 형식 설정</li>
             <li>반환되는 기본 패킷 수 설정</li>

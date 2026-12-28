@@ -80,6 +80,7 @@ const internals = {
   settingDefaults: {
     timezone: 'local',
     startPage: 'sessions',
+    detectionsDot: 'medium',
     sessionDetailTab: 'details',
     detailFormat: 'last',
     showTimestamps: 'last',

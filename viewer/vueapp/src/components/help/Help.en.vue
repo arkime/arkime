@@ -1242,6 +1242,10 @@ SPDX-License-Identifier: Apache-2.0
           Sessions with a detection have the <code>detection.id</code>, <code>detection.rule</code>, and
           <code>detection.severity</code> fields, and the Detections dashboard on the Arkime page charts them.
         </p>
+        <p>
+          A dot on the Detections menu means there are new detections since the user last opened this page, in the color of the highest severity.
+          Set the lowest severity that shows it with Detections Dot in Settings, Medium by default.
+        </p>
       </template>
 
       <hr>
@@ -1722,6 +1726,7 @@ SPDX-License-Identifier: Apache-2.0
           <ul>
             <li>Manage their timezone format (local, local with time zone, or UTC) and whether to show milliseconds</li>
             <li>Set their start page (Arkime, Sessions or Detections)</li>
+            <li>Set the lowest severity that shows a dot on the Detections menu (High, Medium, Low, Info, or Off)</li>
             <li>Set which session detail tab opens first (Details, Packets, Shark, or the last one used)</li>
             <li>Set their default session detail packets format</li>
             <li>Set their default number of packets returned</li>

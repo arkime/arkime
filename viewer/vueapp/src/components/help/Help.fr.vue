@@ -1242,6 +1242,10 @@ SPDX-License-Identifier: Apache-2.0
           Les sessions avec une détection ont les champs <code>detection.id</code>, <code>detection.rule</code> et
           <code>detection.severity</code>, et le tableau de bord Détections de la page Arkime les représente en graphiques.
         </p>
+        <p>
+          Un point sur le menu Détections signale de nouvelles détections depuis la dernière ouverture de cette page par l'utilisateur, dans la couleur de la gravité la plus haute.
+          La gravité la plus basse qui l'affiche se règle avec Point des détections dans Paramètres, Moyenne par défaut.
+        </p>
       </template>
 
       <hr>
@@ -1722,6 +1726,7 @@ SPDX-License-Identifier: Apache-2.0
           <ul>
             <li>Gérer son format de fuseau horaire (local, local avec fuseau horaire ou UTC) et l'affichage des millisecondes</li>
             <li>Définir sa page de démarrage (Arkime, Sessions ou Détections)</li>
+            <li>Définir la gravité la plus basse qui affiche un point sur le menu Détections (Haute, Moyenne, Basse, Info ou Désactivé)</li>
             <li>Définir l'onglet du détail de session qui s'ouvre en premier (Détails, Paquets, Shark ou le dernier utilisé)</li>
             <li>Définir son format par défaut pour les paquets du détail de session</li>
             <li>Définir le nombre de paquets renvoyés par défaut</li>
