@@ -4776,6 +4776,7 @@ class SessionAPIs {
           wquery._source = false;
           wquery.size = 0;
           delete wquery.sort;
+          if (!spec.total) { wquery.track_total_hits = false; } // only a widget that is one total uses the count
           wquery.aggregations = {};
 
           // Per-widget metric: when a numeric field is selected, sum it per

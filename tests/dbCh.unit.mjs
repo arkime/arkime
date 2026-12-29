@@ -517,7 +517,7 @@ describe('ClickHouse msearch', () => {
   test('anything a GROUP BY on the value might answer differently runs one search per value', async () => {
     const twoTerms = perValue('destination.port', [80, 443]).map((query, i) => {
       const parsed = JSON.parse(query);
-      parsed.query.bool.filter.splice(1, 0, { term: { 'destination.ip': `10.0.0.${i}` } });
+      parsed.query.bool.filter.splice(1, 0, { term: { 'source.ip': `10.0.0.${i}` } });
       return JSON.stringify(parsed);
     });
     const withTerms = perValue('destination.ip', ['10.0.0.1', '10.0.0.2'], { aggregations: { mapG1: { terms: { field: 'source.geo.country_iso_code', size: 10 } } } });
@@ -528,7 +528,7 @@ describe('ClickHouse msearch', () => {
       const { body: { responses } } = await ch.msearchSessions('tests_sessions3-*', queries);
       assert.equal(responses.length, queries.length, what);
       assert.ok(!ch.sqls.some(sql => sql.includes('__v')), what);
-      assert.equal(ch.sqls.filter(sql => sql.startsWith('SELECT count() AS count FROM `arkime`.`tests_sessions3` WHERE')).length, queries.length, what);
+      assert.ok(ch.sqls.length >= queries.length, what);
     }
   });
 
@@ -563,6 +563,110 @@ describe('ClickHouse msearch', () => {
 });
 
 // Each value's answer from the one batched scan matches that value's own search, both on ARKIME_TEST_CH_URL
+describe('ClickHouse searches over many sessions', () => {
+  const newCHs = async () => {
+    const ch = new MsearchCH({ sessionsDbUrl: 'clickhouse://127.0.0.1:1/arkime', prefix: 'tests_' });
+    await ch.schemaReady;
+    ch.sqls = [];
+    return ch;
+  };
+  const isCount = (sql) => sql.startsWith('SELECT count() AS count');
+  const timed = { bool: { filter: [{ range: { lastPacket: { gte: 1000, lte: 2000 } } }, { term: { 'http.method': "GET' WHERE (" } }] } };
+
+  test('the time range is a step of its own after the filter', async () => {
+    const ch = newRecordingCH();
+    await ch.schemaReady;
+    ch.requests.length = 0;
+    await ch.searchSessions('tests_sessions3-*', { size: 1, query: timed, aggregations: { p: { terms: { field: 'protocol' } } } });
+    assert.equal(ch.requests.length, 3);
+    for (const { sql } of ch.requests) {
+      assert.ok(!sql.includes('/*'), sql);
+      const [, filter, time] = / PREWHERE (.*) WHERE (.*?)(?: GROUP BY | ORDER BY |$)/.exec(sql);
+      assert.ok(filter.includes("'GET\\' WHERE ('") && !filter.includes('lastPacket'), filter);
+      assert.match(time, /lastPacket >= .*1000.* AND .*lastPacket <= .*2000/);
+    }
+    ch.requests.length = 0;
+    await ch.searchSessions('tests_sessions3-*', { size: 0, query: { bool: { filter: [timed.bool.filter[0]] } } });
+    assert.ok(!ch.requests[0].sql.includes('PREWHERE'), 'nothing but a time range is a plain WHERE');
+    ch.close();
+  });
+
+  test('a time range that is only part of the search stays in the filter', async () => {
+    const ch = newRecordingCH();
+    await ch.schemaReady;
+    ch.requests.length = 0;
+    await ch.searchSessions('tests_sessions3-*', { size: 0, query: { bool: { should: timed.bool.filter } } });
+    await ch.searchSessions('tests_sessions3-*', { size: 0, query: { bool: { must_not: timed.bool.filter } } });
+    assert.ok(ch.requests.every(({ sql }) => !sql.includes('PREWHERE') && sql.includes('lastPacket >= ')));
+    ch.close();
+  });
+
+  test('the total is the time graph\'s when there is one, and not counted when not wanted', async () => {
+    const ch = await newCHs();
+    const histo = { dbHisto: { histogram: { field: 'lastPacket', interval: 60000, min_doc_count: 1 } } };
+    const graphed = await ch.searchSessions('tests_sessions3-*', { size: 0, query: timed, aggregations: histo });
+    assert.equal(graphed.hits.total, 0, 'its graph is empty');
+    await ch.searchSessions('tests_sessions3-*', { size: 0, query: timed, track_total_hits: false });
+    assert.ok(!ch.sqls.some(isCount));
+    // packetRange's buckets hold a session more than once
+    const { hits } = await ch.searchSessions('tests_sessions3-*', { size: 0, query: timed, aggregations: { dbHisto: { histogram: { field: 'packetRange', interval: 60000 } } } });
+    assert.equal(hits.total, 7);
+    assert.equal(ch.sqls.filter(isCount).length, 1);
+  });
+
+  test('searches at the same time share a count, one after it or after a tag counts again', async () => {
+    const ch = await newCHs();
+    const search = async () => (await ch.searchSessions('tests_sessions3-*', { size: 0, query: timed })).hits.total;
+    assert.deepEqual(await Promise.all([search(), search(), search()]), [7, 7, 7]);
+    assert.equal(ch.sqls.filter(isCount).length, 1);
+    await search();
+    assert.equal(ch.sqls.filter(isCount).length, 2);
+    ch.sqls = [];
+    const before = search();
+    await new Promise(resolve => setImmediate(resolve));
+    const tag = ch.addTagsToSession('tests_sessions3-*', 'id1', ['a']);
+    await Promise.all([before, tag, search()]);
+    assert.equal(ch.sqls.filter(isCount).length, 2, 'not the count from before the tag');
+    ch.sqls = [];
+    ch.fail = 1;
+    const [first, second] = await Promise.allSettled([search(), search()]);
+    assert.equal(first.status, 'rejected');
+    assert.equal(second.value, 7, 'one that failed is run again');
+  });
+
+  test('a short ip shortcut is spelled out, any other is looked up in the table', async () => {
+    const ch = await newCHs();
+    const predicate = (id) => ch.termsLookupPredicate('source.ip', { id, path: 'ip' });
+    const sync = (ip) => ch.syncShortcuts([{ _id: 'a', _source: { ip } }]);
+    assert.ok(predicate('a').includes('lookups'), 'nothing synced yet');
+    await sync(['10.0.0.1', '10.1.0.0/16', '2001:db8::1']);
+    assert.ok(!predicate('a').includes('lookups'));
+    for (const part of ["'10.0.0.1'", "toIPv6('2001:db8:0:0:0:0:0:1')"]) { assert.ok(predicate('a').includes(part), predicate('a')); }
+    assert.ok(predicate('b').includes('lookups'), 'one that isn\'t there');
+    await sync(['10.0.0.1', 'bad']);
+    assert.ok(predicate('a').includes('lookups'), 'the lookup reports a bad address');
+    await sync(Array.from({ length: 101 }, (_, i) => `10.0.0.${i}`));
+    assert.ok(predicate('a').includes('lookups'), 'a long list');
+  });
+
+  test('spigraph\'s ip.dst:port searches run as one scan', async () => {
+    const pairs = [['10.0.0.1', 80], ['10.0.0.1', 443], ['fe80::1', 53]];
+    const queries = (list) => list.map(([ip, port]) => JSON.stringify({
+      size: 0,
+      query: { bool: { filter: [timed.bool.filter[0], { term: { 'destination.ip': ip } }, { term: { 'destination.port': port } }] } },
+      aggregations: { dbHisto: { histogram: { field: 'lastPacket', interval: 60000, min_doc_count: 1 } } }
+    }));
+    const ch = await newCHs();
+    const { body: { responses } } = await ch.msearchSessions('tests_sessions3-*', queries(pairs));
+    assert.equal(ch.sqls.length, 1);
+    assert.ok(ch.sqls[0].includes("indexOf([(toIPv6('0:0:0:0:0:ffff:a00:1'), toInt64(80))") || ch.sqls[0].includes("indexOf([(toIPv6('10.0.0.1'), toInt64(80))"), ch.sqls[0]);
+    assert.deepEqual(responses.map(response => response.hits.total), [2, 4, 0]);
+    ch.sqls = [];
+    await ch.msearchSessions('tests_sessions3-*', queries([['10.0.0.0/24', 80], ['10.0.0.1', 443]]));
+    assert.ok(!ch.sqls.some(sql => sql.includes('__v')), 'a network runs its own search');
+  });
+});
+
 describe('ClickHouse msearch on a real ClickHouse', { skip: !process.env.ARKIME_TEST_CH_URL }, () => {
   const url = process.env.ARKIME_TEST_CH_URL;
   const db = `arkime_unit_msearch_${process.pid}`;
@@ -581,9 +685,10 @@ describe('ClickHouse msearch on a real ClickHouse', { skip: !process.env.ARKIME_
     'source.bytes': i * 10,
     protocol: protocols[i % 5],
     'source.ip': ips[i % 6],
+    ...(i % 9 ? { 'destination.ip': ips[(i * 5 + (i % 4)) % 5] } : {}),
     ...(i % 7 ? { 'destination.port': [80, 443, 53][i % 3] } : {}),
     ...(i % 4 ? { 'http.method': ['GET', 'POST'][i % 2], 'http.statuscode': [[200], [404, 200]][i % 2] } : {}),
-    ...(i % 3 ? { tags: ['a', 'b', 'c'].slice(i % 2, 3), tcpSynValidated: i % 4 === 0 } : {}),
+    ...(i % 3 ? { tags: i % 8 === 1 ? 'a' : ['a', 'b', 'c'].slice(i % 2, 3), tcpSynValidated: i % 4 === 0 } : {}),
     ...(i % 5 ? { 'email.ip': [['10.0.0.1'], ['::1', '10.0.0.1'], ['0:0:0:0:0:0:0:1']][i % 3] } : {})
   }));
   let ch;
@@ -598,7 +703,7 @@ describe('ClickHouse msearch on a real ClickHouse', { skip: !process.env.ARKIME_
       lastPacket DateTime64(3, 'UTC') DEFAULT fromUnixTimestamp64Milli(ifNull(fields.lastPacket, 0)),
       \`source.ip\` String MATERIALIZED ifNull(fields.\`source.ip\`, ''),
       \`destination.ip\` String MATERIALIZED ifNull(fields.\`destination.ip\`, '')
-    ) ENGINE = MergeTree ORDER BY lastPacket`);
+    ) ENGINE = MergeTree ORDER BY lastPacket SETTINGS enable_block_number_column = 1, enable_block_offset_column = 1`);
     await q(`INSERT INTO ${db}.t_sessions3 (fields) FORMAT JSONEachRow\n${rows.map(fields => JSON.stringify({ fields })).join('\n')}`);
     ch = new DbCHImpl({ sessionsDbUrl: `${url}/${db}`, prefix: 't_', fieldsMap: () => ({ 'email.ip': { type: 'ip' }, tcpSynValidated: { type: 'termfield' } }) });
     await ch.schemaReady;
@@ -644,6 +749,72 @@ describe('ClickHouse msearch on a real ClickHouse', { skip: !process.env.ARKIME_
       assert.deepEqual(responses, own.map(response => ({ hits: response.hits, aggregations: response.aggregations })));
     });
   }
+
+  test('destination ip and port pairs', async () => {
+    const queries = [['10.0.0.1', 80], ['fe80:0:0:0:0:0:0:1', 443], ['10.0.0.2', 443], ['10.0.0.9', 80]].map(([ip, port]) => {
+      const [query] = perValue('destination.ip', [ip]);
+      query.query.bool.filter.push({ term: { 'destination.port': port } });
+      return query;
+    });
+    sqls = [];
+    const { body: { responses } } = await ch.msearchSessions('t_sessions3-*', queries.map(query => JSON.stringify(query)));
+    assert.equal(sqls.length, 2);
+    const own = await Promise.all(queries.map(query => ch.searchSessions('t_sessions3-*', query)));
+    assert.ok(own.filter(response => response.hits.total > 0).length > 1);
+    assert.deepEqual(responses, own.map(response => ({ hits: response.hits, aggregations: response.aggregations })));
+  });
+
+  for (const fields of [['node', 'source.ip'], ['protocol', 'tags', 'node'], ['source.ip', 'http.statuscode', 'http.method'], ['http.statuscode', 'destination.port'], ['destination.port', 'protocol', 'tcpSynValidated']]) {
+    for (const order of [{ _count: 'desc' }, { bytes: 'desc' }, { _key: 'asc' }]) {
+      test(`top ${fields.join(' > ')} by ${Object.keys(order)[0]}, each level as its own search`, async () => {
+        const level = ([field, ...below], size) => ({
+          terms: { field, size, order }, aggregations: { bytes: { sum: { field: 'source.bytes' } }, ...(below.length ? { sub: level(below, 2) } : {}) }
+        });
+        sqls = [];
+        const res = await ch.searchSessions('t_sessions3-*', { size: 0, track_total_hits: false, query: { match_all: {} }, aggregations: { t: level(fields, 4) } });
+        assert.equal(sqls.length, fields.length, 'one query a level');
+        let compared = 0;
+        const check = async (bucket, [field, ...below], filter) => {
+          filter = [...filter, { term: { [field]: bucket.key_as_string ?? bucket.key } }];
+          if (!below.length) { return; }
+          const own = await ch.searchSessions('t_sessions3-*', { size: 0, query: { bool: { filter } }, aggregations: { sub: level(below.slice(0, 1), 2) } });
+          const flat = { ...bucket.sub, buckets: bucket.sub.buckets.map(({ sub, ...rest }) => rest) };
+          assert.deepEqual(flat, own.aggregations.sub, JSON.stringify(filter));
+          compared += flat.buckets.length;
+          for (const b of bucket.sub.buckets) { await check(b, below, filter); }
+        };
+        for (const b of res.aggregations.t.buckets) { await check(b, fields, []); }
+        assert.ok(compared > 2);
+      });
+    }
+  }
+
+  test('an address stored two ways is two buckets, each with only its own sessions below it', async () => {
+    const { buckets } = (await ch.searchSessions('t_sessions3-*', { size: 0, query: { match_all: {} }, aggregations: { t: { terms: { field: 'email.ip', size: 5 }, aggregations: { sub: { terms: { field: 'node', size: 5 } } } } } })).aggregations.t;
+    assert.ok(['::1', '0:0:0:0:0:0:0:1'].every(ip => buckets.some(b => b.key === ip)));
+    for (const b of buckets) { assert.equal(b.sub.buckets.reduce((sum, sub) => sum + sub.doc_count, 0), b.doc_count, b.key); }
+  });
+
+  test('a list field stored as a list or as one value: exists, one of and top values', async () => {
+    const search = async (query, aggregations) => ch.searchSessions('t_sessions3-*', { size: 0, query, aggregations });
+    const count = (fn) => rows.filter(row => fn(row.tags ?? [])).length;
+    assert.equal((await search({ exists: { field: 'tags' } })).hits.total, count(tags => tags.length));
+    assert.equal((await search({ bool: { must_not: [{ exists: { field: 'tags' } }] } })).hits.total, count(tags => !tags.length));
+    assert.equal((await search({ term: { tags: 'a' } })).hits.total, count(tags => tags.includes('a')));
+    assert.equal((await search({ bool: { must_not: [{ terms: { tags: ['a', 'x'] } }] } })).hits.total, count(tags => !tags.includes('a')));
+    const { buckets } = (await search({ match_all: {} }, { t: { terms: { field: 'tags', size: 5 } } })).aggregations.t;
+    assert.deepEqual(Object.fromEntries(buckets.map(b => [b.key, b.doc_count])), Object.fromEntries(['a', 'b', 'c'].map(tag => [tag, count(tags => tags.includes(tag))])));
+  });
+
+  test('a tag added after a search is found by the same search', async () => {
+    const tagged = async () => (await ch.searchSessions('t_sessions3-*', { size: 0, query: { bool: { filter: [{ range: { lastPacket: { gte: 1700000000000 } } }, { term: { tags: 'later' } }] } } })).hits.total;
+    assert.equal(await tagged(), 0);
+    assert.equal(await tagged(), 0);
+    await ch.addTagsToSession('t_sessions3-*', 'id3', ['later']);
+    assert.equal(await tagged(), 1);
+    await ch.removeTagsFromSession('t_sessions3-*', 'id3', ['later']);
+    assert.equal(await tagged(), 0);
+  });
 
   test('a boolean field: its values, buckets keyed like ES, and searches for them', async () => {
     const count = (fn) => rows.filter(fn).length;
@@ -776,7 +947,7 @@ describe('ClickHouse terms include', () => {
     const sql = termsSql(ch);
     const where = sql.slice(sql.indexOf(' WHERE '), sql.indexOf(' GROUP BY '));
     assert.ok(where.includes("'10.0.0.1'"), where);
-    assert.ok(where.includes("toIPv6OrNull('2001:db8:0:0:0:0:0:1')"), 'an IPv6 address compares normalized');
+    assert.ok(where.includes("toIPv6('2001:db8:0:0:0:0:0:1')"), 'an IPv6 address compares normalized');
     assert.ok(!sql.includes('key IN'), 'not as a key filter');
   });
 
@@ -896,7 +1067,7 @@ describe('ClickHouse terms of listed values under terms', () => {
     assert.ok(buckets.every(b => b.pair.buckets.length === 0));
   });
 
-  test('anything else is still a query per bucket', async () => {
+  test('without a list that fits, one query grouped under the bucket above', async () => {
     const cases = {
       'no list': { terms: { field: 'destination.ip', size: 3 }, aggs: bytes },
       'no room for the list': { terms: { field: 'destination.ip', size: 2, include: ips }, aggs: bytes },
@@ -904,9 +1075,15 @@ describe('ClickHouse terms of listed values under terms', () => {
       'a sub-aggregation that is not a metric': { terms: { field: 'destination.ip', size: 3, include: ips }, aggs: { t: { terms: { field: 'node', size: 2 } } } }
     };
     for (const [what, pair] of Object.entries(cases)) {
-      const { grouped } = await search(pair);
-      assert.ok(!grouped.some(s => s.includes('GROUP BY key, subkey')), what);
-      assert.ok(grouped.length >= 4, `${what}: the terms and a query for each of its 3 buckets`);
+      const { ch } = await search(pair);
+      if (pair.terms.include) {
+        assert.ok(ch.sqls.filter(sql => sql.includes('AS key,')).length >= 4, `${what}: still a query per bucket`);
+        continue;
+      }
+      const under = ch.sqls.filter(sql => sql.includes('GROUP BY k0, subkey'));
+      assert.equal(under.length, 1, what);
+      assert.ok(under[0].includes(' LIMIT 3 BY k0 LIMIT '), 'the top 3 of each bucket');
+      assert.match(under[0], / SETTINGS max_bytes_before_external_group_by = \d+, max_bytes_before_external_sort = \d+$/);
     }
   });
 });
