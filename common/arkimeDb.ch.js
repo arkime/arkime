@@ -11,6 +11,7 @@ const cryptoLib = require('crypto');
 const { AsyncLocalStorage } = require('async_hooks');
 const http = require('http');
 const https = require('https');
+const { isIP } = require('net');
 const NodeURL = require('url').URL;
 const async = require('async');
 const ArkimeUtil = require('./arkimeUtil');
@@ -88,6 +89,9 @@ const NESTED_OBJECT_ARRAY_PARENTS = ['cert', 'clientCert', 'dns', 'detection'];
 const NESTED_OBJECT_SUB_ARRAYS = new Set(['dns.answers']);
 
 const SCHEMA_SAMPLE_ROWS = 500000;
+// A grouped query with more than this in memory goes to disk
+const GROUPED_MEMORY_BYTES = 2000000000;
+const PAIR_FIELD = ':destination.ip:port'; // no field is named this
 
 // Build `seg1.seg2...` quoting segments that aren't bare identifiers.
 function identPath (path) {
@@ -214,6 +218,30 @@ function splitPercentiles (query) {
     query: { ...query, [aggsKey]: aggs },
     join: (response) => { joinIn(response?.aggregations); return response; }
   };
+}
+
+// A search's time range moves on every reload, so ClickHouse's query condition cache (the parts of the table
+// with no match for a filter) never helps when it's in the filter. where carries it between these marks, which
+// no user text can hold, and splitTime puts it in a step of its own: PREWHERE the filter WHERE the time.
+const TIME_MARK = `/*${cryptoLib.randomUUID()}*/`;
+function splitTime (sql) {
+  const parts = sql.split(TIME_MARK);
+  if (parts.length === 1) { return sql; }
+  // a query with the filter in it more than once keeps each time range where it is
+  if (parts.length !== 3) { return parts.map((part, i) => i % 2 ? ` AND ${part}` : part).join(''); }
+  const time = parts[1];
+  sql = parts[0] + parts[2];
+  const masked = sql.replace(/'(?:\\.|[^'\\])*'|`(?:\\.|``|[^`\\])*`/g, m => '_'.repeat(m.length));
+  const from = masked.search(/ FROM _+\._+ WHERE /);
+  const start = masked.indexOf(' WHERE ', from);
+  let depth = 0; let end = start + 7;
+  for (; end < sql.length; end++) {
+    if (masked[end] === '(') { depth++; } else if (masked[end] === ')') { if (--depth < 0) { break; } }
+    if (!depth && /^ (GROUP BY|ORDER BY|LIMIT|SETTINGS) /.test(masked.slice(end, end + 10))) { break; }
+  }
+  const filter = sql.slice(start + 7, end);
+  if (/^[(1) ]*$/.test(filter)) { return `${sql.slice(0, start)} WHERE ${time}${sql.slice(end)}`; }
+  return `${sql.slice(0, start)} PREWHERE ${filter} WHERE ${time}${sql.slice(end)}`;
 }
 
 function quoteIdent (ident) {
@@ -580,6 +608,7 @@ class DbCHImpl {
   // user is who to show it is for when that isn't the request's
   // log: false keeps the Stats page's own queries out of the ones it shows
   async query (sql, opts = {}) {
+    if (!opts.raw) { sql = splitTime(sql); }
     const requestUser = opts.user ?? this.requestUser();
     const tag = opts.cancelId ?? queryTag.getStore() ?? requestUser;
     const id = `${QUERY_ID_PREFIX}${tag ? encodeURIComponent(tag) : ''}::${cryptoLib.randomUUID()}`;
@@ -771,6 +800,22 @@ class DbCHImpl {
     return `${jsonPath(field)}.:\`${t}\``;
   }
 
+  // A list field stored as either a list or one value in the JSON: its two typed subcolumns, for the checks that
+  // need no list made (columnForField's costs more than the rest of the query). Undefined for any other field
+  listParts (field) {
+    if (MATERIALIZED[field] || this.typedPaths.has(field) || this.nestedArrayParent(field) || !this.isJsonArrayField(field)) { return undefined; }
+    const elemType = ['fileId', 'packetPos', 'packetLen'].includes(field) ? 'Int64' : this.scalarTypeForField(field);
+    const path = jsonPath(field);
+    return { list: `${path}.:\`Array(Nullable(${elemType}))\``, one: `${path}.:\`${elemType}\`` };
+  }
+
+  // One row per distinct value of a list field, its nulls dropped
+  listKeyExpr (field) {
+    const parts = this.listParts(field);
+    if (!parts) { return `arrayJoin(arrayDistinct(${this.columnForField(field)}))`; }
+    return `assumeNotNull(arrayJoin(arrayDistinct(arrayPushBack(${parts.list}, ${parts.one}))))`;
+  }
+
   // A sub-field's values across an Array(JSON) parent, one per element (null where it's missing). The
   // parent[].sub subcolumn reads only that sub-field, a CAST to Array(JSON) reads every object whole.
   nestedValues (nested) {
@@ -899,6 +944,12 @@ class DbCHImpl {
     const sub = (expr) => `(SELECT ${expr}(arrayJoin(${quoteIdent(path)})) FROM ${this.lookupsTableName()} FINAL WHERE id = ${id} AND ${found} = 0)`;
     const col = this.columnForField(field);
     const isArr = this.isJsonArrayField(field);
+    // The viewer has the values it synced: a short list of good addresses and networks is spelled out like
+    // any other ip query, many times faster than looking each row's address up in the table's ranges
+    const known = path === 'ip' ? this.shortcutIps.get(String(lookup.id)) : undefined;
+    if (known?.length && known.length <= 100 && known.every(v => isIP(v.split('/')[0]) && ipRange(v))) {
+      return `(${this.predicateForFieldValue(field, 'IN', known)})`;
+    }
     if (path === 'ip') {
       // Like ES ip terms, a value is an address or a CIDR, compared normalized so
       // IPv6 textual variants match. One that is neither throws, so it can't
@@ -928,6 +979,8 @@ class DbCHImpl {
     return `toString(${col}) IN ${strSet}`;
   }
 
+  shortcutIps = new Map(); // id -> its ip values, as last synced
+
   // Upsert the given shortcut docs (ES lookups hits) into the lookups table.
   // Called from Db.getShortcutsCache whenever the viewer refreshes its
   // shortcuts, so translated queries always see current values. Deleted
@@ -943,7 +996,9 @@ class DbCHImpl {
       number: asArray(s._source.number).map(Number)
     })).join('\n');
     if (rows === this.lastShortcutsSync) { return; }
+    this.shortcutIps = new Map();
     await this.query(`INSERT INTO ${this.lookupsTableName()} (id, ip, string, number) FORMAT JSONEachRow\n${rows}`, { raw: true, text: true });
+    this.shortcutIps = new Map(shortcuts.map((s) => [String(s._id), asArray(s._source.ip).map(String)]));
     this.lastShortcutsSync = rows;
   }
 
@@ -966,6 +1021,11 @@ class DbCHImpl {
   basicPredicate (field, op, value) {
     const col = this.columnForField(field);
     if (this.isJsonArrayField(field)) {
+      const parts = op === '=' || op === 'IN' ? this.listParts(field) : undefined;
+      if (parts) {
+        const list = (op === 'IN' ? value : [value]).map(v => sqlLiteral(v, field)).join(', ');
+        return `(hasAny(${parts.list}, [${list}]) OR ifNull(${parts.one} IN (${list}), 0))`;
+      }
       if (op === '=') { return `has(${col}, ${sqlLiteral(value, field)})`; }
       if (op === 'IN') { return `hasAny(${col}, [${value.map(v => sqlLiteral(v, field)).join(', ')}])`; }
       if (op === '<' || op === '<=' || op === '>' || op === '>=') {
@@ -1005,18 +1065,19 @@ class DbCHImpl {
     if (op !== '=' && op !== 'IN') { return null; }
 
     const values = op === 'IN' ? value : [value];
-    const parts = []; const plain = [];
+    const parts = []; const plain = []; const exact6 = [];
     for (const v of values) {
       const r = typeof v === 'string' ? ipRange(v) : null;
       if (r && !r.exact) {
         parts.push(wrap(between(r)));
       } else if (r && r.exact && String(v).includes(':')) {
         // Exact IPv6: normalize both sides so textual variants compare equal
-        parts.push(wrap((x) => `${norm(x)} = toIPv6OrNull(${sqlLiteral(r.lo)})`));
+        exact6.push(`toIPv6(${sqlLiteral(r.lo)})`);
       } else {
         plain.push(v);
       }
     }
+    if (exact6.length) { parts.push(wrap((x) => `(position(toString(${x}), ':') > 0 AND ${norm(x)} IN (${exact6.join(', ')}))`)); }
     if (parts.length === 0) { return null; }
     if (plain.length === 1) { parts.push(this.basicPredicate(field, '=', plain[0])); }
     if (plain.length > 1) { parts.push(this.basicPredicate(field, 'IN', plain)); }
@@ -1025,6 +1086,19 @@ class DbCHImpl {
 
   translateClause (clause) {
     return this.compileNode(EsQuery.parse(clause, { unsupported: chError }));
+  }
+
+  // A query as a WHERE expression, the time ranges every row must be in marked for splitTime
+  #whereOf (clause) {
+    const node = EsQuery.parse(clause, { unsupported: chError });
+    const all = [];
+    const flatten = (n) => { if (n.and) { n.and.forEach(flatten); } else { all.push(n); } };
+    flatten(node);
+    const isTime = (n) => n.op === 'range' && ['firstPacket', 'lastPacket', 'timestamp', '@timestamp'].includes(n.field);
+    const times = all.filter(isTime);
+    if (!times.length) { return `(${this.compileNode(node)})`; }
+    const rest = all.filter(n => !isTime(n)).map(n => `(${this.compileNode(n)})`).join(' AND ') || '1';
+    return `(${rest}${TIME_MARK}${times.map(n => `(${this.compileNode(n)})`).join(' AND ')}${TIME_MARK})`;
   }
 
   // One node of the EsQuery tree as a WHERE expression
@@ -1059,6 +1133,8 @@ class DbCHImpl {
       if (this.isJsonArrayField(field)) {
         // columnForField already yields [] for missing/null paths; a raw
         // isNotNull(path) read of the Dynamic column would be ~10x slower.
+        const parts = this.listParts(field);
+        if (parts) { return `(notEmpty(${parts.list}) OR isNotNull(${parts.one}))`; }
         return `length(${this.columnForField(field)}) > 0`;
       }
       if (this.typedPaths.has(field)) {
@@ -1163,7 +1239,7 @@ class DbCHImpl {
     const projection = this.projectionFromQuery(query);
     const select = projection.map(field => this.selectExpr(field));
 
-    const where = '(' + this.translateClause(query.query || { match_all: {} }) + ')' + (opts.timeClause || '');
+    const where = this.#whereOf(query.query || { match_all: {} }) + (opts.timeClause || '');
     const order = this.translateSort(query.sort);
     const size = Math.max(0, Number(opts.size ?? query.size ?? 10) || 0);
     const from = Math.max(0, Number(opts.from ?? query.from ?? 0) || 0);
@@ -1325,7 +1401,7 @@ class DbCHImpl {
       const baseCol = this.columnForField(field);
       // arrayDistinct matches ES semantics: a doc counts once per bucket even
       // if the value repeats within its array.
-      keyExpr = this.isJsonArrayField(field) ? `arrayJoin(arrayDistinct(${baseCol}))` : baseCol;
+      keyExpr = this.isJsonArrayField(field) ? this.listKeyExpr(field) : baseCol;
     }
 
     // ES include, a list of values: only those are buckets (a field's own IN
@@ -1346,9 +1422,9 @@ class DbCHImpl {
     // terms of listed values run as one grouped query for ALL buckets;
     // anything else falls back to per-bucket.
     const subAggs = agg.aggregations || agg.aggs || {};
-    const metricSubs = []; const histoSubs = []; const listedSubs = []; const otherSubs = [];
+    const metricSubs = []; const histoSubs = []; const listedSubs = []; const groupedSubs = []; const otherSubs = [];
     for (const [subName, subAgg] of Object.entries(subAggs)) {
-      if (this.isMetricAgg(subAgg)) { metricSubs.push([subName, subAgg]); } else if (subAgg.histogram || subAgg.date_histogram) { histoSubs.push([subName, subAgg]); } else if (this.isListedTermsSub(subAgg)) { listedSubs.push([subName, subAgg]); } else { otherSubs.push([subName, subAgg]); }
+      if (this.isMetricAgg(subAgg)) { metricSubs.push([subName, subAgg]); } else if (subAgg.histogram || subAgg.date_histogram) { histoSubs.push([subName, subAgg]); } else if (this.isListedTermsSub(subAgg)) { listedSubs.push([subName, subAgg]); } else if (this.isGroupedTermsSub(subAgg)) { groupedSubs.push([subName, subAgg]); } else { otherSubs.push([subName, subAgg]); }
     }
     const metricSelect = metricSubs.map(([subName, subAgg]) => `${this.metricExpression(subAgg)} AS ${quoteIdent(subName)}`);
 
@@ -1384,6 +1460,8 @@ class DbCHImpl {
         this.runTermsHistogramSub(buckets, keyExpr, bucketWhereFn, field, subName, subAgg, where, budget)),
       ...listedSubs.map(([subName, subAgg]) =>
         this.runTermsListedSub(buckets, keyExpr, bucketWhereFn, field, subName, subAgg, where, budget)),
+      ...groupedSubs.map(([subName, subAgg]) =>
+        this.runTermsGroupedSub(buckets.map(bucket => ({ bucket, keys: [bucket.key] })), [{ keyExpr, bucketWhereFn, field }], subName, subAgg, where, budget)),
       otherSubs.length === 0
         ? undefined
         : async.eachLimit(buckets, BUCKET_QUERY_CONCURRENCY, async (bucket) => {
@@ -1434,6 +1512,8 @@ class DbCHImpl {
   // The rows in any of a terms agg's buckets
   bucketsKeyFilter (buckets, bucketWhereFn, field) {
     const keys = buckets.map(b => b.key);
+    // an address key is the stored text, which needs no normalizing to find its own rows
+    if (!bucketWhereFn && this.isIpField(field) && !this.isJsonArrayField(field)) { return this.basicPredicate(field, 'IN', keys); }
     return bucketWhereFn
       ? '(' + keys.map(key => bucketWhereFn(key)).join(' OR ') + ')'
       : this.predicateForFieldValue(field, 'IN', keys);
@@ -1481,6 +1561,75 @@ class DbCHImpl {
       for (const subSubName of Object.keys(subSubs)) { sb[subSubName] = { value: row[subSubName] ?? 0 }; }
       bucket[subName].buckets.push(sb);
     }
+  }
+
+  // A terms sub-agg that one grouped query can answer for every bucket above
+  // it: top values of a field, with metrics or more such sub-aggs beside them
+  isGroupedTermsSub (subAgg) {
+    const terms = subAgg.terms;
+    if (!terms || terms.script || !terms.field || terms.include !== undefined || DATE_FIELDS.has(terms.field)) { return false; }
+    if (this.fieldsMap()[terms.field]?.type?.endsWith('textfield')) { return false; }
+    return Object.values(subAgg.aggregations || subAgg.aggs || {}).every(a => this.isMetricAgg(a) || this.isGroupedTermsSub(a));
+  }
+
+  // Such a sub-agg under one or more levels of terms aggs: each level is one
+  // query grouped by the keys above it too, keeping the top of each, instead
+  // of one query per bucket. parents are the buckets above with their keys,
+  // levels how each of those keys is made.
+  async runTermsGroupedSub (parents, levels, subName, subAgg, where, budget) {
+    for (const { bucket } of parents) { bucket[subName] = { doc_count_error_upper_bound: 0, sum_other_doc_count: 0, buckets: [] }; }
+    if (parents.length === 0) { return; }
+
+    const terms = subAgg.terms;
+    const metricSubs = []; const termsSubs = [];
+    for (const [aggName, a] of Object.entries(subAgg.aggregations || subAgg.aggs || {})) { (this.isMetricAgg(a) ? metricSubs : termsSubs).push([aggName, a]); }
+    const baseCol = this.columnForField(terms.field);
+    const keyExpr = this.isJsonArrayField(terms.field) ? this.listKeyExpr(terms.field) : baseCol;
+
+    // ordered as runTermsAgg orders a terms agg of its own
+    const tieExpr = this.isIpField(terms.field) ? 'toIPv6OrNull(subkey)' : 'subkey';
+    const orderBy = termsOrderBy(terms.order, (orderKey) => {
+      if (orderKey === '_key') { return tieExpr; }
+      if (orderKey !== '_count' && metricSubs.some(([aggName]) => aggName === metricOrderName(orderKey))) { return quoteIdent(metricOrderName(orderKey)); }
+      return 'doc_count';
+    });
+
+    const upper = levels.map((level, i) => `k${i}`);
+    const select = [
+      ...levels.map((level, i) => `${level.keyExpr} AS k${i}`), `${keyExpr} AS subkey`, 'count() AS doc_count',
+      ...metricSubs.map(([aggName, a]) => `${this.metricExpression(a)} AS ${quoteIdent(aggName)}`)
+    ].join(', ');
+    // the rows with a wanted key at every level, then only the wanted keys: an
+    // array's other values, and pairs of keys that aren't one bucket, go
+    const filter = levels.map((level, i) => {
+      const keys = [...new Set(parents.map(p => p.keys[i]))].map(key => ({ key }));
+      return `(${this.bucketsKeyFilter(keys, level.bucketWhereFn, level.field)})`;
+    }).join(' AND ');
+    const literals = parents.map(p => `(${p.keys.map((key, i) => sqlLiteral(key, levels[i].field)).join(', ')})`);
+    const wanted = `(${upper.join(', ')}) IN (${literals.join(', ')})`;
+    const size = Math.min(Math.max(1, Math.floor(Number(terms.size) || 10)), bucketLimit(budget));
+    const grouped = `SELECT ${select} FROM ${this.tableName()} WHERE (${where}) AND ${filter} GROUP BY ${upper.join(', ')}, subkey HAVING ${wanted} AND isNotNull(subkey) AND toString(subkey) != ''`;
+    const rows = (await this.query(`SELECT *, sum(doc_count) OVER (PARTITION BY ${upper.join(', ')}) AS level_total FROM (${grouped}) ORDER BY ${orderBy}, ${tieExpr} ASC LIMIT ${size} BY ${upper.join(', ')} LIMIT ${bucketLimit(budget)} SETTINGS max_bytes_before_external_group_by = ${GROUPED_MEMORY_BYTES}, max_bytes_before_external_sort = ${GROUPED_MEMORY_BYTES}`)).data || [];
+    addBuckets(budget, rows.length);
+
+    const byKeys = new Map(parents.map(p => [JSON.stringify(p.keys.map(String)), p]));
+    const made = [];
+    for (const row of rows) {
+      const above = byKeys.get(JSON.stringify(upper.map(k => String(row[k]))));
+      if (!above) { continue; }
+      const sub = above.bucket[subName];
+      const sb = { key: row.subkey, doc_count: Number(row.doc_count) };
+      for (const [aggName] of metricSubs) { sb[aggName] = { value: row[aggName] ?? 0 }; }
+      if (!sub.buckets.length) { sub.sum_other_doc_count = Number(row.level_total); }
+      sub.sum_other_doc_count -= sb.doc_count;
+      sub.buckets.push(sb);
+      made.push({ bucket: sb, keys: [...above.keys, row.subkey] });
+    }
+
+    const below = [...levels, { keyExpr, field: terms.field }];
+    await Promise.all(termsSubs.map(([aggName, a]) => this.runTermsGroupedSub(made, below, aggName, a, where, budget)));
+    // last, the level below finds its bucket by the value
+    for (const { bucket } of made) { Object.assign(bucket, bucketKey(terms.field, bucket.key)); }
   }
 
   // The start of the interval a time column falls in, the buckets starting
@@ -1653,20 +1802,47 @@ class DbCHImpl {
     return options?.cancelId ? queryTag.run(String(options.cancelId), fn) : fn();
   }
 
+  // How many sessions match: a page's widgets ask for the same one at about the same time, so a user's requests
+  // share one that is still running. One that failed or was cancelled for another request is run again
+  #counts = new Map();
+  async #sharedCount (where) {
+    const run = async () => Number((await this.query(`SELECT count() AS count FROM ${this.tableName()} WHERE ${where}`)).data?.[0]?.count ?? 0);
+    const key = `${this.requestUser() ?? ''} ${where}`;
+    const shared = this.#counts.get(key);
+    if (shared) {
+      try { return await shared; } catch { return run(); }
+    }
+    const count = run();
+    this.#counts.set(key, count);
+    const drop = () => { if (this.#counts.get(key) === count) { this.#counts.delete(key); } };
+    count.then(drop, drop);
+    return count;
+  }
+
   async searchSessions (index, query, options = {}) {
     const split = splitPercentiles(query);
     return split.join(await this.#tagged(options, () => this.#searchSessions(index, split.query, options)));
   }
 
+  // A search's own time graph, whose buckets hold every match once: they add up to the total
+  #timelineAgg (aggs) {
+    return Object.keys(aggs ?? {}).find((aggName) => {
+      const histo = aggs[aggName].histogram ?? aggs[aggName].date_histogram;
+      return ['firstPacket', 'lastPacket'].includes(histo?.field) && !histo.order && (histo.min_doc_count ?? 0) <= 1;
+    });
+  }
+
   async #searchSessions (index, query, options) {
     await this.waitForSchema();
     const translated = this.translateQuery(query, { ...options, timeClause: this.timeClauseFromIndex(index) });
+    const aggs = query.aggregations || query.aggs;
+    const timeline = this.#timelineAgg(aggs);
     const [rowsResult, countResult, aggregations] = await Promise.all([
       translated.size === 0 ? { data: [] } : this.query(translated.sql),
-      this.query(`SELECT count() AS count FROM ${this.tableName()} WHERE ${translated.where}`),
+      timeline || query.track_total_hits === false ? 0 : this.#sharedCount(translated.where),
       this.translateAggs(query.aggregations || query.aggs, translated.where)
     ]);
-    const total = Number(countResult.data?.[0]?.count ?? 0);
+    const total = timeline ? aggregations[timeline].buckets.reduce((sum, b) => sum + b.doc_count, 0) : countResult;
     const hits = this.rowsToHits(rowsResult.data || [], translated.projection);
     this.attachSort(hits, query.sort);
     return { hits: { total, hits }, aggregations };
@@ -1761,15 +1937,29 @@ class DbCHImpl {
     const parsed = splits.map(split => split.query);
     const batch = this.#termBatch(parsed);
     const responses = batch
-      ? await this.#tagged(options, () => this.#batchedSearch(index, parsed[0], batch))
+      ? await this.#tagged(options, () => this.#batchedSearch(index, batch.query, batch))
       : await async.mapLimit(parsed, MSEARCH_CONCURRENCY, async (query) => this.searchSessions(index, query, options));
     return { body: { responses: responses.map((response, i) => splits[i].join(response)) } };
+  }
+
+  // spigraph's ip.dst:port ends each query with an ip term and a port term: put them in one clause for termOf
+  #joinPairs (queries) {
+    const isPair = (query) => {
+      const [ip, port] = (Array.isArray(query.query?.bool?.filter) ? query.query.bool.filter : []).slice(-2).map(c => Object.keys(c?.term ?? {}).join());
+      return ip === 'destination.ip' && port === 'destination.port';
+    };
+    if (!queries.every(isPair)) { return queries; }
+    return queries.map((query) => {
+      const { filter } = query.query.bool;
+      return { ...query, query: { ...query.query, bool: { ...query.query.bool, filter: [...filter.slice(0, -2), { bool: { filter: filter.slice(-2) } }] } } };
+    });
   }
 
   // The field and values when the searches differ only in a last term filter on one field,
   // and their aggregations are ones a GROUP BY on the value answers the same way
   #termBatch (queries) {
     if (queries.length < 2 || queries.length > MAX_BATCH_VALUES) { return undefined; }
+    queries = this.#joinPairs(queries);
     const filters = queries[0].query?.bool?.filter;
     if (!Array.isArray(filters) || filters.length === 0) { return undefined; }
     const last = filters.length - 1;
@@ -1778,7 +1968,13 @@ class DbCHImpl {
       const clause = Array.isArray(filter) && filter.length === filters.length ? filter[last] : undefined;
       if (clause === null || typeof clause !== 'object' || Object.keys(clause).length !== 1) { return undefined; }
       const term = clause.term;
-      return term !== null && typeof term === 'object' && Object.keys(term).length === 1 ? term : undefined;
+      if (term !== null && typeof term === 'object' && Object.keys(term).length === 1) { return term; }
+      // ip.dst:port's two terms, as one term of both
+      const both = clause.bool?.filter ?? clause.bool?.must;
+      if (!Array.isArray(both) || both.length !== 2 || Object.keys(clause.bool).length !== 1) { return undefined; }
+      const [ip, port] = both.map(c => c?.term);
+      if (!ip || !port || Object.keys(ip).join() !== 'destination.ip' || Object.keys(port).join() !== 'destination.port') { return undefined; }
+      return { [PAIR_FIELD]: [ip['destination.ip'], Number(port['destination.port'])] };
     };
     const rest = (query) => JSON.stringify({ ...query, query: { ...query.query, bool: { ...query.query.bool, filter: query.query.bool.filter.slice(0, last) } } });
 
@@ -1786,13 +1982,14 @@ class DbCHImpl {
     if (!first || !this.#batchable(queries[0])) { return undefined; }
     const field = Object.keys(first)[0];
     const common = rest(queries[0]);
+    if (field === PAIR_FIELD && !this.#pairLookup(queries.map(q => termOf(q)?.[field] ?? []))) { return undefined; }
     const values = [];
     for (const query of queries) {
       const term = termOf(query);
       if (!term || !Object.hasOwn(term, field) || rest(query) !== common) { return undefined; }
       values.push(term[field]);
     }
-    return { field, values };
+    return { field, values, query: queries[0] };
   }
 
   // No hits, and only metric aggs or date histograms of metrics
@@ -1805,6 +2002,21 @@ class DbCHImpl {
       return Object.keys(agg).every(key => ['histogram', 'date_histogram', 'aggregations', 'aggs'].includes(key)) &&
         Object.values(agg.aggregations || agg.aggs || {}).every(sub => this.isMetricAgg(sub));
     });
+  }
+
+  // Several destination ip and port pairs, each row's own pair looked up once
+  #pairLookup (values) {
+    const ranges = values.map(([ip]) => typeof ip === 'string' ? ipRange(ip) : null);
+    if (!ranges.every(r => r?.exact) || !values.every(([, port]) => Number.isInteger(port))) { return undefined; }
+    const literals = values.map(([, port], i) => `(toIPv6(${sqlLiteral(ranges[i].lo)}), toInt64(${port}))`);
+    if (new Set(literals).size !== literals.length) { return undefined; }
+    const row = `(toIPv6OrDefault(${this.columnForField('destination.ip')}), toInt64(ifNull(${this.columnForField('destination.port')}, -1)))`;
+    const ips = [...new Set(values.map(([ip]) => ip))];
+    const ports = [...new Set(values.map(([, port]) => port))];
+    return {
+      tag: `indexOf([${literals.join(', ')}], ${row}) - 1`,
+      match: `(${this.predicateForFieldValue('destination.port', 'IN', ports)}) AND (${this.predicateForFieldValue('destination.ip', 'IN', ips)}) AND has([${literals.join(', ')}], ${row})`
+    };
   }
 
   // Each value's term on its own, every row compared to every value
@@ -1859,7 +2071,7 @@ class DbCHImpl {
     const filter = query.query.bool.filter.slice(0, -1);
     const common = { ...query, query: { ...query.query, bool: { ...query.query.bool, filter } } };
     const { where } = this.translateQuery(common, { timeClause: this.timeClauseFromIndex(index) });
-    const { tag, match } = this.#valueLookup(field, values) ?? this.#valueMatches(field, values);
+    const { tag, match } = field === PAIR_FIELD ? this.#pairLookup(values) : (this.#valueLookup(field, values) ?? this.#valueMatches(field, values));
     const scan = `FROM ${this.tableName()} WHERE ${where} AND ${match}`;
 
     const aggs = Object.entries(common.aggregations || common.aggs || {});
@@ -1869,7 +2081,9 @@ class DbCHImpl {
     const budgets = values.map(() => ({ buckets: 0 }));
 
     const metricSelect = metrics.map(([aggName, agg]) => `, ${this.metricExpression(agg)} AS ${quoteIdent(aggName)}`).join('');
-    const counts = this.query(`SELECT ${tag} AS __v, count() AS __count${metricSelect} ${scan} GROUP BY __v`).then((result) => {
+    // the time graph's buckets add up to each value's count
+    const timeline = metrics.length ? undefined : this.#timelineAgg(Object.fromEntries(aggs));
+    const counts = timeline ? undefined : this.query(`SELECT ${tag} AS __v, count() AS __count${metricSelect} ${scan} GROUP BY __v`).then((result) => {
       const byValue = new Map((result.data || []).map(row => [Number(row.__v), row]));
       responses.forEach((response, i) => {
         const row = byValue.get(i) ?? {};
@@ -1890,6 +2104,7 @@ class DbCHImpl {
       byValue.forEach((valueBuckets, i) => {
         addBuckets(budgets[i], valueBuckets.length);
         responses[i].aggregations[aggName] = { buckets: valueBuckets };
+        if (aggName === timeline) { responses[i].hits.total = valueBuckets.reduce((sum, b) => sum + b.doc_count, 0); }
       });
     });
     await Promise.all([counts, ...buckets]);
@@ -1966,6 +2181,7 @@ class DbCHImpl {
     if (nodes) { where += ` AND node IN (${nodes.length ? nodes.map(n => sqlLiteral(n)).join(', ') : "''"})`; }
 
     // A lightweight UPDATE writes a patch part and is visible to the re-search the viewer does after tagging
+    this.#counts.clear();
     await this.query(`UPDATE ${this.tableName()} SET ${assignments.join(', ')} WHERE ${where} SETTINGS enable_lightweight_update = 1`, { text: true });
     return { result: 'updated' };
   }
