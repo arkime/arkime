@@ -79,8 +79,10 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         세션의 Shark 탭은 <a href="https://www.wireshark.org">Wireshark</a>의 tshark를 실행합니다.
         tshark는 GPL-2.0-or-later 라이선스가 적용되는 별도의 프로그램입니다.
-        Arkime은 tshark에 링크하거나 tshark를 포함하지 않으며, tshark는 운영 체제 또는 선택 사항인
-        tshark-arkime 패키지에서 제공됩니다.
+        Arkime은 tshark에 링크하지 않습니다.
+        Arkime 패키지(rpm, deb, apk, pkg, ...)에는 tshark가 포함되어 있지 않으며, tshark는 운영 체제 또는 선택 사항인
+        tshark-arkime 패키지에서 제공됩니다. 이 패키지는 Arkime 프로젝트가 수정하지 않은 Wireshark 소스로 빌드합니다.
+        Arkime Docker 이미지에는 tshark-arkime이 포함되어 있습니다.
         Wireshark는 Wireshark Foundation의 등록 상표이며, Arkime은 Wireshark Foundation과 제휴 관계가 없습니다.
       </p>
       <p v-if="tshark.admin && tshark.path">
@@ -114,6 +116,10 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         패킷 탭에서는 패킷을 <a href="https://github.com/gchq/CyberChef">CyberChef</a>에서 열 수 있습니다.
         CyberChef는 Arkime과 함께 제공되며 Apache License 2.0에 따라 라이선스가 부여됩니다.
+      </p>
+      <p>
+        Suricata, Zeek, OpenSearch, Elasticsearch, ClickHouse, PostgreSQL, SQLite 등 기타 제품 이름은
+        해당 소유자의 상표일 수 있으며, 이러한 이름의 사용이 제휴나 보증을 의미하지는 않습니다.
       </p>
 
       <hr>

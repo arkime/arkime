@@ -79,8 +79,10 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         Seansi vahekaart Shark käivitab programmi tshark, mis pärineb projektist <a href="https://www.wireshark.org">Wireshark</a> –
         see on eraldiseisev programm, mille litsents on GPL-2.0-or-later.
-        Arkime ei lingi tsharki enda külge ega sisalda seda; see pärineb operatsioonisüsteemist või valikulisest
-        paketist tshark-arkime.
+        Arkime ei lingi tsharki enda külge.
+        Arkime paketid (rpm, deb, apk, pkg, ...) ei sisalda seda; see pärineb operatsioonisüsteemist või valikulisest
+        paketist tshark-arkime, mille Arkime projekt ehitab Wiresharki muutmata lähtekoodist.
+        Arkime Dockeri tõmmised sisaldavad paketti tshark-arkime.
         Wireshark on Wireshark Foundationi registreeritud kaubamärk ja Arkime ei ole sellega seotud.
       </p>
       <p v-if="tshark.admin && tshark.path">
@@ -114,6 +116,10 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         Vahekaart Paketid saab avada pakette rakenduses <a href="https://github.com/gchq/CyberChef">CyberChef</a>,
         mis tuleb Arkime'ga kaasa ja mille litsents on Apache License 2.0.
+      </p>
+      <p>
+        Muud tootenimed, nagu Suricata, Zeek, OpenSearch, Elasticsearch, ClickHouse, PostgreSQL ja SQLite,
+        võivad olla nende omanike kaubamärgid ning nende kasutamine ei tähenda seotust ega heakskiitu.
       </p>
 
       <hr>

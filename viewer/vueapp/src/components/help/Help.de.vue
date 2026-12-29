@@ -79,8 +79,10 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         Die Registerkarte „Shark“ der Sitzung führt tshark aus <a href="https://www.wireshark.org">Wireshark</a> aus,
         ein eigenständiges Programm, das unter der GPL-2.0-or-later lizenziert ist.
-        Arkime ist weder gegen tshark gelinkt noch enthält es tshark; tshark stammt aus dem Betriebssystem oder aus dem optionalen
-        Paket tshark-arkime.
+        Arkime ist nicht gegen tshark gelinkt.
+        Die Arkime-Pakete (rpm, deb, apk, pkg, ...) enthalten es nicht; tshark stammt aus dem Betriebssystem oder aus dem optionalen
+        Paket tshark-arkime, das das Arkime-Projekt aus unverändertem Wireshark-Quellcode baut.
+        Die Docker-Images von Arkime enthalten tshark-arkime.
         Wireshark ist eine eingetragene Marke der Wireshark Foundation; Arkime steht in keiner Verbindung zu ihr.
       </p>
       <p v-if="tshark.admin && tshark.path">
@@ -114,6 +116,10 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         Die Registerkarte „Pakete“ kann Pakete in <a href="https://github.com/gchq/CyberChef">CyberChef</a> öffnen,
         das mit Arkime ausgeliefert wird und unter der Apache License 2.0 lizenziert ist.
+      </p>
+      <p>
+        Andere Produktnamen wie Suricata, Zeek, OpenSearch, Elasticsearch, ClickHouse, PostgreSQL und SQLite
+        können Marken ihrer jeweiligen Inhaber sein; ihre Verwendung bedeutet keine Verbindung oder Billigung.
       </p>
 
       <hr>
