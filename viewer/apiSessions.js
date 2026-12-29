@@ -2750,8 +2750,12 @@ class SessionAPIs {
   // aggregation's field, as ViewerUtils.bucketValue names them. The filter
   // leaves out the sessions without any of them, include the other values of
   // the sessions that have several.
-  static #onlyValues (query, terms, values) {
-    query.query.bool.filter = [...[].concat(query.query.bool.filter ?? []), { terms: { [terms.field]: values } }];
+  // filter false leaves the filter out: every session is searched and counted
+  // in the total, the aggregation is the same.
+  static #onlyValues (query, terms, values, filter = true) {
+    if (filter) {
+      query.query.bool.filter = [...[].concat(query.query.bool.filter ?? []), { terms: { [terms.field]: values } }];
+    }
     terms.include = values;
     terms.size = values.length;
   }
@@ -4509,6 +4513,9 @@ class SessionAPIs {
       const sortAggs = spec.sortAggKey ? { [spec.sortAggKey]: widgetAggs[spec.sortAggKey] } : {};
       const allAggs = { ...widgetAggs, ...PAIR_AGGS };
       // the pairs shown are searched as their first values by their second ones
+      // arkstore keeps what each segment adds to these, by the query: with the
+      // values in it, one new to the list would have them all searched again
+      const filter = Db.sessionsOnEs() || Object.values(allAggs).some(agg => agg.cardinality || agg.percentiles);
       const sumsLast = Db.sessionsOnEs() && spec.length * spec.length <= IP_DST_PORT_MAX_PAIRS && Object.keys(allAggs).length > Object.keys(sortAggs).length;
 
       const topValues = await Db.searchSessions(indices, {
@@ -4529,7 +4536,7 @@ class SessionAPIs {
             }
           }
         });
-        if (more || some.length < values.length) { SessionAPIs.#onlyValues(search, search.aggregations.ips.terms, some.map(ViewerUtils.bucketValue)); }
+        if (more || some.length < values.length) { SessionAPIs.#onlyValues(search, search.aggregations.ips.terms, some.map(ViewerUtils.bucketValue), filter); }
         return (await Db.searchSessions(indices, search, { ...options })).aggregations?.ips?.buckets ?? [];
       };
 
