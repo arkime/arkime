@@ -8,10 +8,11 @@
  *    Each packet is sent to every hostname in the comma separated list.
  *    Each hostname can have an optional :<port>, otherwise port 37008 is used.
  *    bpf_filter defaults to
- *      "not ((host <hostname> and udp and (port <port> or ip[6:2] & 0x1fff != 0)) or ...)"
+ *      "not ((host <hostname> and udp and (port <port> or (src host <our ip> and ip[6:2] & 0x1fff != 0))) or ...)"
  *    if not provided, which prevents forwarding packets that are already being sent to any destination.
  *    A full size packet sent out the interface being read is fragmented, and only its first fragment
- *    has the port, so the other fragments to a destination are left out too.
+ *    has the port, so the other udp fragments we send to a destination are left out too. A bpf_filter
+ *    that is provided replaces the default, so it needs to leave them out itself.
  *    Only Ethernet interfaces are supported, TZSP's header says the frames are Ethernet.
  *
  * Compile: cc tzsp_forwarder.c -o tzsp_forwarder -lpcap
@@ -68,6 +69,22 @@ void packet_handler(u_char *user_data, const struct pcap_pkthdr *pkthdr, const u
         sendto(sock_fd, tzsp_packet, caplen + offset, 0,
                (struct sockaddr *)&dest_addrs[i], sizeof(dest_addrs[i]));
     }
+}
+
+// The ip address packets to dest are sent from, connecting a UDP socket doesn't send anything
+int source_ip(const struct sockaddr_in *dest, char *ip, socklen_t iplen) {
+    struct sockaddr_in src;
+    socklen_t srclen = sizeof(src);
+
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0)
+        return -1;
+
+    int ok = connect(fd, (const struct sockaddr *)dest, sizeof(*dest)) == 0 &&
+             getsockname(fd, (struct sockaddr *)&src, &srclen) == 0 &&
+             inet_ntop(AF_INET, &src.sin_addr, ip, iplen) != NULL;
+    close(fd);
+    return ok ? 0 : -1;
 }
 
 int main(int argc, char *argv[]) {
@@ -145,9 +162,10 @@ int main(int argc, char *argv[]) {
     if (argc == 4) {
         filter_exp = argv[3]; // Use provided filter
     } else {
-        // "not ((host a and udp and (port 37008 or ip[6:2] & 0x1fff != 0)) or (host b and udp and (port 1234 or ...)) ...)"
-        // Each destination adds at most " or (host  and udp and (port 65535 or ip[6:2] & 0x1fff != 0))" (60 bytes) plus its hostname
-        size_t len = strlen(hostnames) + num_dests * 64 + 16;
+        // "not ((host a and udp and (port 37008 or (src host 10.0.0.1 and ip[6:2] & 0x1fff != 0))) or (host b ...) ...)"
+        // The port isn't tied to our ip, so if our ip changes we still never forward what we send in a loop.
+        // Each destination adds less than 128 bytes plus its hostname
+        size_t len = strlen(hostnames) + num_dests * 128 + 16;
         default_filter_exp = malloc(len);
         if (!default_filter_exp) {
             perror("malloc");
@@ -156,7 +174,13 @@ int main(int argc, char *argv[]) {
 
         int pos = snprintf(default_filter_exp, len, "not (");
         for (int i = 0; i < num_dests; i++) {
-            int n = snprintf(default_filter_exp + pos, len - pos, "%s(host %s and udp and (port %d or ip[6:2] & 0x1fff != 0))", i > 0 ? " or " : "", dest_names[i], dest_ports[i]);
+            // If our ip isn't known leave out all the udp fragments of the destination
+            char ip[INET_ADDRSTRLEN];
+            char src[INET_ADDRSTRLEN + 16] = "";
+            if (source_ip(&dest_addrs[i], ip, sizeof(ip)) == 0)
+                snprintf(src, sizeof(src), "src host %s and ", ip);
+
+            int n = snprintf(default_filter_exp + pos, len - pos, "%s(host %s and udp and (port %d or (%sip[6:2] & 0x1fff != 0)))", i > 0 ? " or " : "", dest_names[i], dest_ports[i], src);
             if (n < 0 || (size_t)n >= len - pos) {
                 fprintf(stderr, "Hostnames too long\n");
                 return 1;
