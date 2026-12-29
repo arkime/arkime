@@ -198,12 +198,13 @@ $json = viewerPostToken("/api/user", '{"userId": "sac-nocron", "userName": "No C
 ok($json->{success}, "sac-nocron created");
 my $noCronToken = getTokenCookie("sac-nocron");
 
-$json = viewerPostToken("/api/cron?arkimeRegressionUser=sac-nocron", qq({"name":"nocron","since":-1,"query":"protocols == tls && $files","action":"tag","tags":"nocron$suffix"}), $noCronToken);
-ok($json->{success}, "query created before disableCron is set");
-my $key4 = $json->{query}->{key};
-
 $json = viewerPostToken("/api/user/sac-nocron", '{"userName":"No Cron", "enabled":true, "webEnabled":true, "roles":["arkimeUser"], "disableCron":true}', $token);
 ok($json->{success}, "disableCron set on sac-nocron");
+
+# creating a query runs it right away, so the admin makes it for them once disableCron is set
+$json = viewerPostToken("/api/cron?userId=sac-nocron", qq({"name":"nocron","since":-1,"query":"protocols == tls && $files","action":"tag","tags":"nocron$suffix"}), $token);
+is($json->{query}->{creator}, "sac-nocron", "query created for the disableCron user");
+my $key4 = $json->{query}->{key};
 
 $json = viewerGetToken("/api/user?arkimeRegressionUser=sac-nocron", $noCronToken);
 is($json->{disableCron}, 1, "api/user returns disableCron");

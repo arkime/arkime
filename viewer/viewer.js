@@ -67,6 +67,7 @@ const UserAPIs = require('./apiUsers');
 const HistoryAPIs = require('./apiHistory');
 const ShortcutAPIs = require('./apiShortcuts');
 const MiscAPIs = require('./apiMisc');
+const MultiesAPIs = require('./apiMulties');
 const Banner = require('../common/banner');
 const ViewConfig = require('../common/viewConfig');
 const MCPServer = require('../common/mcpServer');
@@ -82,6 +83,8 @@ app.enable('jsonp callback');
 app.set('views', path.join(__dirname, '/views'));
 app.set('view engine', 'pug');
 
+// before the body is read, see gate
+app.use(MultiesAPIs.gate);
 app.use(ArkimeUtil.jsonParser);
 // must sit right after the parser so a bad /mcp body is a JSON-RPC parse error
 app.use(MCPServer.parseErrorMiddleware());
@@ -487,6 +490,10 @@ app.use('/mcp', MCPServer.router({
   enabled: () => ArkimeConfig.getBool('mcpEnabled', false),
   webUrl: Config.arkimeWebURL
 }));
+
+// multies endpoint -----------------------------------------------------------
+// Before Auth.app() on purpose: multies isn't a user, MultiesAPIs.gate only lets its own s2s token through
+app.post(['/api/multies/ping', '/api/multies/:db(sessions|cluster)/:op'], [ArkimeUtil.noCacheJson], MultiesAPIs.answer);
 
 // the navbar's detections dot polls this, which isn't the user using Arkime
 app.use('/api/detections/latest', (req, res, next) => User.withoutLastUsed(next));
@@ -2879,6 +2886,8 @@ process.on('unhandledRejection', (reason, p) => {
 
 async function premain () {
   await Config.initialize({ initAuth: true });
+
+  MultiesAPIs.initialize({ multiES: internals.multiES });
 
   const usersHost = ArkimeConfig.usersDbUrls();
   const usersPrefix = ArkimeConfig.usersPrefix(internals.multiES ? '' : undefined);

@@ -31,23 +31,27 @@ class ArkimeUtil {
 
   /**
    * A json body parser that doesn't allow anything that looks like "__proto__": or "constructor":,
-   * or nesting deeper than #MAX_JSON_DEPTH
+   * or nesting deeper than maxDepth
    */
-  static jsonParser = bodyParser.json({
-    limit: '1mb',
-    verify: function (req, res, buf, encoding) {
-      // The checks below read the raw bytes, which only match what JSON.parse sees for utf-8
-      if (encoding !== 'utf-8') {
-        throw Object.assign(new Error(`unsupported charset "${encoding}"`), { status: 415, type: 'charset.unsupported' });
+  static makeJsonParser (limit, maxDepth = ArkimeUtil.#MAX_JSON_DEPTH) {
+    return bodyParser.json({
+      limit,
+      verify: function (req, res, buf, encoding) {
+        // The checks below read the raw bytes, which only match what JSON.parse sees for utf-8
+        if (encoding !== 'utf-8') {
+          throw Object.assign(new Error(`unsupported charset "${encoding}"`), { status: 415, type: 'charset.unsupported' });
+        }
+        if (buf !== undefined && buf.length) {
+          ArkimeUtil.#checkJsonDepth(buf, maxDepth);
+          sjson.parse(buf);
+        }
       }
-      if (buf !== undefined && buf.length) {
-        ArkimeUtil.#checkJsonDepth(buf);
-        sjson.parse(buf);
-      }
-    }
-  });
+    });
+  }
 
-  static #checkJsonDepth (buf) {
+  static jsonParser = ArkimeUtil.makeJsonParser('1mb');
+
+  static #checkJsonDepth (buf, maxDepth) {
     let depth = 0;
     let inString = false;
     for (let i = 0; i < buf.length; i++) {
@@ -61,8 +65,8 @@ class ArkimeUtil {
       } else if (c === 0x22) {
         inString = true;
       } else if (c === 0x7b || c === 0x5b) {
-        if (++depth > ArkimeUtil.#MAX_JSON_DEPTH) {
-          const err = new Error(`JSON body nested deeper than ${ArkimeUtil.#MAX_JSON_DEPTH}`);
+        if (++depth > maxDepth) {
+          const err = new Error(`JSON body nested deeper than ${maxDepth}`);
           err.status = 400;
           throw err;
         }
