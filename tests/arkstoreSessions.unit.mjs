@@ -676,8 +676,10 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
       await arkstore().flush(db);
     };
     const dir = `${tmp}/tiered/${DAY}`;
-    const catalog = () => new DatabaseSync(`${dir}/catalog.sqlite`);
-    const rows = () => { const cat = catalog(); const r = cat.prepare('SELECT rows FROM segs ORDER BY maxLast').all().map(x => x.rows); cat.close(); return r; };
+    // read by another process: node has its own SQLite, and closing a file in one SQLite drops the locks another one in the same process has on it
+    const readRows = `const c = new (require('node:sqlite').DatabaseSync)(process.argv[1]);
+      console.log(JSON.stringify(c.prepare('SELECT rows FROM segs ORDER BY maxLast').all().map(x => x.rows)));`;
+    const rows = () => JSON.parse(execFileSync(process.execPath, ['--no-warnings', '-e', readRows, `${dir}/catalog.sqlite`], { encoding: 'utf8' }));
     const merge = async (tiered) => { await arkstore().merge(db, null, 1000000, tiered); return rows(); };
 
     await add(1000);
@@ -701,7 +703,7 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
     await add(3);
     assert.deepEqual(await merge(true), [1252, 3]);
     closeDir(h);
-    const c = catalog();
+    const c = new DatabaseSync(`${dir}/catalog.sqlite`);
     for (const seg of c.prepare('SELECT name FROM segs').all()) {
       const old = `s${(parseInt(seg.name.slice(1, 14), 16) - 61 * 60000).toString(16).padStart(13, '0')}${seg.name.slice(14)}`;
       fs.renameSync(`${dir}/${seg.name}`, `${dir}/${old}`);
