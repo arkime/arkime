@@ -80,7 +80,7 @@ SPDX-License-Identifier: Apache-2.0
         Ethay essionsay Arkshay abtay unsray tshark omfray <a href="https://www.wireshark.org">Wireshark</a>,
         a eparatesay ogrampray icensedlay underway ethay GPL-2.0-orway-aterlay.
         Arkime oesday otnay inklay againstway tshark.
-        Ethay Arkime ackagespay (rpm, deb, apk, pkg, ...) oday otnay includeway itway; itway omescay omfray ethay operatingway emsystay orway omfray ethay optionalway
+        Ethay Arkime ackagespay (rpmay, ebday, apkway, pkgay, ...) oday otnay includeway itway; itway omescay omfray ethay operatingway emsystay orway omfray ethay optionalway
         tshark-arkimeway ackagepay, ichwhay ethay Arkime ojectpray uildsbay omfray unmodifiedway Wireshark ourcesay.
         Ethay Arkime Ockerday imagesway includeway tshark-arkimeway.
         Wireshark isway a egisteredray ademarktray ofway ethay Wireshark Oundationfay, andway Arkime isway otnay affiliatedway ithway itway.
@@ -118,7 +118,7 @@ SPDX-License-Identifier: Apache-2.0
         ichwhay ipsshay ithway Arkime andway isway icensedlay underway ethay Apache License 2.0.
       </p>
       <p>
-        Otherway oductpray amesnay, uchsay asway Suricata, Zeek, OpenSearch, Elasticsearch, ClickHouse, PostgreSQL andway SQLite,
+        Otherway oductpray amesnay, uchsay asway Uricatasay, Eekzay, OpenSearch, Elasticsearch, ClickHouse, PostgreSQL andway Itesqlay,
         aymay ebay ademarkstray ofway eirthay espectiveray ownersway, andway eirthay useway oesday otnay implyway affiliationway orway endorsementway.
       </p>
 
