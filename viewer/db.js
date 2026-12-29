@@ -1204,6 +1204,11 @@ Db.updateSession = async (index, id, doc) => {
   return internals.sessionsImpl.updateSession(index, id, doc);
 };
 
+// What apiMulties.js answers a multi viewer from: the sessions db as it is, without the changes Db.searchSessions makes
+// for this viewer's own pages, and the cluster db's collections
+Db.multiesSessions = () => ({ impl: internals.sessionsImpl, prefix: internals.prefix, isES: internals.sessionsImpl === internals.esImpl });
+Db.multiesCollection = (collName) => internals.clusterConn.collection(collName, DbClusterImpl.collectionOptions(collName));
+
 Db.close = async () => {
   User.close();
   // a sessions db that buffers writes (arkstore) writes them here

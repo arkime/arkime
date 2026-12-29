@@ -429,6 +429,7 @@ class Config {
         values: ['hourly', 'hourly2', 'hourly3', 'hourly4', 'hourly6', 'hourly8', 'hourly12', 'daily', 'weekly', 'monthly']
       },
       multiES: { type: 'bool' },
+      multiESEndpoint: { type: 'bool' },
       queryAllIndices: { type: 'bool' },
       valueAutoComplete: { type: 'bool' },
       // esProxy.js also reads these under [tee] for the secondary ES output,

@@ -22,6 +22,7 @@ const ArkimeUtil = require('../common/arkimeUtil');
 const ArkimeConfig = require('../common/arkimeConfig');
 const { newAggregations, aggConvert2Obj, aggAdd, aggConvert2Arr } = require('./multiesAggs');
 const MultiesClusterDb = require('./multiesClusterDb');
+const MultiesViewer = require('./multiesViewer');
 const DbClusterImpl = require('./db.cluster.js');
 const DbESImpl = require('./db.es.js');
 const ESConnection = require('../common/arkimeDb.es.js');
@@ -84,7 +85,7 @@ ArkimeConfig.loaded(() => {
 const clients = {};
 const sessionsImpls = {}; // a cluster's sessions backend when its sessionsDbUrl isn't OpenSearch/Elasticsearch
 let sessionsFieldsMap = {}; // field definitions by db name for sessionsImpls, from the viewer's fields search
-const clusterDbs = {}; // optional per-node cluster db, Postgres { conn } or OpenSearch/Elasticsearch { esUrl, client }
+const clusterDbs = {}; // optional per-node cluster db, Postgres { conn }, OpenSearch/Elasticsearch { esUrl, client } or a type:viewer cluster's { viewer }
 let nodes = [];
 const clusters = {};
 const clusterList = [];
@@ -184,6 +185,11 @@ function node2EntryUrl (node) {
   return 'http://' + url;
 }
 
+// A type:viewer cluster's url is its viewer's, which answers for all of its dbs, see multiesViewer.js
+function isViewerNode (node) {
+  return node2DbUrl(node, 'type')?.trim() === 'viewer';
+}
+
 // The cluster's sessions db, sessionsDbUrl else dbUrl else the entry's url
 function node2SessionsDbUrl (node) {
   return node2DbUrl(node, 'sessionsDbUrl') ?? node2DbUrl(node, 'dbUrl') ?? node2EntryUrl(node);
@@ -200,6 +206,7 @@ function node2Url (node) {
 
 // Does the cluster have an OpenSearch/Elasticsearch, not when both the sessions and the cluster db are elsewhere
 function node2HasEs (node) {
+  if (isViewerNode(node)) { return false; }
   const dbUrl = node2DbUrl(node, 'dbUrl');
   return ArkimeConfig.isEsUrl(node2SessionsDbUrl(node)) || !dbUrl || ArkimeConfig.isEsUrl(dbUrl);
 }
@@ -257,6 +264,19 @@ function isClusterDbPath (reqPath) {
   return !!MultiesClusterDb.collectionName(reqPath);
 }
 
+// The collection a request is for when the cluster db isn't one that answers it itself, OpenSearch/Elasticsearch
+function clusterDbCollection (node, reqPath) {
+  return clusterDbs[node]?.conn || clusterDbs[node]?.viewer ? MultiesClusterDb.collectionName(reqPath) : undefined;
+}
+
+// Its ES shaped answer, from the db or the cluster's viewer
+async function clusterDbAnswer (node, collName, op, id, query, body) {
+  const { conn, viewer } = clusterDbs[node];
+  if (!op) { throw new Error(`Unsupported operation on ${collName}`); }
+  if (viewer) { return viewer.clusterDb(collName, op, id, query, body); }
+  return MultiesClusterDb.answer(conn.collection(collName, DbClusterImpl.collectionOptions(collName)), op, id, query, body);
+}
+
 // A flush or refresh of everything also goes to each cluster's separate OpenSearch/Elasticsearch cluster db
 function clusterDbsToo (op) {
   return async (req, res, next) => {
@@ -268,6 +288,7 @@ function clusterDbsToo (op) {
 }
 
 function node2Prefix (node) {
+  if (isViewerNode(node)) { return 'MULTIPREFIX_'; } // the viewer puts in its own
   const parts = node.split(',');
   for (let p = 1; p < parts.length; p++) {
     const kv = parts[p].split(':');
@@ -331,10 +352,10 @@ function node2DbUrl (node, key) {
   return null;
 }
 
-// A multiESNodes entry with url credentials and the ES api key or basic auth hidden, safe to log
+// A multiESNodes entry with url credentials, the ES api key or basic auth and the serverSecret hidden, safe to log
 function node2Safe (node) {
   return node.split(',').map((part, p) => {
-    if (/^\s*(elasticsearchAPIKey|elasticsearchBasicAuth):/i.test(part)) { return part.replace(/:.*/, ':***'); }
+    if (/^\s*(elasticsearchAPIKey|elasticsearchBasicAuth|serverSecret):/i.test(part)) { return part.replace(/:.*/, ':***'); }
     // A password can have an @ too, the last one ends it
     return part.replace(p === 0 ? /^([a-z][a-z0-9+.-]*:\/\/)?[^/?#]*@/i : /([a-z][a-z0-9+.-]*:\/\/)[^/?#]*@/i, '$1***@');
   }).join(',');
@@ -462,10 +483,10 @@ function simpleGather (req, res, bodies, doneCb, preFetched) {
       result.cluster = clusters[node];
       return asyncCb(null, result);
     }
-    const collName = clusterDbs[node]?.conn && MultiesClusterDb.collectionName(req.path);
+    const collName = clusterDbCollection(node, req.path);
     if (collName) {
       const body = req._body ? (bodies?.[node] ?? req.body) : undefined;
-      return MultiesClusterDb.answer(clusterDbs[node].conn.collection(collName, DbClusterImpl.collectionOptions(collName)), req._clusterDbOp, req.params.id, req.query, body)
+      return clusterDbAnswer(node, collName, req._clusterDbOp, req.params.id, req.query, body)
         .then((result) => {
           result.cluster = clusters[node];
           asyncCb(null, result);
@@ -714,7 +735,12 @@ app.get('/_cluster/nodes/stats', simpleGather1Cluster);
 app.get('/_nodes', simpleGatherNodes);
 app.get('/_nodes/stats', simpleGatherNodes);
 app.get('/_nodes/stats/:kinds', simpleGatherNodes);
-app.get('/_cluster/health', simpleGatherAdd);
+app.get('/_cluster/health', (req, res, next) => {
+  // No cluster has OpenSearch/Elasticsearch to ask, so whether they are all up
+  if (Object.keys(clients).length) { return next(); }
+  const up = activeESNodes.length;
+  return res.send({ cluster_name: 'COMBINED', status: up === nodes.length ? 'green' : (up ? 'yellow' : 'red'), number_of_nodes: up, number_of_data_nodes: up });
+}, simpleGatherAdd);
 
 // A sessions db with per period indices answers for its own, like ES with no aliases
 app.get(['/:index/_aliases', '/:index/_alias'], (req, res) => {
@@ -987,6 +1013,7 @@ app.head(/^\/$/, function (req, res) {
 });
 
 app.get(/^\/$/, function (req, res) {
+  if (!Object.keys(clients).length) { return res.send({ cluster_name: 'COMBINED', version: { number: 'multies' } }); }
   simpleGather(req, res, null, (err, results) => {
     res.send(results[0]);
   });
@@ -1120,7 +1147,14 @@ function fixQuery (node, body, doneCb) {
           doneCb(outerErr, body);
         }
       };
-      if (clusterDbs[node]?.conn) {
+      if (clusterDbs[node]?.viewer) {
+        clusterDbs[node].viewer.clusterDb('files', 'search', undefined, {}, JSON.stringify({ ...query, size: 500 }))
+          .then((result) => filesDone(null, result.hits.hits.map(h => h._source)))
+          .catch((err) => {
+            console.log(`ERROR - multies viewer files lookup for cluster '${node2Name(node)}':`, ArkimeUtil.sanitizeLine(err.message));
+            filesDone(err, []);
+          });
+      } else if (clusterDbs[node]?.conn) {
         clusterDbs[node].conn.collection('files', DbClusterImpl.collectionOptions('files')).find({ where: ESConnection.decompile(query.query), size: 500 })
           .then(({ data }) => filesDone(null, data.map(h => h.doc)))
           .catch((err) => {
@@ -1466,10 +1500,10 @@ app.post(['/:index/:type/:id/_update', '/:index/_update/:id'], async (req, res) 
       }
     }
 
-    const collName = clusterDbs[node]?.conn && MultiesClusterDb.collectionName(req.path);
+    const collName = clusterDbCollection(node, req.path);
     if (collName) {
       try {
-        const result = await MultiesClusterDb.answer(clusterDbs[node].conn.collection(collName, DbClusterImpl.collectionOptions(collName)), 'update', id, req.query, JSON.stringify(body));
+        const result = await clusterDbAnswer(node, collName, 'update', id, req.query, JSON.stringify(body));
         return res.status(result.status ?? 200).send(result);
       } catch (err) {
         console.log('ERROR - cluster db /%s/_update/%s', ArkimeUtil.sanitizeStr(req.params.index), ArkimeUtil.sanitizeStr(req.params.id), ArkimeUtil.sanitizeLine(err.message));
@@ -1540,6 +1574,13 @@ app.use(ArkimeUtil.expressErrorHandler);
 
 // Ping (HEAD /) periodically to maintain a list of active ES nodes
 function pingESNode (client, node) {
+  const viewer = clusterDbs[node]?.viewer;
+  if (viewer) {
+    return viewer.ping().then(() => ({ isActive: true, node }), (err) => {
+      console.log(`ERROR - multies can't use the viewer of cluster '${node2Name(node)}':`, ArkimeUtil.sanitizeLine(err.message));
+      return { isActive: false, node };
+    });
+  }
   return new Promise((resolve, reject) => {
     if (!client) { return resolve({ isActive: true, node }); }
     client.ping({}, {
@@ -1561,7 +1602,7 @@ function enumerateActiveNodes () {
       if (values[i].isActive) { // true -> node is active
         activeNodes.push(values[i].node);
       } else { // false -> node is down
-        console.log('OpenSearch/Elasticsearch is down at ', node2Safe(values[i].node));
+        console.log(isViewerNode(values[i].node) ? 'The viewer is down at ' : 'OpenSearch/Elasticsearch is down at ', node2Safe(values[i].node));
       }
     }
     activeESNodes = activeNodes.slice();
@@ -1569,6 +1610,30 @@ function enumerateActiveNodes () {
 }
 
 setInterval(enumerateActiveNodes, 1 * 60 * 1000); // 1*60*1000 ms
+
+// A type:viewer cluster, its viewer answers for the sessions and the cluster db
+function addViewerNode (node, remoteClusters) {
+  const nodeName = node2Name(node);
+  const fail = (msg) => {
+    console.log(`ERROR - multiESNodes cluster '${nodeName}' ${msg}`);
+    process.exit(1);
+  };
+  for (const key of ['sessionsDbUrl', 'dbUrl', 'prefix', 'dbPrefix', 'sessionsDbPrefix', 'elasticsearchAPIKey', 'elasticsearchBasicAuth']) {
+    if (node2DbUrl(node, key) !== null) { fail(`can't have ${key} with type:viewer, the viewer has its own settings`); }
+  }
+  const remote = remoteClusters[nodeName];
+  const secret = node2DbUrl(node, 'serverSecret') || remote?.serverSecret || remote?.passwordSecret || Config.get('serverSecret') || Config.get('passwordSecret');
+  if (!secret) { fail('needs its viewer\'s serverSecret, in its [remote-clusters] entry or as serverSecret:<secret>'); }
+
+  try {
+    const viewer = new MultiesViewer({ clusterName: nodeName, url: node2EntryUrl(node), secret, httpAgent, httpsAgent, timeout: backendTimeout });
+    sessionsImpls[node] = viewer;
+    clusterDbs[node] = { viewer };
+  } catch (err) {
+    fail(`has a bad url: ${ArkimeUtil.sanitizeLine(err.message)}`);
+  }
+  console.log(`multies: viewer backend for cluster '${nodeName}'`);
+}
 
 async function premain () {
   await Config.initialize();
@@ -1592,10 +1657,18 @@ async function premain () {
     clusters[clusterList[i]] = nodes[i]; // cluster -> node
   }
 
+  // Where the multi viewer has each cluster's secret already, to get packets from its viewers
+  const remoteClusters = Config.configMap('remote-clusters', 'moloch-clusters');
+
   // First connect
   for (const node of nodes) {
     if (node.toLowerCase().includes(',http')) {
       console.log('WARNING - multiESNodes may be using a comma as a host delimiter, change to semicolon');
+    }
+
+    if (isViewerNode(node)) {
+      addViewerNode(node, remoteClusters);
+      continue;
     }
 
     const esNode = node2Url(node);
@@ -1694,6 +1767,7 @@ async function premain () {
   // list of active nodes
   activeESNodes = nodes.slice();
   console.log(nodes.map(node2Safe));
+  if (nodes.some(isViewerNode)) { enumerateActiveNodes(); } // says now, not in a minute, that a secret is wrong
 
   const multiESHost = Config.get('multiESHost', '127.0.0.1');
   if (!/^(127\.\d+\.\d+\.\d+|::1|localhost)$/.test(multiESHost)) {

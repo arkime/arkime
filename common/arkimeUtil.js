@@ -33,19 +33,23 @@ class ArkimeUtil {
    * A json body parser that doesn't allow anything that looks like "__proto__": or "constructor":,
    * or nesting deeper than #MAX_JSON_DEPTH
    */
-  static jsonParser = bodyParser.json({
-    limit: '1mb',
-    verify: function (req, res, buf, encoding) {
-      // The checks below read the raw bytes, which only match what JSON.parse sees for utf-8
-      if (encoding !== 'utf-8') {
-        throw Object.assign(new Error(`unsupported charset "${encoding}"`), { status: 415, type: 'charset.unsupported' });
+  static makeJsonParser (limit) {
+    return bodyParser.json({
+      limit,
+      verify: function (req, res, buf, encoding) {
+        // The checks below read the raw bytes, which only match what JSON.parse sees for utf-8
+        if (encoding !== 'utf-8') {
+          throw Object.assign(new Error(`unsupported charset "${encoding}"`), { status: 415, type: 'charset.unsupported' });
+        }
+        if (buf !== undefined && buf.length) {
+          ArkimeUtil.#checkJsonDepth(buf);
+          sjson.parse(buf);
+        }
       }
-      if (buf !== undefined && buf.length) {
-        ArkimeUtil.#checkJsonDepth(buf);
-        sjson.parse(buf);
-      }
-    }
-  });
+    });
+  }
+
+  static jsonParser = ArkimeUtil.makeJsonParser('1mb');
 
   static #checkJsonDepth (buf) {
     let depth = 0;

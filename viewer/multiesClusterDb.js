@@ -13,6 +13,9 @@ const ESConnection = require('../common/arkimeDb.es.js');
 const ArkimeUtil = require('../common/arkimeUtil');
 const ArkimeDb = require('../common/arkimeDb');
 
+// The collections a multi viewer reads, the ones INDEX_RE matches
+const COLLECTIONS = new Set(['files', 'stats', 'dstats', 'fields', 'sequence', 'hunts', 'queries', 'history', 'detections']);
+
 // Only history and detections have dated indices. Nothing ES would decode, so a %2C list can't pass as one index
 const INDEX_RE = /^MULTIPREFIX_(?:(files|stats|dstats|fields|sequence|hunts|queries)(?:_v\d+)?|(history|detections)(?:_v1(?:-(?:\d+w\d+)?)?)?)\*?$/;
 
@@ -157,4 +160,4 @@ async function answer (coll, op, id, query, bodyStr) {
   throw new Error(`Unsupported ${op ?? 'operation'} on ${coll.name}`);
 }
 
-module.exports = { collectionName, answer };
+module.exports = { COLLECTIONS, collectionName, answer };
