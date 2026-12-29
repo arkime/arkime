@@ -97,6 +97,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4626 Fix the elasticsearch source never matching when esResultField is inside an object, such as source.ip
 ## Cont3xt
   - #4626 The arkime integration can search sessions in arkstore or ClickHouse too, set sessionsDbUrl in its section to the viewer's value
+  - #4656 Fix searching for, and pivoting on, text with an emoji or other characters outside latin1
 ## Capture/Viewer
   - #4610 dbUrl can be a sqlite:// file, the cluster db for a single machine with no OpenSearch/Elasticsearch or Postgres, capture needs SQLite 3.35 or later at build time
   - #4610 arkstore, a sessions database for a single host: sessionsDbUrl=arkstore:///dir with rootPlugins=arkstore.so, about a sixth of OpenSearch's disk, built and installed with the rest of Arkime, see arkstore/README.md
