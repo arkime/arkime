@@ -22,6 +22,7 @@ const ArkimeUtil = require('../common/arkimeUtil');
 const ArkimeConfig = require('../common/arkimeConfig');
 const { newAggregations, aggConvert2Obj, aggAdd, aggConvert2Arr } = require('./multiesAggs');
 const MultiesClusterDb = require('./multiesClusterDb');
+const MultiesNode = require('./multiesNode');
 const MultiesViewer = require('./multiesViewer');
 const DbClusterImpl = require('./db.cluster.js');
 const DbESImpl = require('./db.es.js');
@@ -82,15 +83,10 @@ ArkimeConfig.loaded(() => {
   if (isNaN(backendTimeout) || backendTimeout <= 0) { backendTimeout = 300 * 1000; }
 });
 
-const clients = {};
-const sessionsImpls = {}; // a cluster's sessions backend when its sessionsDbUrl isn't OpenSearch/Elasticsearch
-let sessionsFieldsMap = {}; // field definitions by db name for sessionsImpls, from the viewer's fields search
-const clusterDbs = {}; // optional per-node cluster db, Postgres { conn }, OpenSearch/Elasticsearch { esUrl, client } or a type:viewer cluster's { viewer }
-let nodes = [];
-const clusters = {};
-const clusterList = [];
-const authHeader = {};
-let activeESNodes = [];
+let sessionsFieldsMap = Object.create(null); // field definitions by db name for each sessionsImpl, from the viewer's fields search
+let nodes = []; // a MultiesNode for each multiESNodes entry
+const nodesByName = new Map(); // the last one with a name when several have it
+let anyEs = false; // does any cluster have an OpenSearch/Elasticsearch
 
 function hasBody (req) {
   const encoding = 'transfer-encoding' in req.headers;
@@ -179,86 +175,6 @@ app.use((req, res, next) => {
   return next();
 });
 
-function node2EntryUrl (node) {
-  const url = node.split(',')[0].trim();
-  if (url.match(/^http/)) { return url; }
-  return 'http://' + url;
-}
-
-// A type:viewer cluster's url is its viewer's, which answers for all of its dbs, see multiesViewer.js
-function isViewerNode (node) {
-  return node2DbUrl(node, 'type')?.trim() === 'viewer';
-}
-
-// The cluster's sessions db, sessionsDbUrl else dbUrl else the entry's url
-function node2SessionsDbUrl (node) {
-  return node2DbUrl(node, 'sessionsDbUrl') ?? node2DbUrl(node, 'dbUrl') ?? node2EntryUrl(node);
-}
-
-// The cluster's ES for the sessions and everything else ES only: the sessions db when it is one, else dbUrl when it
-// is one, else the entry's url
-function node2Url (node) {
-  for (const url of [node2SessionsDbUrl(node), node2DbUrl(node, 'dbUrl')]) {
-    if (url && ArkimeConfig.isEsUrl(url)) { return ArkimeUtil.removeTrailingSlashes(ArkimeConfig.esUrl(url)); }
-  }
-  return node2EntryUrl(node);
-}
-
-// Does the cluster have an OpenSearch/Elasticsearch, not when both the sessions and the cluster db are elsewhere
-function node2HasEs (node) {
-  if (isViewerNode(node)) { return false; }
-  const dbUrl = node2DbUrl(node, 'dbUrl');
-  return ArkimeConfig.isEsUrl(node2SessionsDbUrl(node)) || !dbUrl || ArkimeConfig.isEsUrl(dbUrl);
-}
-
-// dbPrefix, else the entry's prefix
-function node2ClusterPrefix (node) {
-  const prefix = node2DbUrl(node, 'dbPrefix');
-  return prefix === null ? node2Prefix(node) : ArkimeUtil.formatPrefix(prefix);
-}
-
-// sessionsDbPrefix, then the entry's prefix with a sessionsDbUrl or the cluster one without
-function node2SessionsPrefix (node) {
-  const prefix = node2DbUrl(node, 'sessionsDbPrefix');
-  if (prefix !== null) { return ArkimeUtil.formatPrefix(prefix); }
-  return node2DbUrl(node, 'sessionsDbUrl') ? node2Prefix(node) : node2ClusterPrefix(node);
-}
-
-const MULTI_CLUSTER_RE = new RegExp(`MULTIPREFIX_(?=(${DbClusterImpl.INDEX_NAMES.join('|')})(?![a-z]))`, 'g');
-
-// A cluster's prefixes and the regexes that turn them back into MULTIPREFIX_, they never change
-const nodePrefixes = new Map();
-const escRe = str => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-function node2Prefixes (node) {
-  let p = nodePrefixes.get(node);
-  if (!p) {
-    p = { sessions: node2SessionsPrefix(node), cluster: node2ClusterPrefix(node) };
-    const cluster = escRe(p.cluster);
-    const sessions = escRe(p.sessions);
-    p.res = [
-      [new RegExp('(index":\\s*|[,{]|  )"' + cluster + '(stats|dstats|sequence|files|history|detections)', 'g'), '$1"MULTIPREFIX_$2'],
-      [new RegExp('(index":\\s*)"' + cluster + '(fields_v[1-4][0-9]?)"', 'g'), '$1"MULTIPREFIX_$2"'],
-      [new RegExp('(index":\\s*|[,{]|  )"' + sessions + '(sessions3|users)', 'g'), '$1"MULTIPREFIX_$2']
-    ];
-    nodePrefixes.set(node, p);
-  }
-  return p;
-}
-
-// MULTIPREFIX_ to the cluster's prefix for that index
-function toNodePrefix (str, node) {
-  const p = node2Prefixes(node);
-  return str.replace(MULTI_CLUSTER_RE, p.cluster).replace(/MULTIPREFIX_/g, p.sessions);
-}
-
-// The cluster's prefixes in an ES response back to MULTIPREFIX_
-function fromNodePrefix (str, node) {
-  for (const [re, to] of node2Prefixes(node).res) {
-    str = str.replace(re, to);
-  }
-  return str;
-}
-
 // Requests for the cluster db indices, which a cluster may keep in another db
 function isClusterDbPath (reqPath) {
   return !!MultiesClusterDb.collectionName(reqPath);
@@ -266,12 +182,12 @@ function isClusterDbPath (reqPath) {
 
 // The collection a request is for when the cluster db isn't one that answers it itself, OpenSearch/Elasticsearch
 function clusterDbCollection (node, reqPath) {
-  return clusterDbs[node]?.conn || clusterDbs[node]?.viewer ? MultiesClusterDb.collectionName(reqPath) : undefined;
+  return node.clusterDb?.conn || node.clusterDb?.viewer ? MultiesClusterDb.collectionName(reqPath) : undefined;
 }
 
 // Its ES shaped answer, from the db or the cluster's viewer
 async function clusterDbAnswer (node, collName, op, id, query, body) {
-  const { conn, viewer } = clusterDbs[node];
+  const { conn, viewer } = node.clusterDb;
   if (!op) { throw new Error(`Unsupported operation on ${collName}`); }
   if (viewer) { return viewer.clusterDb(collName, op, id, query, body); }
   return MultiesClusterDb.answer(conn.collection(collName, DbClusterImpl.collectionOptions(collName)), op, id, query, body);
@@ -280,86 +196,11 @@ async function clusterDbAnswer (node, collName, op, id, query, body) {
 // A flush or refresh of everything also goes to each cluster's separate OpenSearch/Elasticsearch cluster db
 function clusterDbsToo (op) {
   return async (req, res, next) => {
-    await Promise.all(Object.entries(clusterDbs).filter(([, c]) => c.client).map(([node, c]) =>
-      c.client.indices[op]({ index: `${node2ClusterPrefix(node)}*` }).catch(() => {})
+    await Promise.all(nodes.filter(node => node.clusterDb?.client).map(node =>
+      node.clusterDb.client.indices[op]({ index: `${node.clusterPrefix}*` }).catch(() => {})
     ));
     next();
   };
-}
-
-function node2Prefix (node) {
-  if (isViewerNode(node)) { return 'MULTIPREFIX_'; } // the viewer puts in its own
-  const parts = node.split(',');
-  for (let p = 1; p < parts.length; p++) {
-    const kv = parts[p].split(':');
-    if (kv[0] === 'prefix') {
-      if (kv[1] === '') {
-        return '';
-      } else if (kv[1].charAt(kv[1].length - 1) !== '_') {
-        return kv[1] + '_';
-      }
-      return kv[1];
-    }
-  }
-  return 'arkime_';
-}
-
-function node2Name (node) {
-  const parts = node.split(',');
-  for (let p = 1; p < parts.length; p++) {
-    const kv = parts[p].trim().split(':');
-    if (kv[0] === 'name') {
-      return kv[1]?.trim();
-    }
-  }
-  return null;
-}
-
-function node2ESAPIKey (node) {
-  const parts = node.split(',');
-  for (let p = 1; p < parts.length; p++) {
-    const kv = parts[p].trim().split(':');
-    if (kv[0] === 'elasticsearchAPIKey') {
-      return kv[1]?.trim();
-    }
-  }
-  return null;
-}
-
-function node2ESBasicAuth (node) {
-  const parts = node.split(',');
-  for (let p = 1; p < parts.length; p++) {
-    const kv = parts[p].trim().split(':');
-    if (kv[0] === 'elasticsearchBasicAuth') {
-      return kv.slice(1).join(':'); // value may be user:pass, keep everything after the key
-    }
-  }
-  return null;
-}
-
-// Parse a `<key>:<full-url>` like sessionsDbUrl from a multiESNodes entry. Unlike the
-// other node2* parsers, the value can itself contain `:` (e.g. scheme +
-// port), so split on the first `:` only.
-function node2DbUrl (node, key) {
-  const parts = node.split(',');
-  for (let p = 1; p < parts.length; p++) {
-    const part = parts[p].trim();
-    const idx = part.indexOf(':');
-    if (idx < 0) { continue; }
-    if (part.substring(0, idx) === key) {
-      return part.substring(idx + 1);
-    }
-  }
-  return null;
-}
-
-// A multiESNodes entry with url credentials, the ES api key or basic auth and the serverSecret hidden, safe to log
-function node2Safe (node) {
-  return node.split(',').map((part, p) => {
-    if (/^\s*(elasticsearchAPIKey|elasticsearchBasicAuth|serverSecret):/i.test(part)) { return part.replace(/:.*/, ':***'); }
-    // A password can have an @ too, the last one ends it
-    return part.replace(p === 0 ? /^([a-z][a-z0-9+.-]*:\/\/)?[^/?#]*@/i : /([a-z][a-z0-9+.-]*:\/\/)[^/?#]*@/i, '$1***@');
-  }).join(',');
 }
 
 // True if the `:index` route segment refers to a sessions index.
@@ -367,22 +208,17 @@ function isSessionsIndex (idx) {
   return idx && /sessions3/.test(idx);
 }
 
-function getActiveNodes (clusterin) {
-  if (clusterin) {
-    if (!Array.isArray(clusterin)) {
-      clusterin = [clusterin];
-    }
-    const tmpNodes = [];
-    for (let i = 0; i < clusterin.length; i++) {
-      if (clusters[clusterin[i]]) { // cluster -> node
-        tmpNodes.push(clusters[clusterin[i]]);
-      }
-    }
-    const esNodes = activeESNodes.slice().filter(node => tmpNodes.includes(node));
-    return esNodes;
-  } else {
-    return activeESNodes.slice();
-  }
+// The names a request's cluster= has, null when it is for every cluster
+function requestClusters (req) {
+  const { cluster } = req.query;
+  if (!cluster) { return null; }
+  return Array.isArray(cluster) ? cluster : cluster.split(',');
+}
+
+// The nodes that are up, only the ones with these names if any
+function getActiveNodes (names) {
+  const wanted = names ? new Set(names.map(n => nodesByName.get(n))) : null;
+  return nodes.filter(node => node.active && (!wanted || wanted.has(node)));
 }
 
 function makeRequest (url, options, cb) {
@@ -401,7 +237,7 @@ function makeRequest (url, options, cb) {
     pres.on('end', () => {
       if (result.length) {
         if (!options.skipReplace) {
-          result = fromNodePrefix(result, options.arkime_node);
+          result = options.arkime_node.fromPrefix(result);
         }
         try {
           result = JSON.parse(result);
@@ -460,49 +296,47 @@ function simpleGather (req, res, bodies, doneCb, preFetched) {
     }
   };
 
-  let cluster = null;
-  if (req.query.cluster) {
-    cluster = Array.isArray(req.query.cluster) ? req.query.cluster : req.query.cluster.split(',');
+  const names = requestClusters(req);
+  if (names) {
     req.url = req.url.replace(/cluster=[^&]*(&|$)/g, ''); // remove cluster from URL
     delete req.query.cluster;
   }
-  const activeNodes = getActiveNodes(cluster);
+  const activeNodes = getActiveNodes(names);
   if (activeNodes.length === 0) { // Empty nodes. Either all clusters are down or invalid clusters
     return finish(true, [{}]);
   }
   async.map(activeNodes, (node, asyncCb) => {
-    if (preFetched && Object.prototype.hasOwnProperty.call(preFetched, node)) {
-      let result = preFetched[node];
+    if (preFetched?.has(node)) {
+      let result = preFetched.get(node);
       // Apply the same prefix→MULTIPREFIX_ rewrite the HTTP path does
       // (see makeRequest), so multi-cluster viewers see consistent
       // _index values regardless of whether a backend is ES or CH.
-      if (node2Prefixes(node).sessions && !req._skipReplace) {
+      if (node.sessionsPrefix && !req._skipReplace) {
         try {
-          result = JSON.parse(fromNodePrefix(JSON.stringify(result), node));
+          result = JSON.parse(node.fromPrefix(JSON.stringify(result)));
         } catch (e) { /* leave result untouched on error */ }
       }
-      result.cluster = clusters[node];
+      result.cluster = node.name;
       return asyncCb(null, result);
     }
     const collName = clusterDbCollection(node, req.path);
     if (collName) {
-      const body = req._body ? (bodies?.[node] ?? req.body) : undefined;
+      const body = req._body ? (bodies?.get(node) ?? req.body) : undefined;
       return clusterDbAnswer(node, collName, req._clusterDbOp, req.params.id, req.query, body)
         .then((result) => {
-          result.cluster = clusters[node];
+          result.cluster = node.name;
           asyncCb(null, result);
         })
         .catch((err) => {
-          console.log("ERROR - multies cluster db %s %s for cluster '%s':", req.method, ArkimeUtil.sanitizeStr(req.path), node2Name(node), ArkimeUtil.sanitizeLine(err.message));
-          asyncCb(null, { cluster: clusters[node], arkime_failed: true, error: err.message });
+          console.log("ERROR - multies cluster db %s %s for cluster '%s':", req.method, ArkimeUtil.sanitizeStr(req.path), node.name, ArkimeUtil.sanitizeLine(err.message));
+          asyncCb(null, { cluster: node.name, arkime_failed: true, error: err.message });
         });
     }
     // Only the sessions and cluster db calls above have somewhere to go
-    if (!clients[node]) {
-      return asyncCb(null, { cluster: clusters[node], arkime_failed: true });
+    if (!node.client) {
+      return asyncCb(null, { cluster: node.name, arkime_failed: true });
     }
-    const nodeName = node2Name(node);
-    let nodeUrl = (clusterDbs[node]?.esUrl && isClusterDbPath(req.path) ? clusterDbs[node].esUrl : node2Url(node)) + req.url;
+    const esUrl = node.clusterEsUrl && isClusterDbPath(req.path) ? node.clusterEsUrl : node.esUrl;
 
     const options = {
       method: req.method,
@@ -510,8 +344,7 @@ function simpleGather (req, res, bodies, doneCb, preFetched) {
       skipReplace: req._skipReplace
     };
     options.arkime_node = node;
-    nodeUrl = toNodePrefix(nodeUrl, node);
-    const url = new URL(nodeUrl);
+    const url = new URL(node.toPrefix(esUrl + req.url));
     if (url.protocol === 'https:') {
       options.agent = httpsAgent;
       options.arkime_client = https;
@@ -519,17 +352,13 @@ function simpleGather (req, res, bodies, doneCb, preFetched) {
       options.agent = httpAgent;
       options.arkime_client = http;
     }
-    if (authHeader[nodeName]) {
+    if (node.authHeader) {
       options.headers = {
-        Authorization: authHeader[nodeName]
+        Authorization: node.authHeader
       };
     }
     if (req._body) {
-      if (bodies && bodies[node]) {
-        options.arkime_body = bodies[node];
-      } else {
-        options.arkime_body = req.body;
-      }
+      options.arkime_body = bodies?.get(node) || req.body;
     }
 
     if (req.arkime_need_to_scroll) {
@@ -553,7 +382,7 @@ function simpleGather (req, res, bodies, doneCb, preFetched) {
         // On failure return what was gathered so far, marked failed if nothing was
         if (err || !result?.hits?.hits) {
           if (fullResults === undefined) {
-            fullResults = { cluster: clusters[node], arkime_failed: true };
+            fullResults = { cluster: node.name, arkime_failed: true };
           }
           return asyncCb(null, fullResults);
         }
@@ -561,7 +390,7 @@ function simpleGather (req, res, bodies, doneCb, preFetched) {
         // First response just save, after append
         if (fullResults === undefined) {
           fullResults = result;
-          fullResults.cluster = clusters[node];
+          fullResults.cluster = node.name;
         } else {
           fullResults.hits.hits = fullResults.hits.hits.concat(result.hits.hits);
         }
@@ -591,7 +420,7 @@ function simpleGather (req, res, bodies, doneCb, preFetched) {
     } else {
       // Not a scroll
       makeRequest(url, options, (err, result) => {
-        result.cluster = clusters[node];
+        result.cluster = node.name;
         if (err) { result.arkime_failed = true; }
         asyncCb(null, result);
       });
@@ -666,18 +495,15 @@ function simpleGatherFirst (req, res) {
 function sessionsCount (req, res) {
   const indexParam = req.params.index;
   if (!isSessionsIndex(indexParam)) { return simpleGatherAdd(req, res); }
-  const cluster = req.query.cluster
-    ? (Array.isArray(req.query.cluster) ? req.query.cluster : req.query.cluster.split(','))
-    : null;
-  const activeNodes = getActiveNodes(cluster);
-  const preFetched = {};
+  const activeNodes = getActiveNodes(requestClusters(req));
+  const preFetched = new Map();
   async.each(activeNodes, (node, cb) => {
-    if (!sessionsImpls[node]) { return cb(); }
-    sessionsImpls[node].numberOfDocuments(toNodePrefix(indexParam, node), {})
-      .then((r) => { preFetched[node] = { count: Number(r.count || 0) }; cb(); })
+    if (!node.sessionsImpl) { return cb(); }
+    node.sessionsImpl.numberOfDocuments(node.toPrefix(indexParam), {})
+      .then((r) => { preFetched.set(node, { count: Number(r.count || 0) }); cb(); })
       .catch((err) => {
-        console.log(`multies sessions _count failed for cluster '${node2Name(node)}':`, ArkimeUtil.sanitizeLine(err.message));
-        preFetched[node] = { count: 0 };
+        console.log("multies sessions _count failed for cluster '%s':", node.name, ArkimeUtil.sanitizeLine(err.message));
+        preFetched.set(node, { count: 0 });
         cb();
       });
   }, () => {
@@ -738,8 +564,8 @@ app.get('/_nodes/stats', simpleGatherNodes);
 app.get('/_nodes/stats/:kinds', simpleGatherNodes);
 app.get('/_cluster/health', (req, res, next) => {
   // No cluster has OpenSearch/Elasticsearch to ask, so whether they are all up
-  if (Object.keys(clients).length) { return next(); }
-  const up = activeESNodes.length;
+  if (anyEs) { return next(); }
+  const up = getActiveNodes().length;
   return res.send({ cluster_name: 'COMBINED', status: up === nodes.length ? 'green' : (up ? 'yellow' : 'red'), number_of_nodes: up, number_of_data_nodes: up });
 }, simpleGatherAdd);
 
@@ -785,15 +611,10 @@ app.put('/_ilm/policy/*', simpleGather1Cluster);
 
 app.get('/_cluster/:type/details', function (req, res) {
   const result = { available: [], active: [], inactive: [], prefix: {} };
-  const activeNodes = getActiveNodes();
-  for (let i = 0; i < clusterList.length; i++) {
-    result.available.push(clusterList[i]);
-    if (activeNodes.includes(clusters[clusterList[i]])) {
-      result.active.push(clusterList[i]);
-    } else {
-      result.inactive.push(clusterList[i]);
-    }
-    result.prefix[clusterList[i]] = node2SessionsPrefix(clusters[clusterList[i]]);
+  for (const node of nodes) {
+    result.available.push(node.name);
+    result[node.active ? 'active' : 'inactive'].push(node.name);
+    result.prefix[node.name] = node.sessionsPrefix;
   }
   res.send(result);
 });
@@ -840,7 +661,7 @@ app.get('/_template/MULTIPREFIX_sessions3_template', (req, res) => {
     const versioned = results.filter(r => version(r) !== undefined);
     if (versioned.length === 0) {
       // No cluster has OpenSearch/Elasticsearch, their sessions dbs keep their own schema like a single viewer's
-      if (!Object.keys(clients).length) {
+      if (!anyEs) {
         return res.send({ MULTIPREFIX_sessions3_template: { mappings: { _meta: { molochDbVersion: ArkimeDb.SCHEMA_VERSION } } } });
       }
       return res.send(results[0]);
@@ -858,7 +679,7 @@ app.put('/arkime_sids_v50', (req, res) => {
 
 app.get(['/users/user/:user', '/users/_doc/:user'], async (req, res) => {
   try {
-    const { body: user } = await clients[nodes[0]].get({
+    const { body: user } = await nodes[0].client.get({
       index: 'users', type: '_doc', id: req.params.user
     });
     return res.send(user);
@@ -870,7 +691,7 @@ app.get(['/users/user/:user', '/users/_doc/:user'], async (req, res) => {
 
 app.post(['/users/user/:user', '/users/_doc/:user'], async (req, res) => {
   try {
-    const { body: result } = await clients[nodes[0]].index({
+    const { body: result } = await nodes[0].client.index({
       index: 'users', type: '_doc', id: req.params.user, body: req.body, refresh: true
     });
     return res.send(result);
@@ -882,7 +703,7 @@ app.post(['/users/user/:user', '/users/_doc/:user'], async (req, res) => {
 
 app.get('/_cat/master', async (req, res) => {
   try {
-    const { body: result } = await clients[nodes[0]].cat.master({ format: 'json' });
+    const { body: result } = await nodes[0].client.cat.master({ format: 'json' });
     return res.send(result);
   } catch (err) {
     console.log('ERROR - GET /_cat/master', err);
@@ -905,20 +726,20 @@ app.get('/_cat/*', (req, res) => {
 
 // Runs fn(impl, the node's index) for each active cluster with a sessionsImpl, an undefined answer goes to the cluster's ES
 function sessionsPreFetch (fn, index, cb) {
-  const preFetched = {};
+  const preFetched = new Map();
   async.each(getActiveNodes(), (node, nodeCb) => {
-    if (!sessionsImpls[node]) { return nodeCb(); }
-    fn(sessionsImpls[node], toNodePrefix(index, node)).then((result) => {
-      if (result !== undefined) { preFetched[node] = result; }
+    if (!node.sessionsImpl) { return nodeCb(); }
+    fn(node.sessionsImpl, node.toPrefix(index)).then((result) => {
+      if (result !== undefined) { preFetched.set(node, result); }
     }).catch((err) => {
-      console.log(`multies sessions request failed for cluster '${node2Name(node)}':`, ArkimeUtil.sanitizeLine(err.message));
-      preFetched[node] = { error: err.message };
+      console.log("multies sessions request failed for cluster '%s':", node.name, ArkimeUtil.sanitizeLine(err.message));
+      preFetched.set(node, { error: err.message });
     }).then(() => nodeCb());
   }, () => cb(preFetched));
 }
 
 app.get(['/:index/:type/_search', '/:index/_search'], clusterDbOp('search'), (req, res) => {
-  if (!isSessionsIndex(req.params.index)) { return getSearch(req, res, {}); }
+  if (!isSessionsIndex(req.params.index)) { return getSearch(req, res); }
   sessionsPreFetch((impl, index) => impl.searchSessions(index, { query: { match_all: {} }, size: Number(req.query.size ?? 10) }, {}), req.params.index, (preFetched) => getSearch(req, res, preFetched));
 });
 
@@ -940,25 +761,22 @@ function getSearch (req, res, preFetched) {
 
 app.get('/:index/:type/:id', clusterDbOp('get'), function (req, res) {
   if (isSessionsIndex(req.params.index)) {
-    const cluster = req.query.cluster
-      ? (Array.isArray(req.query.cluster) ? req.query.cluster : req.query.cluster.split(','))
-      : null;
-    const activeNodes = getActiveNodes(cluster);
-    const preFetched = {};
+    const activeNodes = getActiveNodes(requestClusters(req));
+    const preFetched = new Map();
     return async.each(activeNodes, (node, cb) => {
-      if (!sessionsImpls[node]) { return cb(); }
-      sessionsImpls[node].getSession(req.params.id, {})
+      if (!node.sessionsImpl) { return cb(); }
+      node.sessionsImpl.getSession(req.params.id, {})
         .then((hit) => {
           if (hit) {
-            preFetched[node] = { _id: hit._id, _index: hit._index, _source: hit._source, fields: hit.fields, found: true };
+            preFetched.set(node, { _id: hit._id, _index: hit._index, _source: hit._source, fields: hit.fields, found: true });
           } else {
-            preFetched[node] = { _id: req.params.id, _index: req.params.index, found: false };
+            preFetched.set(node, { _id: req.params.id, _index: req.params.index, found: false });
           }
           cb();
         })
         .catch((err) => {
-          console.log(`multies sessions get failed for cluster '${node2Name(node)}':`, ArkimeUtil.sanitizeLine(err.message));
-          preFetched[node] = { _id: req.params.id, found: false, error: err.message };
+          console.log("multies sessions get failed for cluster '%s':", node.name, ArkimeUtil.sanitizeLine(err.message));
+          preFetched.set(node, { _id: req.params.id, found: false, error: err.message });
           cb();
         });
     }, () => {
@@ -992,13 +810,12 @@ app.get('/:index/:type/:id', clusterDbOp('get'), function (req, res) {
 });
 
 app.get('/_cluster/settings', function (req, res) {
-  let cluster = null;
-  if (req.query.cluster) {
-    cluster = Array.isArray(req.query.cluster) ? req.query.cluster : req.query.cluster.split(',');
+  const names = requestClusters(req);
+  if (names) {
     req.url = req.url.replace(/cluster=[^&]*(&|$)/g, ''); // remove cluster from URL
     req._skipReplace = true;
   }
-  if (!cluster || cluster.length > 1) {
+  if (names?.length !== 1) {
     res.send({ persistent: {}, transient: {} });
   } else {
     simpleGather(req, res, null, (err, results) => {
@@ -1014,7 +831,7 @@ app.head(/^\/$/, function (req, res) {
 });
 
 app.get(/^\/$/, function (req, res) {
-  if (!Object.keys(clients).length) { return res.send({ cluster_name: 'COMBINED', version: { number: 'multies' } }); }
+  if (!anyEs) { return res.send({ cluster_name: 'COMBINED', version: { number: 'multies' } }); }
   simpleGather(req, res, null, (err, results) => {
     res.send(results[0]);
   });
@@ -1103,7 +920,7 @@ function fixQuery (node, body, doneCb) {
 
   delete body.from;
   // an ES cluster ranks the buckets itself before they are merged
-  if (!sessionsImpls[node]) { DbESImpl.rankEmptyMetricsLast(body.aggregations ?? body.aggs); }
+  if (!node.sessionsImpl) { DbESImpl.rankEmptyMetricsLast(body.aggregations ?? body.aggs); }
 
   let outstanding = 0;
   let finished = 0;
@@ -1119,7 +936,7 @@ function fixQuery (node, body, doneCb) {
     let query;
 
     if (item === 'index' && obj[item] === 'arkime_lookups') {
-      obj[item] = `${node2Prefix(node)}lookups`;
+      obj[item] = `${node.prefix}lookups`;
     } else if (item === 'fileand' && typeof obj[item] === 'string') {
       const qName = obj.fileand;
       delete obj.fileand;
@@ -1148,24 +965,24 @@ function fixQuery (node, body, doneCb) {
           doneCb(outerErr, body);
         }
       };
-      if (clusterDbs[node]?.viewer) {
-        clusterDbs[node].viewer.clusterDb('files', 'search', undefined, {}, JSON.stringify({ ...query, size: 500 }))
+      if (node.clusterDb?.viewer) {
+        node.clusterDb.viewer.clusterDb('files', 'search', undefined, {}, JSON.stringify({ ...query, size: 500 }))
           .then((result) => filesDone(null, result.hits.hits.map(h => h._source)))
           .catch((err) => {
-            console.log(`ERROR - multies viewer files lookup for cluster '${node2Name(node)}':`, ArkimeUtil.sanitizeLine(err.message));
+            console.log("ERROR - multies viewer files lookup for cluster '%s':", node.name, ArkimeUtil.sanitizeLine(err.message));
             filesDone(err, []);
           });
-      } else if (clusterDbs[node]?.conn) {
-        clusterDbs[node].conn.collection('files', DbClusterImpl.collectionOptions('files')).find({ where: ESConnection.decompile(query.query), size: 500 })
+      } else if (node.clusterDb?.conn) {
+        node.clusterDb.conn.collection('files', DbClusterImpl.collectionOptions('files')).find({ where: ESConnection.decompile(query.query), size: 500 })
           .then(({ data }) => filesDone(null, data.map(h => h.doc)))
           .catch((err) => {
-            console.log(`ERROR - multies cluster db files lookup for cluster '${node2Name(node)}':`, ArkimeUtil.sanitizeLine(err.message));
+            console.log("ERROR - multies cluster db files lookup for cluster '%s':", node.name, ArkimeUtil.sanitizeLine(err.message));
             filesDone(err, []);
           });
       } else {
-        (clusterDbs[node]?.client ?? clients[node]).search({ index: node2ClusterPrefix(node) + 'files', size: 500, body: query }, (err, result) => {
+        (node.clusterDb?.client ?? node.client).search({ index: node.clusterPrefix + 'files', size: 500, body: query }, (err, result) => {
           if (err) {
-            console.log(`ERROR - multies files lookup for cluster '${node2Name(node)}':`, ArkimeUtil.sanitizeLine(err.message));
+            console.log("ERROR - multies files lookup for cluster '%s':", node.name, ArkimeUtil.sanitizeLine(err.message));
             return filesDone(err, []);
           }
           filesDone(null, result.body.hits.hits.map(h => h._source));
@@ -1291,7 +1108,7 @@ app.post(['/MULTIPREFIX_fields/field/_search', '/MULTIPREFIX_fields/_search'], c
       }
     }
 
-    const fieldsMap = {};
+    const fieldsMap = Object.create(null);
     for (const { _source: f } of obj.hits.hits) {
       for (const dbName of [f?.fieldECS, f?.dbField2, f?.dbField]) { if (dbName) { fieldsMap[dbName] = f; } }
     }
@@ -1318,8 +1135,8 @@ app.post(['/MULTIPREFIX_fields/field/_search', '/MULTIPREFIX_fields/_search'], c
 });
 
 app.post(['/:index/:type/_search', '/:index/_search'], clusterDbOp('search'), function (req, res) {
-  const bodies = {};
-  const preFetched = {};
+  const bodies = new Map();
+  const preFetched = new Map();
   let search;
   try {
     search = JSON.parse(req.body);
@@ -1331,41 +1148,36 @@ app.post(['/:index/:type/_search', '/:index/_search'], clusterDbOp('search'), fu
     req.arkime_need_to_scroll = true;
   }
   // console.log("DEBUG - INCOMING SEARCH", JSON.stringify(search, null, 2));
-  let cluster = null;
   if (search.cluster) {
     req.query.cluster = search.cluster;
     delete search.cluster;
     req.body = JSON.stringify(search);
   }
 
-  if (req.query.cluster) {
-    cluster = Array.isArray(req.query.cluster) ? req.query.cluster : req.query.cluster.split(',');
-  }
-
   const indexParam = req.params.index;
   const sessionsRoute = isSessionsIndex(indexParam);
-  const activeNodes = getActiveNodes(cluster);
+  const activeNodes = getActiveNodes(requestClusters(req));
   async.each(activeNodes, (node, asyncCb) => {
     fixQuery(node, req.body, (err, body) => {
       // console.log("DEBUG - OUTGOING SEARCH", node, JSON.stringify(body, null, 2));
       if (err) {
-        preFetched[node] = { arkime_failed: true, error: err.message };
+        preFetched.set(node, { arkime_failed: true, error: err.message });
         return asyncCb(null);
       }
-      if (sessionsImpls[node] && sessionsRoute) {
-        sessionsImpls[node].searchSessions(toNodePrefix(indexParam, node), body, {})
+      if (node.sessionsImpl && sessionsRoute) {
+        node.sessionsImpl.searchSessions(node.toPrefix(indexParam), body, {})
           .then((result) => {
-            preFetched[node] = result;
+            preFetched.set(node, result);
             asyncCb(null);
           })
           .catch((err) => {
-            console.log(`multies sessions search failed for cluster '${node2Name(node)}':`, ArkimeUtil.sanitizeLine(err.message));
-            preFetched[node] = { hits: { total: 0, hits: [] }, error: err.message };
+            console.log("multies sessions search failed for cluster '%s':", node.name, ArkimeUtil.sanitizeLine(err.message));
+            preFetched.set(node, { hits: { total: 0, hits: [] }, error: err.message });
             asyncCb(null);
           });
         return;
       }
-      bodies[node] = JSON.stringify(body);
+      bodies.set(node, JSON.stringify(body));
       asyncCb(null);
     });
   }, (err) => {
@@ -1393,11 +1205,11 @@ app.post(['/:index/:type/_search', '/:index/_search'], clusterDbOp('search'), fu
 
 function msearch (req, res) {
   const lines = req.body.split(/[\r\n]/);
-  const bodies = {};
-  const preFetched = {};
+  const bodies = new Map();
+  const preFetched = new Map();
   const activeNodes = getActiveNodes();
   async.each(activeNodes, (node, nodeCb) => {
-    if (sessionsImpls[node]) {
+    if (node.sessionsImpl) {
       const pairs = []; // {header, query}
       let allSessions = true;
       for (let i = 0; i + 1 < lines.length; i += 2) {
@@ -1413,17 +1225,17 @@ function msearch (req, res) {
           fixQuery(node, pair.query, (err, fixed) => {
             if (err) { return reject(err); }
             const idx = Array.isArray(pair.header.index) ? pair.header.index[0] : pair.header.index;
-            sessionsImpls[node].searchSessions(toNodePrefix(idx, node), fixed, {})
+            node.sessionsImpl.searchSessions(node.toPrefix(idx), fixed, {})
               .then(resolve)
               .catch((err2) => {
-                console.log(`multies sessions msearch failed for cluster '${node2Name(node)}':`, ArkimeUtil.sanitizeLine(err2.message));
+                console.log("multies sessions msearch failed for cluster '%s':", node.name, ArkimeUtil.sanitizeLine(err2.message));
                 resolve({ hits: { total: 0, hits: [] }, error: err2.message });
               });
           });
         }))).then((responses) => {
-          preFetched[node] = { responses };
+          preFetched.set(node, { responses });
         }).catch((err) => {
-          preFetched[node] = { arkime_failed: true, error: err.message };
+          preFetched.set(node, { arkime_failed: true, error: err.message });
         }).then(() => nodeCb());
       }
     }
@@ -1439,11 +1251,10 @@ function msearch (req, res) {
       });
     }, (err) => {
       if (err) {
-        preFetched[node] = { arkime_failed: true, error: err.message };
+        preFetched.set(node, { arkime_failed: true, error: err.message });
         return nodeCb();
       }
-      bodies[node] = nlines.join('\n') + '\n';
-      bodies[node] = toNodePrefix(bodies[node], node);
+      bodies.set(node, node.toPrefix(nlines.join('\n') + '\n'));
       nodeCb();
     });
   }, (err) => {
@@ -1484,16 +1295,16 @@ app.post(['/:index/:type/:id/_update', '/:index/_update/:id'], async (req, res) 
     return res.status(400).send({ error: 'Invalid JSON body' });
   }
   const cluster = req.query.cluster ?? body.cluster;
-  if (cluster && clusters[cluster]) {
-    const node = clusters[cluster];
+  const node = cluster ? nodesByName.get(String(cluster)) : undefined;
+  if (node) {
     delete body.cluster;
 
-    const index = toNodePrefix(req.params.index, node);
+    const index = node.toPrefix(req.params.index);
     const id = req.params.id;
 
-    if (sessionsImpls[node] && isSessionsIndex(req.params.index)) {
+    if (node.sessionsImpl && isSessionsIndex(req.params.index)) {
       try {
-        const result = await sessionsImpls[node].updateSession(index, id, body);
+        const result = await node.sessionsImpl.updateSession(index, id, body);
         return res.send(result);
       } catch (err) {
         console.log('ERROR - CH /%s/%s/%s/_update', ArkimeUtil.sanitizeStr(req.params.index), ArkimeUtil.sanitizeStr(req.params.type), ArkimeUtil.sanitizeStr(req.params.id), err);
@@ -1522,7 +1333,7 @@ app.post(['/:index/:type/:id/_update', '/:index/_update/:id'], async (req, res) 
     if (['true', 'wait_for', 'false'].includes(req.query.refresh)) { params.refresh = req.query.refresh; }
 
     try {
-      const client = clusterDbs[node]?.client && isClusterDbPath(req.path) ? clusterDbs[node].client : clients[node];
+      const client = node.clusterDb?.client && isClusterDbPath(req.path) ? node.clusterDb.client : node.client;
       const { body: result } = await client.update(params);
       return res.send(result);
     } catch (err) {
@@ -1573,203 +1384,152 @@ app.use(ArkimeUtil.expressErrorHandler);
 /// / Main
 /// ///////////////////////////////////////////////////////////////////////////////
 
-// Ping (HEAD /) periodically to maintain a list of active ES nodes
-function pingESNode (client, node) {
-  const viewer = clusterDbs[node]?.viewer;
-  if (viewer) {
-    return viewer.ping().then(() => ({ isActive: true, node }), (err) => {
-      console.log(`ERROR - multies can't use the viewer of cluster '${node2Name(node)}':`, ArkimeUtil.sanitizeLine(err.message));
-      return { isActive: false, node };
+// Ping (HEAD /) periodically to know which nodes are active, resolves to whether this one is
+function pingNode (node) {
+  if (node.isViewer) {
+    return node.clusterDb.viewer.ping().then(() => true, (err) => {
+      console.log("ERROR - multies can't use the viewer of cluster '%s':", node.name, ArkimeUtil.sanitizeLine(err.message));
+      return false;
     });
   }
-  return new Promise((resolve, reject) => {
-    if (!client) { return resolve({ isActive: true, node }); }
-    client.ping({}, {
+  if (!node.client) { return Promise.resolve(true); }
+  return new Promise((resolve) => {
+    node.client.ping({}, {
       requestTimeout: 3 * 1000 // ping usually has a 3000ms timeout
-    }, function (error, { body: response }) {
-      resolve({ isActive: !error, node });
-    });
+    }, (error) => resolve(!error));
   });
 }
 
-function enumerateActiveNodes ({ logOnly = false } = {}) {
-  const pingTasks = [];
-  for (let i = 0; i < nodes.length; i++) {
-    pingTasks.push(pingESNode(clients[nodes[i]], nodes[i]));
-  }
-  Promise.all(pingTasks).then(function (values) {
-    const activeNodes = [];
-    for (let i = 0; i < values.length; i++) {
-      if (values[i].isActive) { // true -> node is active
-        activeNodes.push(values[i].node);
-      } else { // false -> node is down
-        console.log(isViewerNode(values[i].node) ? 'The viewer is down at ' : 'OpenSearch/Elasticsearch is down at ', node2Safe(values[i].node));
-      }
-    }
-    if (!logOnly) { activeESNodes = activeNodes.slice(); }
+async function pingNodes ({ logOnly = false } = {}) {
+  const active = await Promise.all(nodes.map(pingNode));
+  nodes.forEach((node, i) => {
+    if (!active[i]) { console.log(node.isViewer ? 'The viewer is down at ' : 'OpenSearch/Elasticsearch is down at ', node.safe); }
+    if (!logOnly) { node.active = active[i]; }
   });
 }
 
-setInterval(() => enumerateActiveNodes(), 1 * 60 * 1000); // 1*60*1000 ms
+setInterval(() => pingNodes(), 1 * 60 * 1000); // 1*60*1000 ms
 
 // A type:viewer cluster, its viewer answers for the sessions and the cluster db
-function addViewerNode (node, remoteClusters) {
-  const nodeName = node2Name(node);
+function connectViewer (node, remoteClusters) {
   const fail = (msg) => {
-    console.log(`ERROR - multiESNodes cluster '${nodeName}' ${msg}`);
+    console.log(`ERROR - multiESNodes cluster '${node.name}' ${msg}`);
     process.exit(1);
   };
-  for (const key of ['sessionsDbUrl', 'dbUrl', 'prefix', 'dbPrefix', 'sessionsDbPrefix', 'elasticsearchAPIKey', 'elasticsearchBasicAuth']) {
-    if (node2DbUrl(node, key) !== null) { fail(`can't have ${key} with type:viewer, the viewer has its own settings`); }
-  }
-  const remote = remoteClusters[nodeName];
-  const secret = node2DbUrl(node, 'serverSecret') || remote?.serverSecret || remote?.passwordSecret || Config.get('serverSecret') || Config.get('passwordSecret');
+  if (node.notForViewer) { fail(`can't have ${node.notForViewer} with type:viewer, the viewer has its own settings`); }
+  const remote = remoteClusters[node.name];
+  const secret = node.serverSecret || remote?.serverSecret || remote?.passwordSecret || Config.get('serverSecret') || Config.get('passwordSecret');
   if (!secret) { fail('needs its viewer\'s serverSecret, in its [remote-clusters] entry or as serverSecret:<secret>'); }
 
   try {
-    const viewer = new MultiesViewer({ clusterName: nodeName, url: node2EntryUrl(node), secret, httpAgent, httpsAgent, timeout: backendTimeout });
-    sessionsImpls[node] = viewer;
-    clusterDbs[node] = { viewer };
+    const viewer = new MultiesViewer({ clusterName: node.name, url: node.url, secret, httpAgent, httpsAgent, timeout: backendTimeout });
+    node.sessionsImpl = viewer;
+    node.clusterDb = { viewer };
   } catch (err) {
     fail(`has a bad url: ${ArkimeUtil.sanitizeLine(err.message)}`);
   }
-  console.log(`multies: viewer backend for cluster '${nodeName}'`);
+  console.log(`multies: viewer backend for cluster '${node.name}'`);
+}
+
+// The clients and backends for a cluster's own dbs
+async function connectDbs (node) {
+  const esClientOptions = {
+    node: node.esUrl,
+    requestTimeout: 300000,
+    maxRetries: 2,
+    ssl: esSSLOptions
+  };
+  if (node.esAuth) { esClientOptions.auth = node.esAuth; }
+  if (node.hasEs) { node.client = new Client(esClientOptions); }
+
+  const { sessionsUrl, clusterDbUrl } = node;
+  const SessionsImpl = ArkimeDb.sessionsImpl(sessionsUrl);
+  if (!SessionsImpl && !ArkimeConfig.isEsUrl(sessionsUrl)) {
+    console.log(`ERROR - multiESNodes sessions db for cluster '${node.name}' can't be '${sessionsUrl.split(':')[0]}', set sessionsDbUrl to OpenSearch/Elasticsearch, arkstore, ClickHouse or a dbPlugins sessions scheme`);
+    process.exit(1);
+  }
+  if (SessionsImpl) {
+    try {
+      node.sessionsImpl = new SessionsImpl({ sessionsDbUrl: sessionsUrl, prefix: node.sessionsPrefix, insecure: ArkimeConfig.isInsecure([sessionsUrl]), caTrustFile: ArkimeConfig.get('caTrustFile'), fieldsMap: () => sessionsFieldsMap, EsQuery: require('../common/esQuery') });
+      console.log(`multies: ${sessionsUrl.split(':')[0]} sessions backend for cluster '${node.name}'`);
+    } catch (err) {
+      console.log("multies: failed to create the sessions backend for cluster '%s':", node.name, ArkimeUtil.sanitizeLine(err.message));
+      process.exit(1);
+    }
+  }
+
+  // The cluster's own ES is used unless its dbUrl keeps capture's metadata, hunts and history elsewhere
+  if (!clusterDbUrl) { return; }
+  if (node.clusterEsUrl) {
+    // Another OpenSearch/Elasticsearch with the cluster's credentials, its requests pass straight through
+    node.clusterDb = { client: new Client({ ...esClientOptions, node: node.clusterEsUrl }) };
+  } else if (ArkimeUtil.dbHoldsCluster(clusterDbUrl)) {
+    node.clusterDb = { conn: ArkimeUtil.dbConnect(clusterDbUrl, { prefix: node.clusterPrefix, cluster: true }) };
+    await DbClusterImpl.loadBaseFields(node.clusterDb.conn.collection('fields'));
+  } else {
+    console.log(`ERROR - multiESNodes dbUrl for cluster '${node.name}' must be OpenSearch/Elasticsearch, postgres://, sqlite:// or a dbPlugins cluster scheme, set sessionsDbUrl too for a sessions only db like ClickHouse`);
+    process.exit(1);
+  }
+  console.log(`multies: ${clusterDbUrl.split(':')[0]} cluster db for cluster '${node.name}'`);
+}
+
+async function checkVersion (node) {
+  if (!node.client) { return; }
+  try {
+    const { body: data } = await node.client.info();
+
+    if (data.version.distribution === 'opensearch') {
+      if (data.version.number.match(/^[0]/)) {
+        console.log(`ERROR - OpenSearch ${data.version.number} not supported, OpenSearch 1.0.0 or later required.`);
+        process.exit(1);
+      }
+    } else {
+      if (data.version.number.match(/^([0-6]|7\.[0-9]\.)/)) {
+        console.log(`ERROR - ES ${data.version.number} not supported, ES 7.10.0 or later required.`);
+        process.exit(1);
+      }
+    }
+  } catch (err) {
+    console.log(err);
+  }
 }
 
 async function premain () {
   await Config.initialize();
 
-  nodes = Config.getArray('multiESNodes', '', ';');
-  if (nodes.length === 0 || nodes[0] === '') {
+  const entries = Config.getArray('multiESNodes', '', ';');
+  if (entries.length === 0 || entries[0] === '') {
     console.log('ERROR - Empty multiESNodes');
     process.exit(1);
   }
 
-  for (let i = 0; i < nodes.length; i++) {
-    const nodeName = node2Name(nodes[i]);
-    if (!nodeName) {
-      console.log('ERROR - name is missing in multiESNodes for', node2Safe(nodes[i]), 'Set node name as multiESNodes=http://example1:9200,name:<friendly-name-1>;http://example2:9200,name:<friendly-name-2>');
+  nodes = entries.map(entry => new MultiesNode(entry));
+  for (const node of nodes) {
+    if (!node.name) {
+      console.log('ERROR - name is missing in multiESNodes for', node.safe, 'Set node name as multiESNodes=http://example1:9200,name:<friendly-name-1>;http://example2:9200,name:<friendly-name-2>');
       process.exit(1);
     }
-    clusterList[i] = nodeName; // name
-
-    // Maintain a mapping of node to cluster and cluster to node
-    clusters[nodes[i]] = clusterList[i]; // node -> cluster
-    clusters[clusterList[i]] = nodes[i]; // cluster -> node
+    if (node.safe.toLowerCase().includes(',http')) {
+      console.log('WARNING - multiESNodes may be using a comma as a host delimiter, change to semicolon');
+    }
+    nodesByName.set(node.name, node);
   }
+  anyEs = nodes.some(node => node.hasEs);
 
   // Where the multi viewer has each cluster's secret already, to get packets from its viewers
   const remoteClusters = Config.configMap('remote-clusters', 'moloch-clusters');
-
-  // First connect
   for (const node of nodes) {
-    if (node.toLowerCase().includes(',http')) {
-      console.log('WARNING - multiESNodes may be using a comma as a host delimiter, change to semicolon');
-    }
-
-    if (isViewerNode(node)) {
-      addViewerNode(node, remoteClusters);
-      continue;
-    }
-
-    const esNode = node2Url(node);
-
-    const esClientOptions = {
-      node: esNode,
-      requestTimeout: 300000,
-      maxRetries: 2,
-      ssl: esSSLOptions
-    };
-
-    const nodeName = node2Name(node);
-    const esAPIKey = node2ESAPIKey(node);
-    let esBasicAuth = node2ESBasicAuth(node);
-    if (esAPIKey) {
-      esClientOptions.auth = {
-        apiKey: esAPIKey
-      };
-      authHeader[nodeName] = `ApiKey ${esAPIKey}`;
-    } else if (esBasicAuth) {
-      if (!esBasicAuth.includes(':')) {
-        esBasicAuth = Buffer.from(esBasicAuth, 'base64').toString();
-      }
-      esBasicAuth = ArkimeUtil.splitRemain(esBasicAuth, ':', 1);
-      esClientOptions.auth = {
-        username: esBasicAuth[0],
-        password: esBasicAuth[1]
-      };
-      const b64 = Buffer.from(esBasicAuth.join(':')).toString('base64');
-      authHeader[nodeName] = `Basic ${b64}`;
-    }
-
-    if (node2HasEs(node)) {
-      clients[node] = new Client(esClientOptions);
-    }
-
-    const sessionsUrl = node2SessionsDbUrl(node);
-    const SessionsImpl = ArkimeDb.sessionsImpl(sessionsUrl);
-    if (!SessionsImpl && !ArkimeConfig.isEsUrl(sessionsUrl)) {
-      console.log(`ERROR - multiESNodes sessions db for cluster '${nodeName}' can't be '${sessionsUrl.split(':')[0]}', set sessionsDbUrl to OpenSearch/Elasticsearch, arkstore, ClickHouse or a dbPlugins sessions scheme`);
-      process.exit(1);
-    }
-    if (SessionsImpl) {
-      try {
-        sessionsImpls[node] = new SessionsImpl({ sessionsDbUrl: sessionsUrl, prefix: ArkimeUtil.formatPrefix(node2SessionsPrefix(node)), insecure: ArkimeConfig.isInsecure([sessionsUrl]), caTrustFile: ArkimeConfig.get('caTrustFile'), fieldsMap: () => sessionsFieldsMap, EsQuery: require('../common/esQuery') });
-        console.log(`multies: ${sessionsUrl.split(':')[0]} sessions backend for cluster '${nodeName}'`);
-      } catch (err) {
-        console.log(`multies: failed to create the sessions backend for cluster '${nodeName}':`, ArkimeUtil.sanitizeLine(err.message));
-        process.exit(1);
-      }
-    }
-
-    // The cluster's own ES is used unless its dbUrl keeps capture's metadata, hunts and history elsewhere
-    let clusterDbUrl = node2DbUrl(node, 'dbUrl');
-    if (clusterDbUrl && ArkimeConfig.isEsUrl(clusterDbUrl) && ArkimeUtil.removeTrailingSlashes(ArkimeConfig.esUrl(clusterDbUrl)) === node2Url(node)) {
-      clusterDbUrl = null;
-    }
-    if (clusterDbUrl) {
-      if (ArkimeConfig.isEsUrl(clusterDbUrl)) {
-        // Another OpenSearch/Elasticsearch with the cluster's credentials, its requests pass straight through
-        const esUrl = ArkimeUtil.removeTrailingSlashes(ArkimeConfig.esUrl(clusterDbUrl));
-        clusterDbs[node] = { esUrl, client: new Client({ ...esClientOptions, node: esUrl }) };
-      } else if (ArkimeUtil.dbHoldsCluster(clusterDbUrl)) {
-        clusterDbs[node] = { conn: ArkimeUtil.dbConnect(clusterDbUrl, { prefix: node2ClusterPrefix(node), cluster: true }) };
-        await DbClusterImpl.loadBaseFields(clusterDbs[node].conn.collection('fields'));
-      } else {
-        console.log(`ERROR - multiESNodes dbUrl for cluster '${nodeName}' must be OpenSearch/Elasticsearch, postgres://, sqlite:// or a dbPlugins cluster scheme, set sessionsDbUrl too for a sessions only db like ClickHouse`);
-        process.exit(1);
-      }
-      console.log(`multies: ${clusterDbUrl.split(':')[0]} cluster db for cluster '${nodeName}'`);
+    if (node.isViewer) {
+      connectViewer(node, remoteClusters);
+    } else {
+      await connectDbs(node);
     }
   }
 
-  // Now check version numbers
-  nodes.forEach(async (node) => {
-    if (!clients[node]) { return; }
-    try {
-      const { body: data } = await clients[node].info();
-
-      if (data.version.distribution === 'opensearch') {
-        if (data.version.number.match(/^[0]/)) {
-          console.log(`ERROR - OpenSearch ${data.version.number} not supported, OpenSearch 1.0.0 or later required.`);
-          process.exit(1);
-        }
-      } else {
-        if (data.version.number.match(/^([0-6]|7\.[0-9]\.)/)) {
-          console.log(`ERROR - ES ${data.version.number} not supported, ES 7.10.0 or later required.`);
-          process.exit(1);
-        }
-      }
-    } catch (err) {
-      console.log(err);
-    }
-  });
-
-  // list of active nodes
-  activeESNodes = nodes.slice();
-  console.log(nodes.map(node2Safe));
+  nodes.forEach(checkVersion);
+  console.log(nodes.map(node => node.safe));
   // Says now, not in a minute, that a secret is wrong. One that isn't up yet stays active, it may be starting too
-  if (nodes.some(isViewerNode)) { enumerateActiveNodes({ logOnly: true }); }
+  if (nodes.some(node => node.isViewer)) { pingNodes({ logOnly: true }); }
 
   const multiESHost = Config.get('multiESHost', '127.0.0.1');
   if (!/^(127\.\d+\.\d+\.\d+|::1|localhost)$/.test(multiESHost)) {
