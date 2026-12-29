@@ -1,4 +1,4 @@
-use Test::More tests => 116;
+use Test::More tests => 119;
 
 use Cwd;
 use URI::Escape;
@@ -29,9 +29,12 @@ my $pwd = "*/pcap";
 # tshark
     my $tsharkProbe = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/tshark");
     SKIP: {
-        skip "tshark not available on viewer", 5 if $tsharkProbe->code != 200;
+        skip "tshark not available on viewer", 8 if $tsharkProbe->code != 200;
         ok($tsharkProbe->content =~ m{"layers":\[.*"name":"frame"}s, "/tshark");
         ok($tsharkProbe->content =~ m{"bytes":"[0-9a-f]+"}s, "/tshark bytes");
+        ok($tsharkProbe->content =~ m{"info":"[^"]+"}s, "/tshark info");
+        ok($tsharkProbe->content =~ m{"protocol":"[^"]+"}s, "/tshark protocol");
+        ok($tsharkProbe->content !~ m{"name":"_ws\.col}s, "/tshark no column layer");
 
         my $tsharkNoBytes = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$id/tshark?bytes=false");
         ok($tsharkNoBytes->content !~ m{"bytes":}s, "/tshark bytes=false");

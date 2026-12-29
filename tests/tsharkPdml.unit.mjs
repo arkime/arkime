@@ -82,6 +82,19 @@ describe('pdmlTreeBuilder', () => {
     assert.equal(depth(outer), MAX_TREE_DEPTH - 1);
   });
 
+  test('the protocol and info columns are lifted out and the column proto dropped', () => {
+    const cols = '<proto name="_ws.col" hide="yes"><field name="_ws.col.protocol" hide="yes" show="TCP"/><field name="_ws.col.info" hide="yes" show="1 → 2 [SYN]"/></proto>';
+    const xml = `<pdml><packet><proto name="tcp">${field('a')}</proto>${cols}</packet><packet><proto name="tcp"></proto></packet></pdml>`;
+    for (const hidden of [false, true]) {
+      const [p, noCols] = parse(xml, hidden);
+      assert.equal(p.protocol, 'TCP');
+      assert.equal(p.info, '1 → 2 [SYN]');
+      assert.deepEqual(p.layers.map(l => l.name), ['tcp']);
+      assert.deepEqual(names(p.layers[0]), ['tcp', 'a']);
+      assert.ok(!('info' in noCols) && !('protocol' in noCols));
+    }
+  });
+
   test('one packet at a time', () => {
     const xml = `<pdml><packet><proto name="a"></proto></packet><packet><proto name="b"></proto></packet></pdml>`;
     assert.deepEqual(parse(xml).map(p => p.layers[0].name), ['a', 'b']);

@@ -16,9 +16,16 @@
 // is dropped and byte highlighting still works.
 const MAX_TREE_DEPTH = 32;
 
+// PDML has no Protocol or Info column, but a display filter that mentions a column makes
+// tshark add a hidden _ws.col proto holding all of them. Every packet has a
+// frame, so this filters nothing out.
+const TSHARK_COLUMN_FILTER = '_ws.col.info || frame';
+
 /**
  * Returns sax opentag/closetag handlers that build one packet at a time as a
- * stack of proto/field nodes and call onPacket({ layers }) on </packet>.
+ * stack of proto/field nodes and call onPacket({ layers, protocol, info }) on
+ * </packet>. protocol and info are Wireshark's columns, only there when tshark
+ * was run with TSHARK_COLUMN_FILTER.
  * Only one packet is ever buffered.
  * @param {boolean} includeHidden - keep fields tshark marks hide="yes"
  * @param {function} onPacket - called with each finished packet
@@ -38,12 +45,16 @@ function pdmlTreeBuilder (includeHidden, onPacket) {
     }
     const a = node.attributes;
     if (node.name === 'proto') {
+      // only here because of TSHARK_COLUMN_FILTER, not part of the dissection
+      if (a.name === '_ws.col') { stack.push({ container: null, level: 1 }); return; }
       const proto = { name: a.name || '', label: a.showname || a.name || '', fields: [] };
       if (a.pos !== undefined) { proto.pos = parseInt(a.pos); }
       if (a.size !== undefined) { proto.size = parseInt(a.size); }
       packet.layers.push(proto);
       stack.push({ container: proto, level: 1 });
     } else if (node.name === 'field') {
+      if (a.name === '_ws.col.protocol' && a.show) { packet.protocol = a.show; }
+      if (a.name === '_ws.col.info' && a.show) { packet.info = a.show; }
       const enclosing = stack[stack.length - 1];
       const level = (enclosing?.level ?? 0) + 1; // f's level
       if (!includeHidden && a.hide === 'yes') { stack.push({ container: null, level }); return; }
@@ -85,4 +96,4 @@ function pdmlTreeBuilder (includeHidden, onPacket) {
   return { opentag, closetag };
 }
 
-module.exports = { pdmlTreeBuilder, MAX_TREE_DEPTH };
+module.exports = { pdmlTreeBuilder, MAX_TREE_DEPTH, TSHARK_COLUMN_FILTER };
