@@ -122,7 +122,7 @@
     "spigraph": "SPIGraph",
     "hunt": "Hunt",
     "detections": "Detections",
-    "detectionsDotTip": "New detections since you last opened this page",
+    "detectionsDotTip": "New {severity} detections since you last opened this page",
     "featherprint": "Featherprint",
     "featherprintadmin": "Featherprint",
     "stats": "Stats",

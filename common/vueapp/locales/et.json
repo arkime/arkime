@@ -122,7 +122,7 @@
     "spigraph": "SPI Graafik",
     "hunt": "Jaht",
     "detections": "Tuvastused",
-    "detectionsDotTip": "Uued tuvastused pärast seda, kui selle lehe viimati avasite",
+    "detectionsDotTip": "Uued tuvastused ({severity}) pärast seda, kui selle lehe viimati avasite",
     "featherprint": "Featherprint",
     "featherprintadmin": "Featherprint",
     "stats": "Statistika",

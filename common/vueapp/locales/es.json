@@ -122,7 +122,7 @@
     "spigraph": "Gráfico SPI",
     "hunt": "Búsqueda",
     "detections": "Detecciones",
-    "detectionsDotTip": "Nuevas detecciones desde la última vez que abrió esta página",
+    "detectionsDotTip": "Nuevas detecciones ({severity}) desde la última vez que abrió esta página",
     "featherprint": "Featherprint",
     "featherprintadmin": "Featherprint",
     "stats": "Estadísticas",

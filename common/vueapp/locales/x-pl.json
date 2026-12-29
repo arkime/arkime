@@ -123,7 +123,7 @@
     "spigraph": "PIsay Raphgray",
     "hunt": "Unthay",
     "detections": "Etectionsday",
-    "detectionsDotTip": "Ewnay etectionsday incesay ouyay astlay openedway isthay agepay",
+    "detectionsDotTip": "Ewnay {severity} etectionsday incesay ouyay astlay openedway isthay agepay",
     "featherprint": "Eatherprintfay",
     "featherprintadmin": "Eatherprintfay",
     "stats": "Atssay",
