@@ -550,6 +550,7 @@ import OverviewCard from '@/components/overviews/OverviewCard.vue';
 import IntegrationPanel from '@/components/integrations/IntegrationPanel.vue';
 import TagDisplayLine from '@/utils/TagDisplayLine.vue';
 import { paramStr } from '@/utils/paramStr';
+import { decodeSearch, encodeSearch } from '@/utils/searchParam';
 import LinkService from '@/components/services/LinkService';
 import OverviewService from '@/components/services/OverviewService';
 import ITypeNode from '@/components/itypes/ITypeNode.vue';
@@ -621,7 +622,7 @@ export default {
       error: '',
       scrollPx: 0,
       initialized: false,
-      searchTerm: this.$route.query.q ? this.$route.query.q : (this.$route.query.b && this.$route.query.b.length > 1 ? window.atob(this.$route.query.b) : ''),
+      searchTerm: this.$route.query.q ? this.$route.query.q : (this.$route.query.b && this.$route.query.b.length > 1 ? decodeSearch(this.$route.query.b) : ''),
       overrideOverviewId: undefined,
       skipCache: false,
       skipChildren: this.$route.query?.skipChildren === 'true',
@@ -1104,12 +1105,12 @@ export default {
 
       // only match on b because we remove the q param
       if (!this.$route.query.b || this.$route.query.b.length === 1 ||
-          (this.$route.query.b && this.$route.query.b.length > 1 && window.atob(this.$route.query.b) !== this.searchTerm)
+          (this.$route.query.b && this.$route.query.b.length > 1 && decodeSearch(this.$route.query.b) !== this.searchTerm)
       ) {
         this.$router.push({
           query: {
             ...this.$route.query,
-            b: window.btoa(this.searchTerm),
+            b: encodeSearch(this.searchTerm),
             q: undefined // remove the q param
           }
         });

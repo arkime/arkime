@@ -136,11 +136,11 @@ class MCPCont3xtAPIs {
   }
 
   // --------------------------------------------------------------------------
-  /* Search page link, see Cont3xt.vue; undefined when btoa can't encode the query */
+  /* Search page link, b is encoded like encodeSearch in searchParam.js */
   static #searchUiQuery (query, options = {}) {
-    if (/[^\u0000-\u00ff]/.test(query)) { return undefined; }
+    const wide = /[^\u0000-\u00ff]/.test(query);
     return ['', {
-      b: Buffer.from(query, 'latin1').toString('base64'),
+      b: wide ? 'u.' + Buffer.from(query).toString('base64') : Buffer.from(query, 'latin1').toString('base64'),
       submit: options.submit ? 'y' : undefined,
       view: options.view,
       // the ui splits this on commas, the same way the history page rebuilds it
@@ -690,7 +690,6 @@ class MCPCont3xtAPIs {
             throw new MCPToolError('tags must be an array of strings');
           }
           const link = MCPCont3xtAPIs.#searchUiQuery(args.query.trim(), { submit: args.submit, view: args.view, tags: args.tags, skipChildren: args.skipChildren });
-          if (link === undefined) { throw new MCPToolError('The web UI can only link to indicators made of latin1 characters'); }
           const url = MCPServer.webUrl(...link);
           if (url === undefined) { throw new MCPToolError('No web UI url is configured'); }
           return { uiUrl: url };
