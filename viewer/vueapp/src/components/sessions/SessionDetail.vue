@@ -365,7 +365,7 @@ SPDX-License-Identifier: Apache-2.0
             label
             :style="packetProtoStyle(proto)"
             @click="tsharkFindRef?.setQuery((tsharkFilter === proto) ? '' : proto)">
-            {{ proto.toUpperCase() }}&nbsp;×{{ count }}
+            {{ proto }}&nbsp;×{{ count }}
           </v-chip>
 
           <v-menu location="bottom end">
@@ -517,7 +517,7 @@ SPDX-License-Identifier: Apache-2.0
                   <strong>{{ $t('sessions.detail.sharkPacketNum', { num: tsharkSelectedIdx + 1 }) }}</strong>
                   <span
                     v-if="packetTopProto(tsharkSelectedPacket)"
-                    class="tshark-proto-badge ms-2">{{ packetTopProto(tsharkSelectedPacket).toUpperCase() }}</span>
+                    class="tshark-proto-badge ms-2">{{ packetTopProto(tsharkSelectedPacket) }}</span>
                   <span class="ms-2 small">{{ packetSummary(tsharkSelectedPacket) }}</span>
                 </div>
                 <ul
@@ -1226,7 +1226,6 @@ const sharkNumericColumns = new Set(['no', 'time', 'len']);
 
 const cellText = (entry, key) => {
   if (key === 'no') { return entry.origIdx + 1; }
-  if (key === 'proto') { return (entry.cols.proto || '').toUpperCase(); }
   return entry.cols[key];
 };
 
@@ -1321,7 +1320,7 @@ const tsharkSelectedFrameLength = computed(() => {
 const tsharkProtoCounts = computed(() => {
   const counts = new Map();
   for (const pkt of tsharkPackets.value) {
-    const p = (packetTopProto(pkt) || 'other').toLowerCase();
+    const p = packetTopProto(pkt) || 'OTHER';
     counts.set(p, (counts.get(p) || 0) + 1);
   }
   return [...counts.entries()].sort((a, b) => b[1] - a[1]);
@@ -1497,10 +1496,11 @@ const packetColumns = (pkt) => {
   };
 
   const time = found['frame.time_relative'];
-  let info = '';
-  for (let i = (pkt?.layers?.length || 0) - 1; i >= 0; i--) {
+  // Wireshark's own Info text, or the last layer's label if there is none
+  let info = pkt?.info || '';
+  for (let i = (pkt?.layers?.length || 0) - 1; !info && i >= 0; i--) {
     const l = pkt.layers[i];
-    if (!tsharkInfoSkip.has(l.name)) { info = l.label || l.name || ''; break; }
+    if (!tsharkInfoSkip.has(l.name)) { info = l.label || l.name || ''; }
   }
 
   return {
@@ -1598,12 +1598,14 @@ const packetProtoStack = (pkt) => {
   return pkt.layers.map(l => l.name).filter(Boolean);
 };
 
+// Wireshark's own Protocol text, or the top of the stack if there is none
 const packetTopProto = (pkt) => {
+  if (pkt?.protocol) { return pkt.protocol; }
   const stack = packetProtoStack(pkt);
   for (let i = stack.length - 1; i >= 0; i--) {
-    if (!tsharkSkipProtos.has(stack[i])) { return stack[i]; }
+    if (!tsharkSkipProtos.has(stack[i])) { return stack[i].toUpperCase(); }
   }
-  return stack[stack.length - 1] || '';
+  return (stack[stack.length - 1] || '').toUpperCase();
 };
 
 // Bump signal so TsharkNode children set their <details> open/closed.
@@ -1616,7 +1618,10 @@ const tsharkExpandAll = (expanded) => {
 
 const packetProtoStyle = (proto) => {
   if (!proto) { return {}; }
-  const color = tsharkProtoColors[proto] || tsharkHashColor(proto);
+  const lower = proto.toLowerCase();
+  // TLSv1.2 is colored as tls and SMTP/IMF as smtp
+  const base = lower.split('/')[0].replace(/v\d[\d.]*$/, '');
+  const color = tsharkProtoColors[lower] || tsharkProtoColors[base] || tsharkHashColor(lower);
   return { background: color, color: '#000' };
 };
 
