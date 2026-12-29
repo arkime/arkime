@@ -305,6 +305,7 @@ typedef struct {
     GArray     *strLens;    // id -> uint32 len
 } ColB;
 
+typedef struct Merge Merge;
 typedef struct {
     char       *index;
     uint32_t    rows;
@@ -315,6 +316,7 @@ typedef struct {
     ArkstoreDb *db;         // for the field types, set by whoever adds to it
     int64_t     nameMs;     // the written segment's name time, 0 now: a merge's is its newest input's
     uint8_t     dupIds;     // an id added twice, buf_write keeps the last
+    Merge      *merge;      // the segments a merge's columns come from, its own are only their names
 } Buf;
 #define FLUSH_TRIES 10
 
@@ -324,6 +326,8 @@ int   buf_add_doc(ArkstoreDb *db, Buf *b, const CJ *doc, const char *id, char **
 ColB *buf_col(Buf *b, const char *name);
 void  colb_add(Buf *b, ColB *cb, uint32_t row, uint32_t cnt, const BVal *vals, uint32_t n);
 uint32_t colb_str(Buf *b, ColB *cb, const char *s, uint32_t len);
+// A buffer of just one column of the segments b merges, NULL with *err when one of them can't be read
+Buf  *merge_col(const Buf *b, const char *name, char **err);
 // Writes the buffer as a segment file in dir, returns the file name
 char *buf_write(ArkstoreDb *db, Buf *b, const char *dir, uint32_t *rows, int64_t *minLast, int64_t *maxLast, uint64_t *bytes, char **err);
 
@@ -426,6 +430,8 @@ size_t  arkstore_col_budget(void);
 void    seg_evict(Seg *s);
 // Drops one column's decompressed data, the caller makes sure no search has the segment
 void    col_evict(Seg *s, Col *c);
+// The same for a merge's own copy of a segment, which isn't in the column cache, so it isn't counted as an eviction
+void    col_done(Seg *s, Col *c);
 // A counter that moves on with each search, a column's last use is by it
 int     col_evict_unused(Seg *s, Col *c, uint64_t before);
 // Every search that takes segments has a number, higher than any before it, from before it takes them until it gives them back

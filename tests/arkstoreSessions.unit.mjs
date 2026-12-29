@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { DatabaseSync } from 'node:sqlite';
 
 const cjsRequire = createRequire(import.meta.url);
 const built = fs.existsSync(new URL('../arkstore/arkstore.node', import.meta.url));
@@ -617,6 +618,105 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
     closeDir(h);
     const hits = (await make('latest').searchSessions(IDX, { query: { term: { _id: 'id1' } }, size: 10 })).hits.hits;
     assert.deepEqual(hits.map(x => [x._source.v, x._source.tags]), [['new', ['fromES']]]);
+  });
+
+  const tool = new URL('../arkstore/arkstoretool', import.meta.url).pathname;
+  test('a merge holds one column of its sessions in memory, not all of them', { skip: !fs.existsSync(tool) && 'arkstoretool not built' }, async () => {
+    const s = make('mergemem');
+    const COLS = 400, ROWS = 6000;
+    // 2 segments of 6000 sessions with 400 numbers each, 115 MB as a merge holds them and under 1 MB a column
+    const wide = n => ({ index: DAY, _id: `id${n}`, firstPacket: T + n, lastPacket: T + n, node: 'test', w: Object.fromEntries(Array.from({ length: COLS }, (_, c) => [`c${c}`, (n * (c + 1)) % 50])) });
+    for (let from = 0; from < 2 * ROWS; from += ROWS) {
+      await s.writeSessions(Array.from({ length: ROWS }, (_, i) => wide(from + i)), { refresh: true });
+    }
+    await s.close();
+    // run by a shell that forks it: on Linux a program's maxrss starts at that of the process that execs it, node's here
+    const out = execFileSync('/bin/sh', ['-c', '"$0" "$1" merge 1000000; exit $?', tool, `${tmp}/mergemem`], { encoding: 'utf8' });
+    const mb = +/maxrss (\d+) MB/.exec(out)[1];
+    assert.ok(mb < 70, `the merge took ${mb} MB`);
+    const r = make('mergemem');
+    for (const n of [0, ROWS - 1, ROWS, 2 * ROWS - 1]) {
+      const hits = (await r.searchSessions(IDX, { query: { term: { _id: `id${n}` } }, size: 2 })).hits.hits;
+      assert.deepEqual(hits.map(h => h._source.w), [wide(n).w]);
+    }
+    assert.equal(await count({ match_all: {} }, r), 2 * ROWS);
+  });
+
+  test('a merge leaves out a segment with a damaged column and merges the rest', async () => {
+    const s = make('mergebad');
+    const pad = n => Array.from({ length: 200 }, (_, i) => `${n}-${(i * 7919 * (n + 1)).toString(36)}`);
+    for (let n = 1; n <= 3; n++) { await s.writeSessions([doc(n, { zpad: pad(n) })], { refresh: true }); }
+    await s.close();
+    const dir = `${tmp}/mergebad/${DAY}`;
+    const segs = () => fs.readdirSync(dir).filter(f => f.endsWith('.seg')).sort();
+    const file = `${dir}/${segs()[1]}`;
+    // zpad is the last column written and most of the file, so its data is just before the footer
+    const buf = fs.readFileSync(file);
+    const footer = buf.length - 16 - Number(buf.readBigUInt64LE(buf.length - 16));
+    buf.fill(0x58, footer - 60, footer - 40);
+    fs.writeFileSync(file, buf);
+    const { arkstore, openDir, closeDir } = cjsRequire('../arkstore/arkstore.js');
+    const h = openDir(`arkstore://${tmp}/mergebad`);
+    await assert.rejects(arkstore().merge(h.db, null, 1000000), /column zpad is damaged/);
+    const rows = JSON.parse(await arkstore().indices(h.db)).indices[0];
+    closeDir(h);
+    assert.equal(rows.segments, 2);
+    assert.deepEqual(fs.readdirSync(dir).filter(f => f.endsWith('.tmp')), []);
+    const hits = (await make('mergebad').searchSessions(IDX, { query: { terms: { _id: ['id1', 'id3'] } }, size: 5, sort: [{ firstPacket: { order: 'asc' } }] })).hits.hits;
+    assert.deepEqual(hits.map(x => x._source.zpad), [pad(1), pad(3)]);
+  });
+
+  test('a merge as sessions come in leaves a big segment until the others have a quarter of its sessions', async () => {
+    const { arkstore, openDir, closeDir } = cjsRequire('../arkstore/arkstore.js');
+    const h = openDir(`arkstore://${tmp}/tiered`);
+    const db = h.db;
+    let n = 0;
+    const add = async (howMany) => {
+      await arkstore().ingest(db, Array.from({ length: howMany }, () => JSON.stringify({ index: DAY, _id: `t${n}`, firstPacket: T + n, lastPacket: T + n, node: 'test', n: n++ })).join('\n') + '\n');
+      await arkstore().flush(db);
+    };
+    const dir = `${tmp}/tiered/${DAY}`;
+    // read by another process: node has its own SQLite, and closing a file in one SQLite drops the locks another one in the same process has on it
+    const readRows = `const c = new (require('node:sqlite').DatabaseSync)(process.argv[1]);
+      console.log(JSON.stringify(c.prepare('SELECT rows FROM segs ORDER BY maxLast').all().map(x => x.rows)));`;
+    const rows = () => JSON.parse(execFileSync(process.execPath, ['--no-warnings', '-e', readRows, `${dir}/catalog.sqlite`], { encoding: 'utf8' }));
+    const merge = async (tiered) => { await arkstore().merge(db, null, 1000000, tiered); return rows(); };
+
+    await add(1000);
+    await add(100);
+    await add(20);
+    assert.deepEqual(await merge(true), [1000, 100, 20]);
+    await add(30);
+    assert.deepEqual(await merge(true), [1000, 150]);
+    await add(99);
+    assert.deepEqual(await merge(true), [1000, 249]);
+    // one more makes a quarter
+    await add(1);
+    assert.deepEqual(await merge(true), [1250]);
+
+    // one written later, without the flag it's merged whatever its size
+    await add(2);
+    assert.deepEqual(await merge(true), [1250, 2]);
+    assert.deepEqual(await merge(false), [1252]);
+
+    // an index nothing was written to for an hour is merged whole
+    await add(3);
+    assert.deepEqual(await merge(true), [1252, 3]);
+    closeDir(h);
+    const c = new DatabaseSync(`${dir}/catalog.sqlite`);
+    for (const seg of c.prepare('SELECT name FROM segs').all()) {
+      const old = `s${(parseInt(seg.name.slice(1, 14), 16) - 61 * 60000).toString(16).padStart(13, '0')}${seg.name.slice(14)}`;
+      fs.renameSync(`${dir}/${seg.name}`, `${dir}/${old}`);
+      c.prepare('UPDATE segs SET name = ? WHERE name = ?').run(old, seg.name);
+    }
+    c.close();
+    const h2 = openDir(`arkstore://${tmp}/tiered`);
+    await arkstore().merge(h2.db, null, 1000000, true);
+    closeDir(h2);
+    assert.deepEqual(rows(), [1255]);
+    const out = await make('tiered').searchSessions(IDX, { query: { match_all: {} }, size: 0, aggs: { s: { sum: { field: 'n' } }, u: { cardinality: { field: '_id' } } } });
+    assert.equal(out.hits.total, 1255);
+    assert.equal(out.aggregations.s.value, 1255 * 1254 / 2);
   });
 
   test('an id twice in one write keeps only the last, nothing of the first left', async () => {
