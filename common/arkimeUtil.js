@@ -31,9 +31,9 @@ class ArkimeUtil {
 
   /**
    * A json body parser that doesn't allow anything that looks like "__proto__": or "constructor":,
-   * or nesting deeper than #MAX_JSON_DEPTH
+   * or nesting deeper than maxDepth
    */
-  static makeJsonParser (limit) {
+  static makeJsonParser (limit, maxDepth = ArkimeUtil.#MAX_JSON_DEPTH) {
     return bodyParser.json({
       limit,
       verify: function (req, res, buf, encoding) {
@@ -42,7 +42,7 @@ class ArkimeUtil {
           throw Object.assign(new Error(`unsupported charset "${encoding}"`), { status: 415, type: 'charset.unsupported' });
         }
         if (buf !== undefined && buf.length) {
-          ArkimeUtil.#checkJsonDepth(buf);
+          ArkimeUtil.#checkJsonDepth(buf, maxDepth);
           sjson.parse(buf);
         }
       }
@@ -51,7 +51,7 @@ class ArkimeUtil {
 
   static jsonParser = ArkimeUtil.makeJsonParser('1mb');
 
-  static #checkJsonDepth (buf) {
+  static #checkJsonDepth (buf, maxDepth) {
     let depth = 0;
     let inString = false;
     for (let i = 0; i < buf.length; i++) {
@@ -65,8 +65,8 @@ class ArkimeUtil {
       } else if (c === 0x22) {
         inString = true;
       } else if (c === 0x7b || c === 0x5b) {
-        if (++depth > ArkimeUtil.#MAX_JSON_DEPTH) {
-          const err = new Error(`JSON body nested deeper than ${ArkimeUtil.#MAX_JSON_DEPTH}`);
+        if (++depth > maxDepth) {
+          const err = new Error(`JSON body nested deeper than ${maxDepth}`);
           err.status = 400;
           throw err;
         }

@@ -110,7 +110,7 @@ describe('multies through viewers', { skip: !built && 'arkstore.node not built' 
     // one's secret from its [remote-clusters] entry, two's from its own
     multies = await listen('multies.js', 'multi', port => [
       'multiES=true', 'multiESHost=127.0.0.1', `multiESPort=${port}`,
-      `multiESNodes=${url.one},name:siteOne,type:viewer;${url.two}/,name:siteTwo,type:viewer,serverSecret:${SECRETS.two}`,
+      `multiESNodes=${url.one},name:siteOne,type:viewer;${url.two}/, name:siteTwo, type:viewer, serverSecret:${SECRETS.two}`,
       '[remote-clusters]', `siteOne=url:${url.one};serverSecret:${SECRETS.one};name:Site One`
     ], '--debug');
     url.multies = `http://127.0.0.1:${multies.port}`;
@@ -161,6 +161,19 @@ describe('multies through viewers', { skip: !built && 'arkstore.node not built' 
     const d = await call('GET', '/MULTIPREFIX_sessions3-261221/_doc/261221-d');
     assert.deepEqual([d.found, d._index, d._source.node, d._source.cluster], [true, 'MULTIPREFIX_sessions3-261221', 'nodetwo', 'siteTwo']);
     assert.equal((await call('GET', '/MULTIPREFIX_sessions3-261221/_doc/261221-nope')).found, false);
+  });
+
+  test('the multi viewer\'s queryExtraIndices are not asked for', async () => {
+    const index = `/partial-MULTIPREFIX_sessions3-*,${SESSIONS.slice(1)},zeek-*`;
+    assert.equal((await search({ size: 0, query: { match_all: {} } }, index)).hits.total, 5);
+    assert.equal((await call('GET', `${index}/_count`)).count, 5);
+    assert.deepEqual(Object.keys(await call('GET', `${index}/_alias`)), ['MULTIPREFIX_sessions3-261221']);
+  });
+
+  test('a deeply nested query', async () => {
+    let query = { term: { protocol: 'http' } };
+    for (let i = 0; i < 40; i++) { query = { bool: i % 2 ? { filter: [query] } : { should: [query] } }; }
+    assert.equal((await search({ size: 0, query })).hits.total, 2);
   });
 
   test('a tag is added to the session in its cluster', async () => {
@@ -217,6 +230,17 @@ describe('multies through viewers', { skip: !built && 'arkstore.node not built' 
       assert.equal((await direct(SEARCH, headers)).status, 401, what);
     }
     assert.equal((await direct('/API/Multies/sessions/search', {})).status, 401);
+    // anyone can send these, so only debug logs them
+    assert.doesNotMatch(one.out, /multies request refused/);
+  });
+
+  test('a body that can\'t be parsed gets a json error', async () => {
+    const deep = await direct(SEARCH, token(SEARCH), `${'['.repeat(1001)}${']'.repeat(1001)}`);
+    assert.equal(deep.status, 400);
+    assert.match(deep.body.error, /nested deeper than 1000/);
+    const bad = await direct(SEARCH, token(SEARCH), '{');
+    assert.ok(bad.status >= 400 && bad.status < 500, String(bad.status));
+    assert.ok(bad.body.error);
   });
 
   test('its token is good for nothing else', async () => {
@@ -246,7 +270,7 @@ describe('multies through viewers', { skip: !built && 'arkstore.node not built' 
   });
 
   test('logs have no secrets', () => {
-    assert.match(multies.out, /siteTwo,type:viewer,serverSecret:\*\*\*/);
+    assert.match(multies.out, /siteTwo, type:viewer, serverSecret:\*\*\*/);
     for (const p of started) { assert.doesNotMatch(p.out, /MARK/); }
   });
 
@@ -277,6 +301,24 @@ describe('multies viewer settings', { skip: !built && 'arkstore.node not built' 
       exits('multies.js', 'nosecret2', multi('http://127.0.0.1:1,name:a,type:viewer'), /ERROR - multiESNodes cluster 'a' needs its viewer's serverSecret/),
       exits('multies.js', 'both', multi('http://127.0.0.1:1,name:a,type:viewer,serverSecret:x,prefix:arkime'), /ERROR - multiESNodes cluster 'a' can't have prefix with type:viewer/)
     ]);
+  });
+
+  test('a viewer that starts after multies is asked right away', async () => {
+    fs.mkdirSync(tmp, { recursive: true });
+    await fill('late', [['z', 1, ['tcp'], 1]]);
+    for (let tries = 0; ; tries++) {
+      const port = await freePort();
+      const m = await listen('multies.js', 'multilate', mport => ['multiES=true', `multiESPort=${mport}`, `multiESNodes=http://127.0.0.1:${port},name:late,type:viewer,serverSecret:x`]);
+      await until(() => /The viewer is down at/.test(m.out));
+      assert.match(m.out, /The viewer is down at/);
+      const late = await run('viewer.js', 'late', [...nodeLines('late', port, '/'), 'multiESEndpoint=true', 'serverSecret=x']);
+      // another test file took the port
+      if (late.child.exitCode !== null && tries < 5) { await m.stop(); continue; }
+      const res = await fetch(`http://127.0.0.1:${m.port}${SESSIONS}/_search?${TOTAL}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"size":0,"query":{"match_all":{}}}' });
+      assert.equal((await res.json()).hits.total, 1, late.out);
+      await Promise.all([late.stop(), m.stop()]);
+      return;
+    }
   });
 
   test('off by default, and multies says what is wrong with a viewer', async () => {

@@ -917,6 +917,12 @@ Db.asApp = (fn) => Db.outsideRequest(() => ArkimeDb.asUser(undefined, fn));
 // asApp with a name, and maybe whose it is, for the Stats page's query logs
 Db.asJob = (job, owner, fn) => Db.outsideRequest(() => ArkimeDb.asJob(job, owner, fn));
 
+function searchParams () {
+  const params = { preference: 'primaries', ignore_unavailable: 'true' };
+  if (internals.maxConcurrentShardRequests) { params.maxConcurrentShardRequests = internals.maxConcurrentShardRequests; }
+  return params;
+}
+
 Db.searchSessions = function (index, query, options, cb) {
   if (cb === undefined) {
     return new Promise((resolve, reject) => {
@@ -928,8 +934,7 @@ Db.searchSessions = function (index, query, options, cb) {
 
   if (!options) { options = {}; }
   const unflatten = options.arkime_unflatten ?? true;
-  const params = { preference: 'primaries', ignore_unavailable: 'true' };
-  if (internals.maxConcurrentShardRequests) { params.maxConcurrentShardRequests = internals.maxConcurrentShardRequests; }
+  const params = searchParams();
   Db.merge(params, options);
   delete params.arkime_unflatten;
   Db.searchScroll(index, query, params, async (err, result) => {
@@ -1205,8 +1210,17 @@ Db.updateSession = async (index, id, doc) => {
 };
 
 // What apiMulties.js answers a multi viewer from: the sessions db as it is, without the changes Db.searchSessions makes
-// for this viewer's own pages, and the cluster db's collections
-Db.multiesSessions = () => ({ impl: internals.sessionsImpl, prefix: internals.prefix, isES: internals.sessionsImpl === internals.esImpl });
+// to the hits for this viewer's own pages, and the cluster db's collections
+Db.multiesSessions = () => {
+  const impl = internals.sessionsImpl;
+  const isES = impl === internals.esImpl;
+  // What multies does itself for a cluster whose OpenSearch/Elasticsearch it reaches: scroll past 10000 sessions, skip
+  // an index this cluster doesn't have, rank buckets with no value last
+  const search = isES
+    ? (index, query) => impl.searchScroll(index, query, searchParams())
+    : (index, query) => impl.searchSessions(index, query, {});
+  return { impl, prefix: internals.prefix, isES, search };
+};
 Db.multiesCollection = (collName) => internals.clusterConn.collection(collName, DbClusterImpl.collectionOptions(collName));
 
 Db.close = async () => {

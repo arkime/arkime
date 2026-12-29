@@ -26,6 +26,9 @@ class MultiesViewer {
   // users is never good for the endpoint, whatever path it was made for
   static USER = 'multies:';
 
+  // One index or pattern of sessions, never another index of the same OpenSearch/Elasticsearch
+  static INDEX_RE = /^(partial-)?MULTIPREFIX_(sessions3[\w*-]*)$/;
+
   #clusterName;
   #base;
   #secret;
@@ -80,11 +83,26 @@ class MultiesViewer {
 
   async ping () { return this.#call('ping', {}, PING_TIMEOUT); }
 
-  async searchSessions (index, query) { return this.#call('sessions/search', { index, query }); }
-  async numberOfDocuments (index) { return this.#call('sessions/count', { index }); }
+  // The indices of a list its viewer answers for, not the multi viewer's queryExtraIndices
+  static #sessionsOnly (index) { return index.split(',').filter(item => MultiesViewer.INDEX_RE.test(item)).join(','); }
+
+  async searchSessions (index, query) {
+    index = MultiesViewer.#sessionsOnly(index);
+    return index ? this.#call('sessions/search', { index, query }) : { hits: { total: 0, hits: [] } };
+  }
+
+  async numberOfDocuments (index) {
+    index = MultiesViewer.#sessionsOnly(index);
+    return index ? this.#call('sessions/count', { index }) : { count: 0 };
+  }
+
   async getSession (id) { return (await this.#call('sessions/get', { id })).hit; }
   async updateSession (index, id, doc) { return this.#call('sessions/update', { index, id, doc }); }
-  async listIndices (index) { return (await this.#call('sessions/indices', { index })).indices; }
+
+  async listIndices (index) {
+    index = MultiesViewer.#sessionsOnly(index);
+    return index ? (await this.#call('sessions/indices', { index })).indices ?? [] : [];
+  }
 
   async clusterDb (collection, op, id, query, body) { return this.#call(`cluster/${op}`, { collection, id, query, body }); }
 }

@@ -10,6 +10,7 @@
 'use strict';
 
 const Auth = require('../common/auth');
+const ArkimeConfig = require('../common/arkimeConfig');
 const ArkimeUtil = require('../common/arkimeUtil');
 const Config = require('./config');
 const Db = require('./db');
@@ -17,8 +18,6 @@ const MultiesClusterDb = require('./multiesClusterDb');
 const MultiesViewer = require('./multiesViewer');
 
 const PATH_RE = /^\/api\/multies(\/|\?|$)/i;
-// One index or pattern of sessions, never another index of the same OpenSearch/Elasticsearch
-const INDEX_RE = /^(partial-)?MULTIPREFIX_(sessions3[\w*-]*)$/;
 const CLUSTER_OPS = new Set(['search', 'count', 'get', 'index', 'update', 'delete', 'history', 'refresh']);
 
 const badRequest = (msg) => Object.assign(new Error(msg), { statusCode: 400 });
@@ -26,7 +25,8 @@ const badRequest = (msg) => Object.assign(new Error(msg), { statusCode: 400 });
 class MultiesAPIs {
   static #enabled = false;
   static #allowed = new WeakSet(); // the requests gate let in
-  static #jsonParser = ArkimeUtil.makeJsonParser('32mb'); // as much as multies takes
+  // As much as multies takes, and a built query nests several levels for each parenthesis of its expression
+  static #jsonParser = ArkimeUtil.makeJsonParser('32mb', 1000);
 
   // --------------------------------------------------------------------------
   /**
@@ -59,11 +59,16 @@ class MultiesAPIs {
 
     const { obj, error } = Auth.parseS2SRequest(req);
     if (error || obj.user !== MultiesViewer.USER) {
-      console.log('ERROR - multies request refused', ArkimeUtil.sanitizeStr(req.url), error ?? 'not a multies token');
+      // debug only, anyone can trigger this at will and multies logs the answer
+      if (ArkimeConfig.debug > 0) { console.log('multies request refused', ArkimeUtil.sanitizeStr(req.url), error ?? 'not a multies token'); }
       return res.status(401).send({ error: 'Only allowed from multies, check that its serverSecret is this viewer\'s and that both clocks are right' });
     }
     MultiesAPIs.#allowed.add(req);
-    return MultiesAPIs.#jsonParser(req, res, next);
+    return MultiesAPIs.#jsonParser(req, res, (err) => {
+      if (!err) { return next(); }
+      console.log('ERROR - multies %s', ArkimeUtil.sanitizeStr(req.url), ArkimeUtil.sanitizeLine(err.message));
+      return res.status(err.status >= 400 ? err.status : 500).send({ error: err.message });
+    });
   }
 
   // --------------------------------------------------------------------------
@@ -71,7 +76,7 @@ class MultiesAPIs {
   static #index (index) {
     if (!ArkimeUtil.isString(index)) { throw badRequest('Missing index'); }
     return index.split(',').map((item) => {
-      const match = item.match(INDEX_RE);
+      const match = item.match(MultiesViewer.INDEX_RE);
       if (!match) { throw badRequest(`Not a sessions index: ${ArkimeUtil.sanitizeStr(item)}`); }
       return `${match[1] ?? ''}${match[2]}`;
     }).join(',');
@@ -91,10 +96,10 @@ class MultiesAPIs {
   }
 
   static #sessionOps = {
-    async search ({ impl, prefix, isES }, { index, query }) {
+    async search ({ search, prefix, isES }, { index, query }) {
       if (!ArkimeUtil.isPlainObject(query)) { throw badRequest('Missing query'); }
       if (isES) { MultiesAPIs.#fixLookups(query); }
-      const result = await impl.searchSessions(MultiesAPIs.#index(index), query, {});
+      const result = await search(MultiesAPIs.#index(index), query);
       for (const hit of result.hits?.hits ?? []) { hit._index = MultiesAPIs.#toMulti(hit._index, prefix); }
       return result;
     },

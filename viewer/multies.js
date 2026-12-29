@@ -343,10 +343,11 @@ function node2ESBasicAuth (node) {
 function node2DbUrl (node, key) {
   const parts = node.split(',');
   for (let p = 1; p < parts.length; p++) {
-    const idx = parts[p].indexOf(':');
+    const part = parts[p].trim();
+    const idx = part.indexOf(':');
     if (idx < 0) { continue; }
-    if (parts[p].substring(0, idx) === key) {
-      return parts[p].substring(idx + 1);
+    if (part.substring(0, idx) === key) {
+      return part.substring(idx + 1);
     }
   }
   return null;
@@ -1591,7 +1592,7 @@ function pingESNode (client, node) {
   });
 }
 
-function enumerateActiveNodes () {
+function enumerateActiveNodes ({ logOnly = false } = {}) {
   const pingTasks = [];
   for (let i = 0; i < nodes.length; i++) {
     pingTasks.push(pingESNode(clients[nodes[i]], nodes[i]));
@@ -1605,11 +1606,11 @@ function enumerateActiveNodes () {
         console.log(isViewerNode(values[i].node) ? 'The viewer is down at ' : 'OpenSearch/Elasticsearch is down at ', node2Safe(values[i].node));
       }
     }
-    activeESNodes = activeNodes.slice();
+    if (!logOnly) { activeESNodes = activeNodes.slice(); }
   });
 }
 
-setInterval(enumerateActiveNodes, 1 * 60 * 1000); // 1*60*1000 ms
+setInterval(() => enumerateActiveNodes(), 1 * 60 * 1000); // 1*60*1000 ms
 
 // A type:viewer cluster, its viewer answers for the sessions and the cluster db
 function addViewerNode (node, remoteClusters) {
@@ -1767,7 +1768,8 @@ async function premain () {
   // list of active nodes
   activeESNodes = nodes.slice();
   console.log(nodes.map(node2Safe));
-  if (nodes.some(isViewerNode)) { enumerateActiveNodes(); } // says now, not in a minute, that a secret is wrong
+  // Says now, not in a minute, that a secret is wrong. One that isn't up yet stays active, it may be starting too
+  if (nodes.some(isViewerNode)) { enumerateActiveNodes({ logOnly: true }); }
 
   const multiESHost = Config.get('multiESHost', '127.0.0.1');
   if (!/^(127\.\d+\.\d+\.\d+|::1|localhost)$/.test(multiESHost)) {
