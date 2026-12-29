@@ -245,6 +245,11 @@ SPIGraph's search for each value it graphs is answered together with the others,
 columns are read once for all of them, and the Queries tab shows one search. What each segment adds is kept for each
 value, as if it was searched alone. With a percentile, which the segment cache doesn't keep, they are searched one by one.
 
+A table with another under it, a dashboard's conversations or its nested pie and treemap charts, is answered from the top
+down: its top values first, then what is under each of the ones shown. What each segment adds is kept for each of those
+values, so a value new to the list is the only one worked out again. That is for counts, sums, averages, minimums and
+maximums, with up to 1,024 values that have others under them. Unique counts and percentiles inside one aren't kept.
+
 Each compressed block carries a checksum. A damaged block is logged once and read as missing, and `arkstoretool <dir>
 verify` checks every block, exiting 2 when one is damaged. Files a crash leaves behind are removed when an index is
 next opened for writing.

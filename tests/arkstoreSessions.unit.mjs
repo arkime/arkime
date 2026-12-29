@@ -1058,7 +1058,21 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
         manyBy: { terms: { field: 'node' }, aggs: { lo: { min: { field: 'vlan' } }, hi: { max: { field: 'vlan' } }, av: { avg: { field: 'vlan' } } } },
         days: { histogram: { field: 'lastPacket', interval: 86400000 }, aggs: { b: sums.b } },
         ips: { cardinality: { field: 'destination.ip' } },
-        nested: { terms: { field: 'node' }, aggs: { t: { terms: { field: 'tags' } } } }
+        nested: { terms: { field: 'node' }, aggs: { t: { terms: { field: 'tags' } } } },
+        pairs: { terms: { field: 'source.ip', size: 5 }, aggs: { port: { terms: { field: 'destination.ip', size: 3 }, aggs: { ...sums, first: { min: { field: 'firstPacket' } }, last: { max: { field: 'lastPacket' } } } } } },
+        pairsBy: { terms: { field: 'source.ip', size: 5, order: { b: 'desc' } }, aggs: { b: sums.b, port: { terms: { field: 'destination.ip', size: 3, order: { b: 'desc' } }, aggs: { b: sums.b } } } },
+        pairsLow: { terms: { field: 'source.ip', size: 5, order: { av: 'asc' } }, aggs: { port: { terms: { field: 'destination.port', order: { _key: 'desc' } } }, av: sums.av } },
+        pairsOf: { terms: { field: 'source.ip', size: 2, include: ['10.1.0.3', '10.0.0.2'] }, aggs: { port: { terms: { field: 'destination.ip', size: 3 } } } },
+        three: { terms: { field: 'source.ip', size: 4 }, aggs: { a: { terms: { field: 'destination.port', size: 2 }, aggs: { a: { terms: { field: 'destination.ip', size: 3 }, aggs: { b: sums.b } } } } } },
+        // sessions with several values at any level, and values of a number or that most don't have
+        threeMany: { terms: { field: 'vlan', size: 30 }, aggs: { a: { terms: { field: 'node' }, aggs: { a: { terms: { field: 'vlan', size: 4 }, aggs: { b: sums.b } } } } } },
+        manyIn: { terms: { field: 'vlan', size: 6 }, aggs: { a: { terms: { field: 'source.ip', size: 3 } } } },
+        manyUnder: { terms: { field: 'source.ip', size: 6 }, aggs: { a: { terms: { field: 'vlan', size: 3 }, aggs: { lo: sums.lo } } } },
+        noneUnder: { terms: { field: 'node' }, aggs: { a: { terms: { field: 'http.uri' } } } },
+        noneOver: { terms: { field: 'http.uri' }, aggs: { a: { terms: { field: 'node' } } } },
+        // not ones it keeps
+        nestedCard: { terms: { field: 'node' }, aggs: { a: { terms: { field: 'destination.port' }, aggs: { c: { cardinality: { field: 'source.ip' } } } } } },
+        nestedTwo: { terms: { field: 'node' }, aggs: { a: { terms: { field: 'destination.port' } }, c: { terms: { field: 'source.ip', size: 3 } } } }
       };
       const queries = [
         () => ({ match_all: {} }),
