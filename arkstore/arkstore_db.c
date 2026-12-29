@@ -1415,100 +1415,129 @@ int arkstore_flush(ArkstoreDb *db, char **err)
 /******************************************************************************/
 // Merge
 /******************************************************************************/
-// Adds every row of s to b, column by column. A damaged column fails it with *err: a search reads one as missing,
+// Adds one column of every kept row of s to b. A damaged column fails it with *err: a search reads one as missing,
 // a copy would make that loss permanent
-LOCAL int buf_add_seg(Buf *b, Seg *s, uint32_t base, const uint32_t *rowMap, char **err)
+LOCAL int buf_add_col(Buf *b, Seg *s, Col *c, uint32_t base, const uint32_t *rowMap, char **err)
 {
     uint32_t cap = 1024;
     uint32_t *codes = malloc(sizeof(uint32_t) * cap);
     BVal *vals = malloc(sizeof(BVal) * cap);
-    for (int ci = 0; ci < s->ncols; ci++) {
-        Col *c = &s->cols[ci];
-        if (!seg_load_col(s, c) || !seg_load_dict(s, c) ||
-            ((c->type == T_KEYWORD || c->type == T_RAW) && !col_kw_all(s, c))) {
-            *err = arkstore_strerr("%s: segment %s: column %s is damaged, arkstoretool verify lists it", b->index, s->name, c->name);
-            free(codes);
-            free(vals);
-            return 0;
+    if (!seg_load_col(s, c) || !seg_load_dict(s, c) ||
+        ((c->type == T_KEYWORD || c->type == T_RAW) && !col_kw_all(s, c))) {
+        *err = arkstore_strerr("%s: segment %s: column %s is damaged, arkstoretool verify lists it", b->index, s->name, c->name);
+        free(codes);
+        free(vals);
+        return 0;
+    }
+    // room for the row with the most values, so none is cut off
+    if (c->flags & CF_MULTI) {
+        uint32_t most = 0;
+        for (uint32_t r = 0; r < s->rows; r++)
+            if (col_cnt(c, r) > most) most = col_cnt(c, r);
+        if (most > cap) {
+            cap = most;
+            codes = realloc(codes, sizeof(uint32_t) * cap);
+            vals = realloc(vals, sizeof(BVal) * cap);
         }
-        // room for the row with the most values, so none is cut off
-        if (c->flags & CF_MULTI) {
-            uint32_t most = 0;
-            for (uint32_t r = 0; r < s->rows; r++)
-                if (col_cnt(c, r) > most) most = col_cnt(c, r);
-            if (most > cap) {
-                cap = most;
-                codes = realloc(codes, sizeof(uint32_t) * cap);
-                vals = realloc(vals, sizeof(BVal) * cap);
+    }
+    ColB *cb = buf_col(b, c->name);
+    if (c->flags & CF_INDEXONLY) cb->indexOnly = 1;
+    if (c->type == T_IP) cb->isIp = 1;
+    for (uint32_t r = 0; r < s->rows; r++) {
+        if (rowMap && rowMap[r] == UINT32_MAX) continue;
+        int isArray, present;
+        uint32_t n = col_row(c, r, codes, cap, &isArray, &present);
+        if (!present) continue;
+        for (uint32_t i = 0; i < n; i++) {
+            uint32_t code = codes[i];
+            if (code >= c->ndict) {
+                *err = arkstore_strerr("%s: segment %s: column %s is damaged, arkstoretool verify lists it", b->index, s->name, c->name);
+                free(codes);
+                free(vals);
+                return 0;
+            }
+            switch (c->type) {
+            case T_KEYWORD:
+            case T_RAW: {
+                uint32_t len;
+                const char *k = col_kw(s, c, code, &len);
+                // an older segment's text column of a field typed ip, its values that aren't ips are left out
+                if (c->type == T_KEYWORD && !colb_ip_ok(b, cb, k, len)) {
+                    vals[i].kind = K_SKIP;
+                    break;
+                }
+                vals[i].kind = c->type == T_RAW ? K_RAW : K_STR;
+                vals[i].sid = colb_str(b, cb, k, len);
+                break;
+            }
+            case T_IP: {
+                char tmp[64];
+                ip_format(c->dip + (size_t)code * 16, tmp, sizeof(tmp));
+                vals[i].kind = K_STR;
+                vals[i].sid = colb_str(b, cb, tmp, strlen(tmp));
+                break;
+            }
+            case T_INT:
+                vals[i].kind = K_INT;
+                vals[i].i = c->di[code];
+                break;
+            case T_BOOL:
+                vals[i].kind = K_BOOL;
+                vals[i].i = c->di[code];
+                break;
+            case T_DBL:
+                vals[i].kind = K_DBL;
+                vals[i].d = c->dd[code];
+                break;
             }
         }
-        ColB *cb = buf_col(b, c->name);
-        if (c->flags & CF_INDEXONLY) cb->indexOnly = 1;
-        if (c->type == T_IP) cb->isIp = 1;
-        for (uint32_t r = 0; r < s->rows; r++) {
-            if (rowMap && rowMap[r] == UINT32_MAX) continue;
-            int isArray, present;
-            uint32_t n = col_row(c, r, codes, cap, &isArray, &present);
-            if (!present) continue;
-            for (uint32_t i = 0; i < n; i++) {
-                uint32_t code = codes[i];
-                if (code >= c->ndict) {
-                    *err = arkstore_strerr("%s: segment %s: column %s is damaged, arkstoretool verify lists it", b->index, s->name, c->name);
-                    free(codes);
-                    free(vals);
-                    return 0;
-                }
-                switch (c->type) {
-                case T_KEYWORD:
-                case T_RAW: {
-                    uint32_t len;
-                    const char *k = col_kw(s, c, code, &len);
-                    // an older segment's text column of a field typed ip, its values that aren't ips are left out
-                    if (c->type == T_KEYWORD && !colb_ip_ok(b, cb, k, len)) {
-                        vals[i].kind = K_SKIP;
-                        break;
-                    }
-                    vals[i].kind = c->type == T_RAW ? K_RAW : K_STR;
-                    vals[i].sid = colb_str(b, cb, k, len);
-                    break;
-                }
-                case T_IP: {
-                    char tmp[64];
-                    ip_format(c->dip + (size_t)code * 16, tmp, sizeof(tmp));
-                    vals[i].kind = K_STR;
-                    vals[i].sid = colb_str(b, cb, tmp, strlen(tmp));
-                    break;
-                }
-                case T_INT:
-                    vals[i].kind = K_INT;
-                    vals[i].i = c->di[code];
-                    break;
-                case T_BOOL:
-                    vals[i].kind = K_BOOL;
-                    vals[i].i = c->di[code];
-                    break;
-                case T_DBL:
-                    vals[i].kind = K_DBL;
-                    vals[i].d = c->dd[code];
-                    break;
-                }
-            }
-            uint32_t kept = 0;
-            for (uint32_t i = 0; i < n; i++)
-                if (vals[i].kind != K_SKIP) vals[kept++] = vals[i];
-            if (kept < n && !kept && !isArray) continue;
-            colb_add(b, cb, base + (rowMap ? rowMap[r] : r), isArray ? CNT_ARRAY(kept) : CNT_SCALAR, vals, kept);
-        }
+        uint32_t kept = 0;
+        for (uint32_t i = 0; i < n; i++)
+            if (vals[i].kind != K_SKIP) vals[kept++] = vals[i];
+        if (kept < n && !kept && !isArray) continue;
+        colb_add(b, cb, base + (rowMap ? rowMap[r] : r), isArray ? CNT_ARRAY(kept) : CNT_SCALAR, vals, kept);
     }
     free(codes);
     free(vals);
     return 1;
 }
 /******************************************************************************/
-// Where each row of s goes in the merge's buffer, UINT32_MAX for one left out: an id the buffer already has, from a
+// The segments of a run being merged, in time order. buf_write asks for their columns one at a time, so a merge holds
+// one column of its sessions and not all of them
+struct Merge {
+    guint      nsegs;
+    Seg      **segs;
+    uint32_t **maps;   // each segment's merge_row_map
+    uint32_t  *kepts;  // the rows of each that are kept
+    int        bad;    // the segment a column couldn't be read from, -1 for none
+};
+Buf *merge_col(const Buf *b, const char *name, char **err)
+{
+    Merge *m = b->merge;
+    Buf *one = buf_new(b->index);
+    one->db = b->db;
+    buf_col(one, name);
+    for (guint k = 0; k < m->nsegs; k++) {
+        Seg *s = m->segs[k];
+        Col *c = seg_col(s, name);
+        if (c) {
+            int ok = buf_add_col(one, s, c, one->rows, m->maps[k], err);
+            col_done(s, c);
+            if (!ok) {
+                m->bad = k;
+                buf_free(one);
+                return NULL;
+            }
+        }
+        one->rows += m->kepts[k];
+    }
+    return one;
+}
+/******************************************************************************/
+// Where each row of s goes among its kept rows, UINT32_MAX for one left out: an id b already has, from a
 // newer segment of the run or earlier in this one, is a copy (a bulk sent twice, a load run twice). One copy is kept so
-// the overlay's delete or tag reaches it; with two, a deleted session would come back. The _id column's strings are the
-// set, so it costs no more memory. NULL with *err when the _id column can't be read
+// the overlay's delete or tag reaches it; with two, a deleted session would come back. b's _id column's strings are the
+// set. NULL with *err when the _id column can't be read
 LOCAL uint32_t *merge_row_map(Buf *b, Seg *s, uint32_t *kept, char **err)
 {
     uint32_t *map = malloc(sizeof(uint32_t) * (s->rows ? s->rows : 1));
@@ -1534,6 +1563,7 @@ LOCAL uint32_t *merge_row_map(Buf *b, Seg *s, uint32_t *kept, char **err)
         }
         map[r] = (*kept)++;
     }
+    if (c) col_done(s, c);
     return map;
 }
 /******************************************************************************/
@@ -1544,7 +1574,15 @@ LOCAL int seg_rows_cmp(gconstpointer a, gconstpointer b)
     return strcmp(x->name, y->name);
 }
 /******************************************************************************/
-LOCAL int merge_index(ArkstoreDb *db, const char *name, uint64_t maxRows, char **err)
+// A tiered merge leaves a run's biggest segment out until the others add up to 1/MERGE_TIER of its rows. Each session is
+// then written about MERGE_TIER times for each time its segment grows several fold, not again every pass, and the
+// segments left are each several times smaller than the last, so there are only a few
+#define MERGE_TIER 4
+// An index with nothing written for this long is merged whole, so a finished day is left with as few segments as it can
+#define MERGE_IDLE_MS (60 * 60 * 1000)
+LOCAL int64_t seg_name_ms(const Seg *s) { return (int64_t)strtoll(s->name + 1, NULL, 16); }
+
+LOCAL int merge_index(ArkstoreDb *db, const char *name, uint64_t maxRows, int tiered, char **err)
 {
     Index *ix = db_index(db, name, 0, err);
     if (!ix) return 0;
@@ -1573,6 +1611,9 @@ LOCAL int merge_index(ArkstoreDb *db, const char *name, uint64_t maxRows, char *
         if (!why) g_ptr_array_add(small, s);
     }
     g_ptr_array_sort(small, seg_rows_cmp);
+    int64_t newest = 0;
+    for (guint i = 0; i < small->len; i++) newest = MAX(newest, seg_name_ms(g_ptr_array_index(small, i)));
+    if (now_ms() - newest > MERGE_IDLE_MS) tiered = 0;
     int ok = 1;
     guint i = 0;
     while (ok && i < small->len) {
@@ -1583,6 +1624,19 @@ LOCAL int merge_index(ArkstoreDb *db, const char *name, uint64_t maxRows, char *
             rows += ((Seg *)g_ptr_array_index(small, j))->rows;
             j++;
         }
+        // the segments before one left out are a run without it, and the ones after it the next run
+        while (tiered && j - i >= 2) {
+            guint big = i;
+            rows = 0;
+            for (guint k = i; k < j; k++) {
+                const uint32_t n = ((Seg *)g_ptr_array_index(small, k))->rows;
+                rows += n;
+                if (n > ((Seg *)g_ptr_array_index(small, big))->rows) big = k;
+            }
+            const uint64_t most = ((Seg *)g_ptr_array_index(small, big))->rows;
+            if ((rows - most) * MERGE_TIER >= most) break;
+            j = big > i ? big : i + 1;
+        }
         if (j - i < 2) {
             i = j;
             continue;
@@ -1590,13 +1644,10 @@ LOCAL int merge_index(ArkstoreDb *db, const char *name, uint64_t maxRows, char *
         Buf *b = buf_new(name);
         b->db = db;
         GPtrArray *names = g_ptr_array_new();
-        int bad = -1;
         // The copy of an id kept is its latest write: which rows are kept is worked out newest write first (segment
         // name order), then the rows are laid out in time order. A merged segment is named for its newest input
         guint nrun = j - i;
-        Seg **owns = calloc(nrun, sizeof(Seg *));
-        uint32_t **maps = calloc(nrun, sizeof(uint32_t *));
-        uint32_t *kepts = calloc(nrun, sizeof(uint32_t));
+        Merge m = {nrun, calloc(nrun, sizeof(Seg *)), calloc(nrun, sizeof(uint32_t *)), calloc(nrun, sizeof(uint32_t)), -1};
         guint *byName = malloc(sizeof(guint) * nrun);
         for (guint k = 0; k < nrun; k++) {
             guint x = k;
@@ -1605,86 +1656,78 @@ LOCAL int merge_index(ArkstoreDb *db, const char *name, uint64_t maxRows, char *
             byName[x] = k;
         }
         b->nameMs = 0;
-        for (guint t = 0; t < 2 * nrun && bad < 0; t++) {
-            // t < nrun: the keep pass, newest write first; then the copy pass in time order
-            guint k = t < nrun ? byName[t] : t - nrun;
+        char *serr = NULL;
+        Buf *ids = buf_new(name);
+        for (guint t = 0; t < nrun && m.bad < 0; t++) {
+            guint k = byName[t];
             Seg *s = g_ptr_array_index(small, i + k);
-            char *serr = NULL;
-            int okSeg;
-            if (t < nrun) {
-                // a private copy whose decoded columns are freed once copied, the shared one keeps only what
-                // searches load
-                owns[k] = seg_open(ix->dir, s->name, NULL, &serr);
-                maps[k] = owns[k] ? merge_row_map(b, owns[k], &kepts[k], &serr) : NULL;
-                okSeg = maps[k] != NULL;
-                int64_t ms = (int64_t)strtoll(s->name + 1, NULL, 16);
-                if (ms > b->nameMs) b->nameMs = ms;
-            } else {
-                okSeg = buf_add_seg(b, owns[k], b->rows, maps[k], &serr);
-                if (okSeg) {
-                    b->rows += kepts[k];
-                    g_ptr_array_add(names, s->name);
-                }
-                seg_unref(owns[k]);
-                owns[k] = NULL;
-                free(maps[k]);
-                maps[k] = NULL;
+            // a private copy whose decoded columns are freed once copied, the shared one keeps only what searches load
+            m.segs[k] = seg_open(ix->dir, s->name, NULL, &serr);
+            m.maps[k] = m.segs[k] ? merge_row_map(ids, m.segs[k], &m.kepts[k], &serr) : NULL;
+            if (!m.maps[k]) m.bad = k;
+            b->nameMs = MAX(b->nameMs, seg_name_ms(s));
+        }
+        buf_free(ids);
+        char *seg = NULL;
+        uint32_t nrows;
+        int64_t minLast, maxLast;
+        uint64_t bytes;
+        if (m.bad < 0) {
+            for (guint k = 0; k < nrun; k++) {
+                g_ptr_array_add(names, ((Seg *)g_ptr_array_index(small, i + k))->name);
+                b->rows += m.kepts[k];
+                for (int c = 0; c < m.segs[k]->ncols; c++) buf_col(b, m.segs[k]->cols[c].name);
             }
-            if (!okSeg) {
-                fprintf(stderr, "arkstore: not merging %s: %s\n", s->name, serr);
-                pthread_mutex_lock(&db->unmergeableLock);
-                g_hash_table_replace(db->unmergeable, g_strdup(s->path), g_strdup(serr ? serr : "can't be read"));
-                pthread_mutex_unlock(&db->unmergeableLock);
-                if (!damaged) damaged = serr;
-                else free(serr);
-                bad = i + k;
-            }
+            b->merge = &m;
+            seg = buf_write(db, b, ix->dir, &nrows, &minLast, &maxLast, &bytes, &serr);
         }
         for (guint k = 0; k < nrun; k++) {
-            if (owns[k]) seg_unref(owns[k]);
-            free(maps[k]);
+            if (m.segs[k]) seg_unref(m.segs[k]);
+            free(m.maps[k]);
         }
-        free(owns);
-        free(maps);
-        free(kepts);
+        free(m.segs);
+        free(m.maps);
+        free(m.kepts);
         free(byName);
-        if (bad >= 0) {
+        if (m.bad >= 0) {
+            Seg *s = g_ptr_array_index(small, i + m.bad);
+            fprintf(stderr, "arkstore: not merging %s: %s\n", s->name, serr);
+            pthread_mutex_lock(&db->unmergeableLock);
+            g_hash_table_replace(db->unmergeable, g_strdup(s->path), g_strdup(serr ? serr : "can't be read"));
+            pthread_mutex_unlock(&db->unmergeableLock);
+            if (!damaged) damaged = serr;
+            else free(serr);
             // this run again without it
-            g_ptr_array_remove_index(small, bad);
+            g_ptr_array_remove_index(small, i + m.bad);
             g_ptr_array_free(names, TRUE);
             buf_free(b);
             continue;
         }
-        if (ok) {
-            uint32_t nrows;
-            int64_t minLast, maxLast;
-            uint64_t bytes;
-            char *seg = buf_write(db, b, ix->dir, &nrows, &minLast, &maxLast, &bytes, err);
-            if (seg) {
-                // the merged segment must read back before it replaces the ones it came from
-                Seg *check = seg_open(ix->dir, seg, NULL, err);
-                if (!check || check->rows != nrows) {
-                    if (check) *err = arkstore_strerr("%s: merged segment %s reads back %u rows, not %u", name, seg, check->rows, nrows);
-                    char path[4096];
-                    snprintf(path, sizeof(path), "%s/%s", ix->dir, seg);
-                    unlink(path);
-                    free(seg);
-                    seg = NULL;
-                }
-                if (check) seg_unref(check);
-            }
-            if (!seg) ok = 0;
-            else {
-                pthread_mutex_lock(&ix->lock);
-                ok = cat_replace_segments(ix, names, seg, nrows, minLast, maxLast, bytes, err);
-                pthread_mutex_unlock(&ix->lock);
-                if (!ok) {
-                    char path[4096];
-                    snprintf(path, sizeof(path), "%s/%s", ix->dir, seg);
-                    unlink(path);
-                }
+        if (!seg) *err = serr;
+        if (seg) {
+            // the merged segment must read back before it replaces the ones it came from
+            Seg *check = seg_open(ix->dir, seg, NULL, err);
+            if (!check || check->rows != nrows) {
+                if (check) *err = arkstore_strerr("%s: merged segment %s reads back %u rows, not %u", name, seg, check->rows, nrows);
+                char path[4096];
+                snprintf(path, sizeof(path), "%s/%s", ix->dir, seg);
+                unlink(path);
                 free(seg);
+                seg = NULL;
             }
+            if (check) seg_unref(check);
+        }
+        if (!seg) ok = 0;
+        else {
+            pthread_mutex_lock(&ix->lock);
+            ok = cat_replace_segments(ix, names, seg, nrows, minLast, maxLast, bytes, err);
+            pthread_mutex_unlock(&ix->lock);
+            if (!ok) {
+                char path[4096];
+                snprintf(path, sizeof(path), "%s/%s", ix->dir, seg);
+                unlink(path);
+            }
+            free(seg);
         }
         g_ptr_array_free(names, TRUE);
         buf_free(b);
@@ -1718,20 +1761,20 @@ LOCAL GPtrArray *list_index_names(ArkstoreDb *db)
     return names;
 }
 /******************************************************************************/
-int arkstore_merge(ArkstoreDb *db, const char *index, uint64_t maxRows, char **err)
+int arkstore_merge(ArkstoreDb *db, const char *index, uint64_t maxRows, int tiered, char **err)
 {
     if (db->readOnly) {
         *err = arkstore_strerr("read only");
         return 0;
     }
-    if (index) return merge_index(db, index, maxRows, err);
+    if (index) return merge_index(db, index, maxRows, tiered, err);
     db_prune_gone(db);
     GPtrArray *names = list_index_names(db);
     int ok = 1;
     // one index failing doesn't stop the others merging; the first error is the one returned
     for (guint i = 0; i < names->len; i++) {
         char *e = NULL;
-        if (!merge_index(db, g_ptr_array_index(names, i), maxRows, &e)) {
+        if (!merge_index(db, g_ptr_array_index(names, i), maxRows, tiered, &e)) {
             if (ok) *err = e;
             else free(e);
             ok = 0;

@@ -1040,7 +1040,13 @@ char *buf_write(ArkstoreDb *db, Buf *b, const char *dir, uint32_t *rowsOut, int6
         keys[r].row = r;
         keys[r].lastPacket = 0;
     }
-    ColB *lp = g_hash_table_lookup(b->cols, "lastPacket");
+    // a merge's columns are made as they are needed and freed once written, see merge_col
+    Buf *lpb = b->merge ? merge_col(b, "lastPacket", err) : b;
+    if (!lpb) {
+        free(keys);
+        return NULL;
+    }
+    ColB *lp = g_hash_table_lookup(lpb->cols, "lastPacket");
     if (lp) {
         BVal *vals = (BVal *)lp->vals->data;
         uint64_t vpos = 0;
@@ -1056,6 +1062,7 @@ char *buf_write(ArkstoreDb *db, Buf *b, const char *dir, uint32_t *rowsOut, int6
             vpos += n;
         }
     }
+    if (lpb != b) buf_free(lpb);
     qsort(keys, nrows, sizeof(RowKey), rowkey_cmp);
     uint32_t *inv = malloc(sizeof(uint32_t) * (nrows ? nrows : 1));
     for (uint32_t r = 0; r < nrows; r++)
@@ -1082,8 +1089,12 @@ char *buf_write(ArkstoreDb *db, Buf *b, const char *dir, uint32_t *rowsOut, int6
     cb_printf(&foot, "{\"rows\":%u,\"minLast\":%lld,\"maxLast\":%lld,\"index\":", nrows, (long long)*minLast, (long long)*maxLast);
     cb_str(&foot, b->index, strlen(b->index));
     cb_puts(&foot, ",\"cols\":[");
-    for (guint i = 0; ok && i < b->colList->len; i++)
-        ok = write_col(db, b, g_ptr_array_index(b->colList, i), &w, inv, nrows, &foot, i == 0);
+    for (guint i = 0; ok && i < b->colList->len; i++) {
+        ColB *cb = g_ptr_array_index(b->colList, i);
+        Buf *from = b->merge ? merge_col(b, cb->name, &w.err) : b;
+        ok = from && write_col(db, from, from == b ? cb : g_ptr_array_index(from->colList, 0), &w, inv, nrows, &foot, i == 0);
+        if (from && from != b) buf_free(from);
+    }
     // the footer's checksum is its last key, over everything before it
     cb_puts(&foot, "]");
     cb_printf(&foot, ",\"fsum\":\"%016llx\"}", (unsigned long long)seg_footer_sum(foot.p, foot.len));

@@ -70,19 +70,24 @@ Capture's settings:
 | `arkstoreMergeSeconds` | 30 | Seconds between merges of an index's small segments |
 | `arkstoreMergeRows` | a quarter of memory | Merged segments stop growing at this many sessions |
 
-A merge builds its segment in memory, roughly 4.5 KB a session, so by default it takes a quarter of the memory the
-process may use, a cgroup limit where there is one and the machine's memory otherwise, and stops between 100,000 and
-2,000,000 sessions. That is about 2 GB at its peak on an 8 GB machine and 4 GB on 16 GB, and only once an
-index holds that many sessions. The line logged when the store opens gives the number it picked.
+The default is one session for every 4.5 KB in a quarter of the memory the process may use, a cgroup limit where there
+is one and the machine's memory otherwise, between 100,000 and 2,000,000 sessions. The line logged when the store opens
+gives the number it picked. A merge holds one column of its sessions in memory at a time, 0.5 KB a session in our tests
+(360 MB for 800,000), so about 1 GB at 2,000,000. A field with long or many values in every session takes more.
 
-The quarter is per process, so a machine running more than one arkstore writer, a capture and esProxy's tee for
-instance, gives a quarter to each. Set `arkstoreMergeRows` yourself where that matters, or where you want more than the
-2,000,000 the automatic figure stops at; set by hand it takes 10,000 to 100,000,000.
+A merge doesn't write a big segment again for a few new sessions: it waits until the segments beside it have a quarter
+of its sessions, so the day being written has a few segments, each several times smaller than the last. An index nothing
+was written to for an hour is merged whole. In a test of an hour's sessions beside a segment of 40,000, merges wrote 22 MB
+instead of 1.1 GB. `arkstoretool merge` always merges whole.
+
+Set `arkstoreMergeRows` yourself where you want less than that, or more than the 2,000,000 the automatic figure stops at;
+set by hand it takes 10,000 to 100,000,000.
 
 `rotateIndex` can be `daily`, `weekly` or `monthly`, capture won't start with an hourly one: merges already keep segments
 small, so hourly indices would only be more for each search to open. Hourly indices already in the store, or copied to
-it from OpenSearch/Elasticsearch, are still searched and expired. `daily` is the best choice for most: each merge rewrites
-the current index's newest segment, which the viewer then counts again, and a day's is smaller than a month's.
+it from OpenSearch/Elasticsearch, are still searched and expired. `daily` is the best choice for most: a merge that
+takes the current index's biggest segment writes it again and the viewer then counts it again, and a day's is smaller
+than a month's.
 
 The viewer's settings:
 
@@ -215,7 +220,8 @@ segments' values without it:
   and count move with its sessions; its min and max don't shrink when a session leaves it.
 * Setting or unsetting an object, such as `http`, changes that one field, not the fields under it.
 * A session id that is in two segments, from loading the same sessions twice, is two hits until a merge takes both
-  segments, and an update or delete changes the first one found. The merge keeps the copy written last, judged by the
+  segments, an hour after the index's last write at the latest unless together they pass `arkstoreMergeRows`, and an
+  update or delete changes the first one found. The merge keeps the copy written last, judged by the
   segments' write times, so in a rare arrangement (an older copy merged with a newer segment of other sessions before
   meeting the newer copy) it keeps the older one.
 

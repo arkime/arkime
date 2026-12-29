@@ -520,19 +520,25 @@ const uint32_t *col_doc_counts(Seg *s, Col *c)
 }
 /******************************************************************************/
 // Under the segment's lock
-LOCAL void col_free(Seg *s, Col *c)
+LOCAL size_t col_free(Seg *s, Col *c)
 {
     col_drop(c);
     size_t had = __atomic_exchange_n(&c->memBytes, 0, __ATOMIC_RELAXED);
-    if (had) __atomic_add_fetch(&colEvictions, 1, __ATOMIC_RELAXED);
     __atomic_sub_fetch(&s->memBytes, had, __ATOMIC_RELAXED);
     __atomic_sub_fetch(&colBytes, had, __ATOMIC_RELAXED);
+    return had;
+}
+void col_done(Seg *s, Col *c)
+{
+    pthread_mutex_lock(&s->lock);
+    col_free(s, c);
+    pthread_mutex_unlock(&s->lock);
 }
 // Frees a decompressed column, it loads again on its next use. The caller makes sure no search has the segment.
 void col_evict(Seg *s, Col *c)
 {
     pthread_mutex_lock(&s->lock);
-    col_free(s, c);
+    if (col_free(s, c)) __atomic_add_fetch(&colEvictions, 1, __ATOMIC_RELAXED);
     pthread_mutex_unlock(&s->lock);
 }
 // The same when searches do have the segment, all of them numbered before or higher, unless one uses the column. 1 when freed
@@ -541,7 +547,7 @@ int col_evict_unused(Seg *s, Col *c, uint64_t before)
     pthread_mutex_lock(&s->lock);
     __atomic_store_n(&c->evicting, 1, __ATOMIC_SEQ_CST);
     const int unused = __atomic_load_n(&c->lastUsed, __ATOMIC_SEQ_CST) < before;
-    if (unused) col_free(s, c);
+    if (unused && col_free(s, c)) __atomic_add_fetch(&colEvictions, 1, __ATOMIC_RELAXED);
     __atomic_store_n(&c->evicting, 0, __ATOMIC_SEQ_CST);
     pthread_mutex_unlock(&s->lock);
     return unused;

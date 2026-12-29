@@ -37,8 +37,10 @@ int      arkstore_flush(ArkstoreDb *db, char **err);
 uint64_t arkstore_buffered(ArkstoreDb *db);
 // Docs given up on after a buffer failed to flush 10 times, a failed flush keeps its docs for the next one
 uint64_t arkstore_dropped(ArkstoreDb *db);
-/* Merges an index's segments that are under maxRows rows into as few as possible. NULL index for all. */
-int      arkstore_merge(ArkstoreDb *db, const char *index, uint64_t maxRows, char **err);
+/* Merges an index's segments that are under maxRows rows into as few as possible. NULL index for all.
+ * tiered is for merging while sessions come in: a segment much bigger than the others isn't written again for just a
+ * few more sessions, until nothing has been written to the index for an hour. */
+int      arkstore_merge(ArkstoreDb *db, const char *index, uint64_t maxRows, int tiered, char **err);
 
 /* A search, request JSON:
  *   {"indices":[names], "query":<viewer/esQuery.js tree>, "sort":[{"field":f,"order":"asc|desc"}], "from":0, "size":10,

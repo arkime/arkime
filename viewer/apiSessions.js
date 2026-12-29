@@ -35,7 +35,7 @@ const sanitizeHtml = require('sanitize-html');
 const RE2 = require('re2');
 const BuildQuery = require('./buildQuery');
 const { cutToSize } = require('./multiesAggs');
-const { pdmlTreeBuilder } = require('./tsharkPdml');
+const { pdmlTreeBuilder, TSHARK_COLUMN_FILTER } = require('./tsharkPdml');
 
 // Replace pug's escape with the same algorithm plus {. Detail HTML must be
 // sanitized with decodeEntities:false so the &#123; survives to the client.
@@ -3524,6 +3524,8 @@ class SessionAPIs {
    *     ]},
    *     ...
    *   ],
+   *    "protocol":"<Wireshark's Protocol column>",
+   *    "info":"<Wireshark's Info column>",
    *    "bytes":"<hex of the raw frame>"}
    *
    * @name /session/:nodeName/:id/tshark
@@ -3606,7 +3608,7 @@ class SessionAPIs {
     if (!Number.isFinite(pktLen) || pktLen <= 0) { pktLen = internals.tsharkMaxPackets; }
     if (pktLen > internals.tsharkMaxPackets) { pktLen = internals.tsharkMaxPackets; }
 
-    const tsharkArgs = ['-T', 'pdml', '-n', '-c', String(pktLen)];
+    const tsharkArgs = ['-T', 'pdml', '-n', '-c', String(pktLen), '-Y', TSHARK_COLUMN_FILTER];
     if (!includePayload) {
       tsharkArgs.push('--disable-protocol', 'data');
     }

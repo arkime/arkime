@@ -79,8 +79,10 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         会话的 Shark 选项卡运行来自 <a href="https://www.wireshark.org">Wireshark</a> 的 tshark，
         它是一个依据 GPL-2.0-or-later 授权的独立程序。
-        Arkime 既不链接 tshark，也不包含它；它来自操作系统或可选的
-        tshark-arkime 软件包。
+        Arkime 不链接 tshark。
+        Arkime 软件包 (rpm, deb, apk, pkg, ...) 不包含它；它来自操作系统或可选的
+        tshark-arkime 软件包，该软件包由 Arkime 项目使用未经修改的 Wireshark 源代码构建。
+        Arkime 的 Docker 镜像包含 tshark-arkime。
         Wireshark 是 Wireshark Foundation 的注册商标，Arkime 与其没有隶属关系。
       </p>
       <p v-if="tshark.admin && tshark.path">
@@ -114,6 +116,10 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         “数据包”选项卡可以在 <a href="https://github.com/gchq/CyberChef">CyberChef</a> 中打开数据包，
         CyberChef 随 Arkime 一同提供，依据 Apache License 2.0 授权。
+      </p>
+      <p>
+        Suricata、Zeek、OpenSearch、Elasticsearch、ClickHouse、PostgreSQL 和 SQLite 等其他产品名称
+        可能是其各自所有者的商标，使用这些名称并不表示存在隶属关系或获得认可。
       </p>
 
       <hr>

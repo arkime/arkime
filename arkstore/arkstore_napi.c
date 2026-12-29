@@ -35,6 +35,7 @@ typedef struct {
     char           *in;
     size_t          inLen;
     uint64_t        n;
+    bool            tiered;     // a merge's, see arkstore_merge
     char           *out;
     size_t          outLen;
     char           *err;
@@ -180,7 +181,7 @@ static void work_execute(napi_env env, void *data)
         arkstore_flush(w->db, &w->err);
         break;
     case W_MERGE:
-        arkstore_merge(w->db, w->in, w->n, &w->err);
+        arkstore_merge(w->db, w->in, w->n, w->tiered, &w->err);
         break;
     case W_INDICES:
         w->out = arkstore_indices(w->db, &w->outLen);
@@ -412,11 +413,11 @@ static napi_value js_set_search_cache(napi_env env, napi_callback_info info)
     arkstore_search_cache((size_t)n);
     return NULL;
 }
-// (db, [string], [number]) -> Promise
+// (db, [string], [number], [bool]) -> Promise, the bool is merge's tiered
 static napi_value start(napi_env env, napi_callback_info info, int kind, int needString)
 {
-    size_t argc = 3;
-    napi_value argv[3];
+    size_t argc = 4;
+    napi_value argv[4];
     CHECK(napi_get_cb_info(env, info, &argc, argv, NULL, NULL));
     Box *box = argc > 0 ? get_box(env, argv[0]) : NULL;
     if (!box) return NULL;
@@ -445,6 +446,7 @@ static napi_value start(napi_env env, napi_callback_info info, int kind, int nee
         double d = 0;
         napi_get_value_double(env, argv[2], &d);
         w->n = d > 0 && d < 1.8e19 ? (uint64_t)d : 0;
+        if (argc > 3) napi_get_value_bool(env, argv[3], &w->tiered);
     }
     napi_value promise, name;
     CHECK(napi_create_promise(env, &w->deferred, &promise));
