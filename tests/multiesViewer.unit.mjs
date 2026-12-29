@@ -56,6 +56,16 @@ async function run (script, section, lines, ...args) {
   return p;
 }
 
+// Runs one that has to listen. The other test files take ports too, so when its free one is gone by then it gets another
+async function listen (script, section, lines, ...args) {
+  for (let tries = 0; ; tries++) {
+    const port = await freePort();
+    const p = await run(script, section, lines(port), ...args);
+    if (p.child.exitCode === null) { return Object.assign(p, { port }); }
+    if (tries === 5 || !p.out.includes("couldn't listen on host")) { assert.fail(`${script} -n ${section} did not start:\n${p.out}`); }
+  }
+}
+
 async function until (check) {
   const start = Date.now();
   while (!check() && Date.now() - start < 10000) { await new Promise((resolve) => setTimeout(resolve, 50)); }
@@ -90,21 +100,20 @@ describe('multies through viewers', { skip: !built && 'arkstore.node not built' 
   before(async () => {
     await fill('one', [['a', 1, ['tcp', 'http'], 1], ['b', 3, ['udp', 'dns'], 2]]);
     await fill('two', [['c', 2, ['tcp', 'tls'], 1], ['d', 4, ['tcp', 'http'], 1], ['e', 5, ['udp'], 2]]);
-    const [p1, p2, pm] = [await freePort(), await freePort(), await freePort()];
-    url.one = `http://127.0.0.1:${p1}`;
-    url.two = `http://127.0.0.1:${p2}/arkime`;
-    url.multies = `http://127.0.0.1:${pm}`;
-    [one] = await Promise.all([
-      run('viewer.js', 'one', [...nodeLines('one', p1, '/'), 'multiESEndpoint=true', `serverSecret=${SECRETS.one}`, 'passwordSecret=notthisone']),
-      run('viewer.js', 'two', [...nodeLines('two', p2, '/arkime/'), 'multiESEndpoint=true', `passwordSecret=${SECRETS.two}`])
+    let two;
+    [one, two] = await Promise.all([
+      listen('viewer.js', 'one', port => [...nodeLines('one', port, '/'), 'multiESEndpoint=true', `serverSecret=${SECRETS.one}`, 'passwordSecret=notthisone']),
+      listen('viewer.js', 'two', port => [...nodeLines('two', port, '/arkime/'), 'multiESEndpoint=true', `passwordSecret=${SECRETS.two}`])
     ]);
+    url.one = `http://127.0.0.1:${one.port}`;
+    url.two = `http://127.0.0.1:${two.port}/arkime`;
     // one's secret from its [remote-clusters] entry, two's from its own
-    multies = await run('multies.js', 'multi', [
-      'multiES=true', 'multiESHost=127.0.0.1', `multiESPort=${pm}`,
+    multies = await listen('multies.js', 'multi', port => [
+      'multiES=true', 'multiESHost=127.0.0.1', `multiESPort=${port}`,
       `multiESNodes=${url.one},name:siteOne,type:viewer;${url.two}/,name:siteTwo,type:viewer,serverSecret:${SECRETS.two}`,
       '[remote-clusters]', `siteOne=url:${url.one};serverSecret:${SECRETS.one};name:Site One`
     ], '--debug');
-    assert.match(multies.out, /listening on/, multies.out);
+    url.multies = `http://127.0.0.1:${multies.port}`;
   });
 
   after(async () => {
@@ -272,10 +281,9 @@ describe('multies viewer settings', { skip: !built && 'arkstore.node not built' 
 
   test('off by default, and multies says what is wrong with a viewer', async () => {
     fs.mkdirSync(tmp, { recursive: true });
-    const [pv, pm] = [await freePort(), await freePort()];
-    const off = await run('viewer.js', 'off', [...nodeLines('off', pv, '/'), 'passwordSecret=x']);
-    assert.equal((await fetch(`http://127.0.0.1:${pv}/api/multies/ping`, { method: 'POST' })).status, 404);
-    const m = await run('multies.js', 'multioff', ['multiES=true', `multiESPort=${pm}`, `multiESNodes=http://127.0.0.1:${pv},name:a,type:viewer,serverSecret:x`]);
+    const off = await listen('viewer.js', 'off', port => [...nodeLines('off', port, '/'), 'passwordSecret=x']);
+    assert.equal((await fetch(`http://127.0.0.1:${off.port}/api/multies/ping`, { method: 'POST' })).status, 404);
+    const m = await listen('multies.js', 'multioff', port => ['multiES=true', `multiESPort=${port}`, `multiESNodes=http://127.0.0.1:${off.port},name:a,type:viewer,serverSecret:x`]);
     await until(() => /The viewer is down at/.test(m.out));
     assert.match(m.out, /can't use the viewer of cluster 'a': the viewer answered 404: multiESEndpoint is not set/);
     await Promise.all([off.stop(), m.stop()]);
