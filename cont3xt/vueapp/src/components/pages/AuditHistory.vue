@@ -155,6 +155,7 @@ import TimeRangeInput from '@/utils/TimeRangeInput.vue';
 import { useStore } from 'vuex';
 import { useRouter, useRoute } from 'vue-router';
 import { paramStr } from '@/utils/paramStr';
+import { encodeSearch } from '@/utils/searchParam';
 import { ref, computed, watch } from 'vue';
 import { useGetters } from '@/vue3-helpers';
 import { useI18n } from 'vue-i18n';
@@ -281,7 +282,7 @@ function millisecondStr (msNum) {
 }
 function reissueSearchLink (log) {
   const resubmittedTags = log.tags?.length ? log.tags.join(',') : undefined;
-  const allQueryParams = { b: window.btoa(log.indicator), view: log.viewId, tags: resubmittedTags, submit: 'y' };
+  const allQueryParams = { b: encodeSearch(log.indicator), view: log.viewId, tags: resubmittedTags, submit: 'y' };
   return `/${paramStr(allQueryParams)}`;
 }
 function deleteLog (id) {

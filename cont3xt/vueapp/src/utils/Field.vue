@@ -67,6 +67,7 @@ SPDX-License-Identifier: Apache-2.0
 import HighlightableText from '@/utils/HighlightableText.vue';
 import { formatPostProcessedValue } from '@/utils/formatValue';
 import { clipboardCopyText } from '@/utils/clipboardCopyText';
+import { encodeSearch } from '@/utils/searchParam';
 
 export default {
   name: 'Cont3xtField',
@@ -117,7 +118,7 @@ export default {
     },
     pivotHref () {
       const params = new URLSearchParams(window.location.search);
-      params.set('b', window.btoa(this.value));
+      params.set('b', encodeSearch(this.value));
       return `?${params.toString()}`;
     }
   },
