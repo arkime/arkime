@@ -122,7 +122,7 @@
     "spigraph": "SPI-Grafik",
     "hunt": "Jagd",
     "detections": "Erkennungen",
-    "detectionsDotTip": "Neue Erkennungen seit Ihrem letzten Besuch dieser Seite",
+    "detectionsDotTip": "Neue Erkennungen ({severity}) seit Ihrem letzten Besuch dieser Seite",
     "featherprint": "Featherprint",
     "featherprintadmin": "Featherprint",
     "stats": "Statistik",

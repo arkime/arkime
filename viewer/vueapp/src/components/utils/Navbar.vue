@@ -35,7 +35,7 @@ SPDX-License-Identifier: Apache-2.0
             <v-badge
               v-if="item === 'detections' && detectionsDot"
               :color="detectionsDotColor"
-              :label="$t('navigation.detectionsDotTip')"
+              :label="$t('navigation.detectionsDotTip', { severity: detectionsDotLabel })"
               dot
               floating>
               {{ menu[item].title }}
@@ -46,7 +46,7 @@ SPDX-License-Identifier: Apache-2.0
             <v-tooltip
               v-if="item === 'detections' && detectionsDot"
               activator="parent">
-              {{ $t('navigation.detectionsDotTip') }}
+              {{ $t('navigation.detectionsDotTip', { severity: detectionsDotLabel }) }}
             </v-tooltip>
           </v-btn>
         </template>
@@ -342,6 +342,10 @@ export default {
     },
     detectionsDotColor: function () {
       return SEVERITY_COLORS[this.detectionsDot];
+    },
+    detectionsDotLabel: function () {
+      const sev = ['High', 'Medium', 'Low', 'Info'][this.detectionsDot - 1];
+      return sev ? this.$t(`detections.severity${sev}`) : '';
     }
   },
   methods: {
