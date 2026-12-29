@@ -98,7 +98,8 @@ class MultiesNode {
     return entry.split(',').map((part, p) => {
       if (/^\s*(elasticsearchAPIKey|elasticsearchBasicAuth|serverSecret):/i.test(part)) { return part.replace(/:.*/, ':***'); }
       // A password can have an @ too, the last one ends it
-      return part.replace(p === 0 ? /^([a-z][a-z0-9+.-]*:\/\/)?[^/?#]*@/i : /([a-z][a-z0-9+.-]*:\/\/)[^/?#]*@/i, '$1***@');
+      if (p === 0) { return part.replace(/^([a-z][a-z0-9+.-]*:\/\/)?[^/?#]*@/i, '$1***@'); }
+      return part.replace(/:\/\/[^/?#]*@/, '://***@');
     }).join(',');
   }
 

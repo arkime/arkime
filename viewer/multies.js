@@ -616,7 +616,7 @@ app.get('/_cluster/:type/details', function (req, res) {
     result[node.active ? 'active' : 'inactive'].push(node.name);
     result.prefix[node.name] = node.sessionsPrefix;
   }
-  res.send(result);
+  res.json(result);
 });
 
 app.get('/:index/_status', (req, res) => {
