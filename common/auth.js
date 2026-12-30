@@ -1971,7 +1971,8 @@ class Auth {
   }
 
   // ----------------------------------------------------------------------------
-  static addS2SAuth (options, user, node, path, secret) {
+  // body, when given, is signed too as bodyHash, for a receiver that checks it
+  static addS2SAuth (options, user, node, path, secret, body) {
     if (!options.headers) {
       options.headers = {};
     }
@@ -1980,8 +1981,14 @@ class Auth {
       user: user.userId,
       node,
       path,
-      method: (options.method ?? 'GET').toUpperCase()
+      method: (options.method ?? 'GET').toUpperCase(),
+      bodyHash: body === undefined ? undefined : Auth.bodyHash(body)
     }, secret);
+  }
+
+  // ----------------------------------------------------------------------------
+  static bodyHash (body) {
+    return crypto.createHash('sha256').update(body).digest('hex');
   }
 
   // ----------------------------------------------------------------------------

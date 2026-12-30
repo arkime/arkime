@@ -33,10 +33,11 @@ class ArkimeUtil {
    * A json body parser that doesn't allow anything that looks like "__proto__": or "constructor":,
    * or nesting deeper than maxDepth
    */
-  static makeJsonParser (limit, maxDepth = ArkimeUtil.#MAX_JSON_DEPTH) {
+  static makeJsonParser (limit, maxDepth = ArkimeUtil.#MAX_JSON_DEPTH, check = undefined) {
     return bodyParser.json({
       limit,
       verify: function (req, res, buf, encoding) {
+        check?.(req, buf);
         // The checks below read the raw bytes, which only match what JSON.parse sees for utf-8
         if (encoding !== 'utf-8') {
           throw Object.assign(new Error(`unsupported charset "${encoding}"`), { status: 415, type: 'charset.unsupported' });

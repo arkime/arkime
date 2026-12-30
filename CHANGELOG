@@ -46,6 +46,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4624 Fix users not being able to log in when their roles include each other in a circle, and a circle can no longer be made by using a role that doesn't exist yet
   - #4624 Fix passwords, api keys and request headers showing up in logs, startup errors and the config pages, such as a url password with an @ in it, or the api key when a WISE or Cont3xt lookup fails. A single --debug hides them too, use --debug --debug to see the config values
   - #4624 Fix some notifiers being refused with Invalid value when added to a hunt or periodic query
+  - #4670 With a SQLite usersDbUrl the tables have the users prefix, like every other db, such as arkime_users. The ones without it are renamed at startup, so stop every app that shares the file, upgrade them together and give them the same usersDbPrefix, including a multiES viewer, which uses none unless it is set
   - #4624 Fix the process exiting when Postgres restarts during a search, or when something that isn't SNMP is sent to the SNMP notifier
 ## Capture
   - #4608 New http.statusmsg field with the HTTP/1 response's status message, such as Not Found
@@ -122,7 +123,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4657 The Shark tab's Protocol and Info columns show the same text Wireshark does, the session tshark API returns them as protocol and info
   - #4658 With ClickHouse, dashboards over many sessions load faster
 ## Multies
-  - #4660 multies can reach a cluster through its viewer instead of its databases, for example several arkstore hosts, with type:viewer in multiESNodes and multiESEndpoint=true on that viewer
+  - #4660 multies can reach a cluster through its viewer instead of its databases, for example several arkstore hosts, with type:viewer in multiESNodes and multiESEndpoint=true on that viewer. The viewer only answers the searches a multi viewer makes, and only lets it change session tags, hunts, detection triage and history
   - #4627 Fix a request multies doesn't support never being answered, which held the viewer's connection open and kept it from shutting down for 20 seconds, it gets a 404 now
   - #4627 Fix the names of a cluster's OpenSearch/Elasticsearch nodes not being saved through multies, and the viewer logging an unhandled rejection when they can't be
 ## WISE

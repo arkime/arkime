@@ -52,7 +52,7 @@ class MultiesViewer {
       agent: this.#agent,
       headers: { 'content-type': 'application/json', 'content-length': data.length }
     };
-    Auth.addS2SAuth(options, { userId: MultiesViewer.USER }, this.#clusterName, path, this.#secret);
+    Auth.addS2SAuth(options, { userId: MultiesViewer.USER }, this.#clusterName, path, this.#secret, data);
 
     return new Promise((resolve, reject) => {
       const client = this.#base.protocol === 'https:' ? https : http;

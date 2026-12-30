@@ -23,6 +23,7 @@ const VIEWER = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'vi
 const built = fs.existsSync(new URL('../arkstore/arkstore.node', import.meta.url));
 const Auth = cjsRequire('../common/auth.js');
 const ArkimeDb = cjsRequire('../common/arkimeDb.js');
+const DbESImpl = cjsRequire('../viewer/db.es.js');
 
 const T = Date.UTC(2026, 11, 21);
 const SECRETS = { one: 'secretMARK1', two: 'secretMARK2' };
@@ -177,7 +178,7 @@ describe('multies through viewers', { skip: !built && 'arkstore.node not built' 
   });
 
   test('a tag is added to the session in its cluster', async () => {
-    const script = { source: 'ctx._source.tags.add(params.tags[i])', lang: 'painless', params: { tags: ['seen'] } };
+    const script = { source: DbESImpl.SESSION_SCRIPTS.addTagsToSession, lang: 'painless', params: { tags: ['seen'] } };
     await call('POST', '/MULTIPREFIX_sessions3-261221/_update/261221-c?cluster=siteTwo', { script });
     const r = await search({ size: 5, query: { term: { tags: 'seen' } } });
     assert.deepEqual(r.hits.hits.map(h => [h._id, h.cluster]), [['261221-c', 'siteTwo']]);
@@ -195,7 +196,7 @@ describe('multies through viewers', { skip: !built && 'arkstore.node not built' 
     assert.equal(files.hits.total, 4);
     assert.deepEqual([...new Set(files.hits.hits.map(h => h.cluster))].sort(), ['siteOne', 'siteTwo']);
 
-    const { _id } = await call('POST', '/MULTIPREFIX_hunts/_doc?cluster=siteTwo', { name: 'h1', status: 'queued' });
+    const { _id } = await call('POST', '/MULTIPREFIX_hunts/_doc?cluster=siteTwo', { name: 'h1', status: 'queued', userId: 'admin', query: { startTime: 1, stopTime: 2 } });
     const hunts = await search({ query: { match_all: {} } }, '/MULTIPREFIX_hunts');
     assert.deepEqual(hunts.hits.hits.map(h => [h._id, h._source.name, h.cluster]), [[_id, 'h1', 'siteTwo']]);
     assert.equal((await call('DELETE', `/MULTIPREFIX_hunts/_doc/${_id}?cluster=siteTwo`)).result, 'deleted');
@@ -208,23 +209,30 @@ describe('multies through viewers', { skip: !built && 'arkstore.node not built' 
   });
 
   // The endpoint itself, on siteOne
-  const token = (urlPath, { user = 'multies:', secret = SECRETS.one, date = Date.now(), method = 'POST' } = {}) => ({ 'x-arkime-auth': Auth.obj2auth({ date, user, node: 'siteOne', path: urlPath, method }, secret) });
-  const direct = async (urlPath, headers, body = { index: 'MULTIPREFIX_sessions3-*', query: { size: 0 } }) => {
-    const res = await fetch(`${url.one}${urlPath}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body), signal: AbortSignal.timeout(10000) });
+  const EMPTY = { index: 'MULTIPREFIX_sessions3-*', query: { size: 0 } };
+  const text = (body) => typeof body === 'string' ? body : JSON.stringify(body);
+  const token = (urlPath, body = EMPTY, { user = 'multies:', secret = SECRETS.one, date = Date.now(), method = 'POST', bodyHash = Auth.bodyHash(text(body)) } = {}) =>
+    ({ 'x-arkime-auth': Auth.obj2auth({ date, user, node: 'siteOne', path: urlPath, method, bodyHash }, secret) });
+  const direct = async (urlPath, headers, body = EMPTY) => {
+    const res = await fetch(`${url.one}${urlPath}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: text(body), signal: AbortSignal.timeout(10000) });
     return { status: res.status, body: await res.json().catch(() => undefined) };
   };
   const SEARCH = '/api/multies/sessions/search';
+  const ask = (op, body) => direct(`/api/multies/${op}`, token(`/api/multies/${op}`, body), body);
 
   test('only multies\' own token gets in', async () => {
     assert.equal((await direct(SEARCH, token(SEARCH))).body.hits.total, 2);
     const refused = {
       'no token': {},
-      'another secret': token(SEARCH, { secret: SECRETS.two }),
-      'the passwordSecret when there is a serverSecret': token(SEARCH, { secret: 'notthisone' }),
-      'a user\'s': token(SEARCH, { user: 'admin' }),
+      'another secret': token(SEARCH, EMPTY, { secret: SECRETS.two }),
+      'the passwordSecret when there is a serverSecret': token(SEARCH, EMPTY, { secret: 'notthisone' }),
+      'a user\'s': token(SEARCH, EMPTY, { user: 'admin' }),
       'one for another path': token('/api/multies/ping'),
-      'an old one': token(SEARCH, { date: Date.now() - 5 * 60 * 1000 }),
-      'one for a GET': token(SEARCH, { method: 'GET' })
+      'an old one': token(SEARCH, EMPTY, { date: Date.now() - 5 * 60 * 1000 }),
+      'one for a GET': token(SEARCH, EMPTY, { method: 'GET' }),
+      'one for another body': token(SEARCH, { index: 'MULTIPREFIX_sessions3-*', query: { size: 1 } }),
+      'one that doesn\'t say its body': token(SEARCH, EMPTY, { bodyHash: null }),
+      'one for a body that isn\'t sent as json': { ...token(SEARCH), 'content-type': 'text/plain' }
     };
     for (const [what, headers] of Object.entries(refused)) {
       assert.equal((await direct(SEARCH, headers)).status, 401, what);
@@ -235,16 +243,16 @@ describe('multies through viewers', { skip: !built && 'arkstore.node not built' 
   });
 
   test('a body that can\'t be parsed gets a json error', async () => {
-    const deep = await direct(SEARCH, token(SEARCH), `${'['.repeat(1001)}${']'.repeat(1001)}`);
+    const deep = await ask('sessions/search', `${'['.repeat(1001)}${']'.repeat(1001)}`);
     assert.equal(deep.status, 400);
     assert.match(deep.body.error, /nested deeper than 1000/);
-    const bad = await direct(SEARCH, token(SEARCH), '{');
+    const bad = await ask('sessions/search', '{');
     assert.ok(bad.status >= 400 && bad.status < 500, String(bad.status));
     assert.ok(bad.body.error);
   });
 
   test('its token is good for nothing else', async () => {
-    const r = await direct('/api/sessions/addtags', token('/api/sessions/addtags'), { tags: 'x', ids: '261221-a' });
+    const r = await direct('/api/sessions/addtags', token('/api/sessions/addtags', { tags: 'x', ids: '261221-a' }), { tags: 'x', ids: '261221-a' });
     assert.ok(r.status === 401 || r.status === 403, String(r.status));
   });
 
@@ -252,21 +260,109 @@ describe('multies through viewers', { skip: !built && 'arkstore.node not built' 
     const large = JSON.stringify({ index: 'MULTIPREFIX_sessions3-*', query: { size: 0, query: { terms: { protocol: ['http', ...Array.from({ length: 40000 }, (_, i) => `none${i}`.padEnd(32, 'x'))] } } } });
     assert.ok(large.length > 1024 * 1024);
     assert.equal((await direct(SEARCH, {}, large)).status, 401);
-    const r = await direct(SEARCH, token(SEARCH), large);
+    const r = await ask('sessions/search', large);
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.hits.total, 1);
   });
 
   test('nothing but sessions indices and the cluster db collections', async () => {
     for (const index of ['MULTIPREFIX_users', 'users', 'MULTIPREFIX_sessions3-*,MULTIPREFIX_users', '*', 'MULTIPREFIX_*', 'arkime_sessions3-*', undefined, ['MULTIPREFIX_sessions3-*']]) {
-      assert.equal((await direct(SEARCH, token(SEARCH), { index, query: { size: 0 } })).status, 400, String(index));
+      assert.equal((await ask('sessions/search', { index, query: { size: 0 } })).status, 400, String(index));
     }
-    const cluster = async (op, body) => (await direct(`/api/multies/cluster/${op}`, token(`/api/multies/cluster/${op}`), body)).status;
+    const cluster = async (op, body) => (await ask(`cluster/${op}`, body)).status;
     assert.equal(await cluster('search', { collection: 'files' }), 200);
-    for (const collection of ['users', 'lookups', 'views', 'constructor', undefined]) { assert.equal(await cluster('search', { collection }), 400, String(collection)); }
+    for (const collection of ['users', 'lookups', 'views', 'sequence', 'configs', 'constructor', undefined]) { assert.equal(await cluster('search', { collection }), 400, String(collection)); }
     assert.equal(await cluster('drop', { collection: 'files' }), 400);
     const unknown = '/api/multies/sessions/constructor';
     assert.equal((await direct(unknown, token(unknown))).status, 400);
+  });
+
+  test('a search is only what a multi viewer makes', async () => {
+    const refused = {
+      'a script field': { script_fields: { x: { script: { source: '1' } } } },
+      'a runtime field': { runtime_mappings: { x: { type: 'long' } } },
+      'a suggester': { suggest: {} },
+      'a timeout that isn\'t one': { timeout: { a: 1 } },
+      'a scroll slice': { slice: { id: 0, max: 2 } },
+      'its own script': { query: { script: { script: { source: 'true' } } } },
+      'a stored script': { query: { script: { script: { id: 'x' } } } },
+      'a script inside a bool': { query: { bool: { must_not: [{ bool: { filter: { script: { script: { source: 'true' } } } } }] } } },
+      'an aggregation\'s script': { aggs: { x: { terms: { script: { source: '1' } } } } },
+      'a scripted metric': { aggs: { x: { scripted_metric: {} } } },
+      'top hits': { aggs: { x: { terms: { field: 'node' }, aggs: { y: { top_hits: {} } } } } },
+      'every index\'s docs': { aggs: { x: { global: {} } } },
+      'a script sort': { sort: [{ _script: { script: { source: '1' } } }] },
+      'a terms lookup in the users': { query: { terms: { node: { index: 'arkime_users', id: 'admin', path: 'passStore' } } } },
+      'a terms lookup in the prefixed users': { query: { terms: { node: { index: 'MULTIPREFIX_users', id: 'admin', path: 'passStore' } } } },
+      'a lookup of who can use a shortcut': { query: { terms: { node: { index: 'MULTIPREFIX_lookups', id: 'x', path: 'userId' } } } },
+      'another index\'s doc': { query: { more_like_this: { like: [{ _index: 'arkime_users', _id: 'admin' }] } } },
+      'a query string': { query: { query_string: { query: '*' } } },
+      'two clauses in one': { query: { match_all: {}, script: {} } }
+    };
+    for (const [what, query] of Object.entries(refused)) {
+      const r = await ask('sessions/search', { index: 'MULTIPREFIX_sessions3-*', query: { size: 0, ...query } });
+      assert.equal(r.status, 400, what);
+      assert.match(r.body.error, /^Not allowed from multies/, what);
+    }
+    assert.equal((await ask('sessions/search', { index: 'MULTIPREFIX_sessions3-*', query: { size: 0, timeout: '300s', terminate_after: 1000, query: { match_all: {} } } })).status, 200);
+  });
+
+  test('a session\'s tags are all that can be changed', async () => {
+    const script = { source: DbESImpl.SESSION_SCRIPTS.addTagsToSession, lang: 'painless', params: { tags: ['no'] } };
+    const base = { index: 'MULTIPREFIX_sessions3-261221', id: '261221-a' };
+    const refused = {
+      'its own script': { doc: { script: { ...script, source: 'ctx._source.node = "x"' } } },
+      'more after a known script': { doc: { script: { ...script, source: `${script.source} ctx._source.node = "x";` } } },
+      'another script language': { doc: { script: { ...script, lang: 'expression' } } },
+      'other params': { doc: { script: { ...script, params: { tags: ['no'], x: 1 } } } },
+      'tags that aren\'t strings': { doc: { script: { ...script, params: { tags: [{}] } } } },
+      'a new doc': { doc: { script, upsert: { node: 'x' } } },
+      'the doc itself': { doc: { doc: { node: 'x' } } },
+      'nothing': { doc: undefined },
+      'every index': { index: 'MULTIPREFIX_sessions3-*', doc: { script } },
+      'another index': { index: 'MULTIPREFIX_files', doc: { script } },
+      'the hunt script': { doc: { script: { source: DbESImpl.SESSION_SCRIPTS.addHuntToSession ?? 'x', params: {} } } }
+    };
+    for (const [what, change] of Object.entries(refused)) { assert.equal((await ask('sessions/update', { ...base, ...change })).status, 400, what); }
+    assert.equal((await search({ size: 0, query: { term: { tags: 'no' } } })).hits.total, 0);
+    // another version may indent its scripts differently
+    assert.equal((await ask('sessions/update', { ...base, doc: { script: { ...script, source: `  ${script.source.replace(/\n/g, '\n   ')}`, params: { tags: ['yes'] } } } })).status, 200);
+    assert.equal((await search({ size: 0, query: { term: { tags: 'yes' } } })).hits.total, 1);
+  });
+
+  test('the cluster db is mostly read only', async () => {
+    const hunt = { name: 'h', status: 'queued', userId: 'admin', query: { startTime: 1, stopTime: 2 } };
+    const entry = { userId: 'admin', api: 'sessions', method: 'GET', timestamp: 1 };
+    const cluster = async (op, collection, body, docId) => (await ask(`cluster/${op}`, { collection, id: docId, body: body && JSON.stringify(body) })).status;
+
+    for (const collection of ['files', 'fields', 'stats', 'dstats', 'queries', 'sequence', 'users', 'detections', 'history']) {
+      assert.equal(await cluster('index', collection, { name: '/etc/passwd' }), 400, `index ${collection}`);
+      if (collection !== 'detections') { assert.equal(await cluster('update', collection, { doc: { name: '/etc/passwd' } }, 'nodeone-1'), 400, `update ${collection}`); }
+      if (collection !== 'history') { assert.equal(await cluster('delete', collection, undefined, 'nodeone-1'), 400, `delete ${collection}`); }
+    }
+    const files = await search({ size: 10, query: { match_all: {} } }, '/MULTIPREFIX_files');
+    assert.ok(files.hits.hits.every(h => h._source.name.startsWith('/pcap/')));
+    assert.equal(files.hits.total, 4);
+
+    assert.equal(await cluster('index', 'hunts', hunt, 'replaces'), 400);
+    for (const change of [{ status: 'running' }, { userId: undefined }, { userId: 'role:superAdmin' }, { query: undefined }, { query: { ...hunt.query, bsq: {} } }, { other: 1 }]) {
+      assert.equal(await cluster('index', 'hunts', { ...hunt, ...change }), 400, JSON.stringify(change));
+    }
+    const made = await ask('cluster/index', { collection: 'hunts', body: JSON.stringify(hunt) });
+    assert.equal(made.status, 200, JSON.stringify(made.body));
+    const { data: [{ id }] } = await (async () => {
+      const conn = ArkimeDb.connect(`sqlite://${tmp}/one.db`, { prefix: 'arkime_', cluster: true, readOnly: true });
+      try { return await conn.collection('hunts').find(); } finally { await conn.close(); }
+    })();
+    assert.equal(await cluster('update', 'hunts', { doc: { status: 'paused' } }, id), 200);
+    for (const doc of [{ userId: 'sue' }, { query: { startTime: 0 } }, { search: 'x' }, { status: 'other' }]) { assert.equal(await cluster('update', 'hunts', { doc }, id), 400, JSON.stringify(doc)); }
+    assert.equal(await cluster('update', 'hunts', { doc: { status: 'paused' } }), 400, 'no id');
+    assert.equal(await cluster('delete', 'hunts', undefined, id), 200);
+
+    assert.equal(await cluster('update', 'detections', { doc: { rule: 'x' } }, 'd'), 400);
+    assert.equal(await cluster('history', 'history', entry), 200);
+    for (const change of [{ userId: undefined }, { api: 1 }, { timestamp: 'now' }]) { assert.equal(await cluster('history', 'history', { ...entry, ...change }), 400, JSON.stringify(change)); }
+    assert.equal((await ask('cluster/history', { collection: 'history', body: '{"__proto__":{"a":1}}' })).status, 400);
   });
 
   test('logs have no secrets', () => {

@@ -69,10 +69,11 @@ const collections = {
 };
 
 // Where SQLite kept them before the cont3xt_ names, moved once at startup.
-// Viewer views could share the old views table, cont3xt's are the ones with a creator.
+// Viewer views could share the old views table, cont3xt's are the ones with a creator. The viewer puts the users
+// prefix on that table, usersTable looks for it there too.
 const legacy = {
   cont3xt_links: { sqlite: { table: 'link_groups' } },
-  cont3xt_views: { sqlite: { table: 'views' }, where: { creator: { $exists: true } } },
+  cont3xt_views: { sqlite: { table: 'views' }, usersTable: true, where: { creator: { $exists: true } } },
   cont3xt_history: { sqlite: { table: 'audits' } },
   cont3xt_overviews: { sqlite: { table: 'overviews' } }
 };
@@ -109,7 +110,13 @@ class Db {
     try {
       await Promise.all([Db.#linkGroups.init(), Db.#views.init(), Db.#audits.init(), Db.#overviews.init()]);
       for (const coll of [Db.#linkGroups, Db.#views, Db.#audits, Db.#overviews]) {
-        await Db.#moveLegacy(conn, coll);
+        const old = legacy[coll.name];
+        const tables = new Set([old.sqlite.table]);
+        if (old.usersTable) { tables.add(ArkimeUtil.formatPrefix(ArkimeConfig.usersPrefix()) + old.sqlite.table); }
+        const fresh = conn.hasCollection && await coll.count() === 0;
+        for (const table of fresh ? tables : []) {
+          await Db.#moveLegacy(conn, coll, { sqlite: { table }, where: old.where });
+        }
       }
     } catch (err) {
       console.log('ERROR - creating cont3xt tables', err);
@@ -117,13 +124,12 @@ class Db {
     }
   }
 
-  // Copy a collection from its old name the first time the new one is empty, then drop the copied docs
-  static async #moveLegacy (conn, coll) {
-    const old = legacy[coll.name];
-    if (!conn.hasCollection || !await conn.hasCollection(`legacy_${coll.name}`, old)) { return; }
-    if (await coll.count() > 0) { return; }
+  // Copy a collection from an old name, when the new one was empty at startup, then drop the copied docs
+  static async #moveLegacy (conn, coll, old) {
+    const oldName = `legacy_${old.sqlite.table}`;
+    if (!await conn.hasCollection(oldName, old)) { return; }
 
-    const from = conn.collection(`legacy_${coll.name}`, old);
+    const from = conn.collection(oldName, old);
     const { data } = await from.find({ where: old.where });
     for (const { id, doc } of data) {
       await coll.put(id, doc);

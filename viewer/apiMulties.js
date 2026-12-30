@@ -14,19 +14,23 @@ const ArkimeConfig = require('../common/arkimeConfig');
 const ArkimeUtil = require('../common/arkimeUtil');
 const Config = require('./config');
 const Db = require('./db');
+const MultiesAllow = require('./multiesAllow');
 const MultiesClusterDb = require('./multiesClusterDb');
 const MultiesViewer = require('./multiesViewer');
 
 const PATH_RE = /^\/api\/multies(\/|\?|$)/i;
-const CLUSTER_OPS = new Set(['search', 'count', 'get', 'index', 'update', 'delete', 'history', 'refresh']);
 
 const badRequest = (msg) => Object.assign(new Error(msg), { statusCode: 400 });
 
 class MultiesAPIs {
   static #enabled = false;
   static #allowed = new WeakSet(); // the requests gate let in
+  static #bodyHashes = new WeakMap(); // the body each request's token was made for, gone once a body matched it
   // As much as multies takes, and a built query nests several levels for each parenthesis of its expression
-  static #jsonParser = ArkimeUtil.makeJsonParser('32mb', 1000);
+  static #jsonParser = ArkimeUtil.makeJsonParser('32mb', 1000, (req, buf) => {
+    if (Auth.bodyHash(buf) !== MultiesAPIs.#bodyHashes.get(req)) { throw Object.assign(new Error('The token is for another body'), { status: 401 }); }
+    MultiesAPIs.#bodyHashes.delete(req);
+  });
 
   // --------------------------------------------------------------------------
   /**
@@ -58,27 +62,32 @@ class MultiesAPIs {
     if (!MultiesAPIs.#enabled) { return res.status(404).send({ error: 'multiESEndpoint is not set for this viewer' }); }
 
     const { obj, error } = Auth.parseS2SRequest(req);
-    if (error || obj.user !== MultiesViewer.USER) {
+    if (error || obj.user !== MultiesViewer.USER || !ArkimeUtil.isString(obj.bodyHash)) {
       // debug only, anyone can trigger this at will and multies logs the answer
       if (ArkimeConfig.debug > 0) { console.log('multies request refused', ArkimeUtil.sanitizeStr(req.url), error ?? 'not a multies token'); }
       return res.status(401).send({ error: 'Only allowed from multies, check that its serverSecret is this viewer\'s and that both clocks are right' });
     }
-    MultiesAPIs.#allowed.add(req);
+    MultiesAPIs.#bodyHashes.set(req, obj.bodyHash);
     return MultiesAPIs.#jsonParser(req, res, (err) => {
-      if (!err) { return next(); }
+      // The parser doesn't look at a missing body or one that isn't json
+      if (!err && MultiesAPIs.#bodyHashes.has(req)) { return res.status(401).send({ error: 'The token is for another body' }); }
+      if (!err) {
+        MultiesAPIs.#allowed.add(req);
+        return next();
+      }
       console.log('ERROR - multies %s', ArkimeUtil.sanitizeStr(req.url), ArkimeUtil.sanitizeLine(err.message));
       return res.status(err.status >= 400 ? err.status : 500).send({ error: err.message });
     });
   }
 
   // --------------------------------------------------------------------------
-  // MULTIPREFIX_sessions3-* as Db names it, sessions3-*
-  static #index (index) {
+  // MULTIPREFIX_sessions3-* with this viewer's prefix, which Db.fixIndex would leave off one that queryExtraIndices matches
+  static #index (index, prefix) {
     if (!ArkimeUtil.isString(index)) { throw badRequest('Missing index'); }
     return index.split(',').map((item) => {
       const match = item.match(MultiesViewer.INDEX_RE);
       if (!match) { throw badRequest(`Not a sessions index: ${ArkimeUtil.sanitizeStr(item)}`); }
-      return `${match[1] ?? ''}${match[2]}`;
+      return `${match[1] ?? ''}${prefix}${match[2]}`;
     }).join(',');
   }
 
@@ -88,47 +97,41 @@ class MultiesAPIs {
     return partial + (rest.startsWith(`${prefix}sessions`) ? `MULTIPREFIX_${rest.slice(prefix.length)}` : rest);
   }
 
-  // Where a terms lookup finds the shortcuts in OpenSearch/Elasticsearch, the other sessions dbs go by the id alone
-  static #fixLookups (obj) {
-    if (obj === null || typeof obj !== 'object') { return; }
-    if (obj.index === 'MULTIPREFIX_lookups') { obj.index = Db.fixIndex('lookups'); }
-    Object.values(obj).forEach(MultiesAPIs.#fixLookups);
-  }
-
   static #sessionOps = {
     async search ({ search, prefix, isES }, { index, query }) {
-      if (!ArkimeUtil.isPlainObject(query)) { throw badRequest('Missing query'); }
-      if (isES) { MultiesAPIs.#fixLookups(query); }
-      const result = await search(MultiesAPIs.#index(index), query);
+      MultiesAllow.checkSearch(query, isES ? Db.fixIndex('lookups') : undefined);
+      const result = await search(MultiesAPIs.#index(index, prefix), query);
       for (const hit of result.hits?.hits ?? []) { hit._index = MultiesAPIs.#toMulti(hit._index, prefix); }
       return result;
     },
-    async count ({ impl }, { index }) {
-      return { count: Number((await impl.numberOfDocuments(MultiesAPIs.#index(index), {})).count ?? 0) };
+    async count ({ impl, prefix }, { index }) {
+      return { count: Number((await impl.numberOfDocuments(MultiesAPIs.#index(index, prefix), {})).count ?? 0) };
     },
     async get ({ impl, prefix }, { id }) {
       if (!ArkimeUtil.isString(id)) { throw badRequest('Missing id'); }
       const hit = impl.getSession
         ? await impl.getSession(id, {})
-        : (await impl.searchSessions('sessions3-*', { size: 1, query: { ids: { values: [id] } } }, {})).hits?.hits?.[0];
+        : (await impl.searchSessions(`${prefix}sessions3-*`, { size: 1, query: { ids: { values: [id] } } }, {})).hits?.hits?.[0];
       if (!hit) { return {}; }
       return { hit: { ...hit, _index: MultiesAPIs.#toMulti(hit._index, prefix) } };
     },
-    async update ({ impl }, { index, id, doc }) {
-      if (!ArkimeUtil.isString(id) || !ArkimeUtil.isPlainObject(doc)) { throw badRequest('Missing id or doc'); }
-      return await impl.updateSession(MultiesAPIs.#index(index), id, doc) ?? {};
+    async update ({ impl, prefix }, { index, id, doc }) {
+      if (!ArkimeUtil.isString(id)) { throw badRequest('Missing id'); }
+      const oneIndex = MultiesAPIs.#index(index, prefix);
+      if (/[*,]/.test(oneIndex)) { throw badRequest('An update needs one index'); }
+      const { method, tags } = MultiesAllow.sessionUpdate(doc);
+      return await impl[method](oneIndex, id, tags) ?? {};
     },
     async indices ({ impl, prefix, isES }, { index }) {
-      const pattern = MultiesAPIs.#index(index);
+      const pattern = MultiesAPIs.#index(index, prefix);
       const names = isES ? Object.keys((await Db.getAliases(pattern)).body) : await impl.listIndices?.(pattern);
       return { indices: names?.map(item => MultiesAPIs.#toMulti(item, prefix)) };
     }
   };
 
-  static async #clusterOp (op, { collection, id, query, body }) {
-    if (!CLUSTER_OPS.has(op)) { throw badRequest('Unknown operation'); }
-    if (!MultiesClusterDb.COLLECTIONS.has(collection)) { throw badRequest('Unknown collection'); }
-    if (id !== undefined && !ArkimeUtil.isString(id)) { throw badRequest('Bad id'); }
+  static async #clusterOp (op, request) {
+    MultiesAllow.checkCluster(op, request);
+    const { collection, id, query, body } = request;
     return MultiesClusterDb.answer(Db.multiesCollection(collection), op, id, query ?? {}, body);
   }
 

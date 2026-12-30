@@ -12,11 +12,13 @@ A dbPlugins backend runs with its module and a url for it:
 */
 import { test, describe, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 
 const cjsRequire = createRequire(import.meta.url);
 const ArkimeUtil = cjsRequire('../common/arkimeUtil.js');
@@ -42,7 +44,7 @@ async function until (check) {
 
 const backends = [
   { name: 'sqlite', url: `sqlite://${tmp}/unit.db` },
-  // A cluster db connection, the only kind SQLite puts the prefix on
+  // A cluster db connection, with the tables capture writes
   { name: 'sqlite cluster', url: `sqlite://${tmp}/unit.db`, prefix: `arkimedb_unit_${run}_`, cluster: true }
 ];
 if (process.env.ARKIME_TEST_ES_URL) { backends.push({ name: 'es', url: process.env.ARKIME_TEST_ES_URL, prefix: `arkimedb_unit_${run}_` }); }
@@ -1155,6 +1157,20 @@ describe('cont3xt db', () => {
     await Db.initialize({ url });
     assert.equal((await Db.getMatchingViews(undefined, undefined, true)).length, 1);
   });
+
+  test('sqlite finds its older views after a viewer put the users prefix on the table', async () => {
+    const Db = cjsRequire('../cont3xt/db.js');
+    const url = `sqlite://${tmp}/cont3xt-renamed.db`;
+    const old = ArkimeUtil.dbConnect(url);
+    await old.collection('views').put('cv1', { name: 'cont3xt view', creator: 'bob', integrations: [] });
+    await old.collection('views').put('vv1', { name: 'viewer view', user: 'sue', expression: 'ip == 1.2.3.4' });
+
+    const views = ArkimeUtil.dbConnect(url, { prefix: 'arkime_' }).collection('views');
+    assert.equal(await views.count(), 2);
+    await Db.initialize({ url });
+    assert.deepEqual((await Db.getMatchingViews(undefined, undefined, true)).map(v => v._id), ['cv1']);
+    assert.deepEqual((await views.find()).data.map(h => h.id), ['vv1']);
+  });
 });
 
 describe('ArkimeDb', () => {
@@ -1186,14 +1202,20 @@ describe('ArkimeDb', () => {
     assert.deepEqual(tables, ['meta', 'own_table', 'shared_table']);
   });
 
-  test('sqlite prefixes only a cluster db connection, its other prefixes share the handle', async () => {
+  test('sqlite prefixes every table, other prefixes share the handle', async () => {
     const url = `sqlite://${tmp}/clusterprefix.db`;
     const plain = ArkimeUtil.dbConnect(url, { prefix: 'p_' });
     const cluster = ArkimeUtil.dbConnect(url, { prefix: 'c_', cluster: true });
     assert.notEqual(plain, cluster);
     const other = cluster.withPrefix('d_');
     assert.equal(other.db, cluster.db);
-    assert.equal(plain.withPrefix('x_'), plain);
+    assert.equal(plain.prefix, 'p_');
+    assert.equal(plain.withPrefix('p_'), plain);
+    // one a cluster db can't have, which older versions took and ignored
+    const odd = plain.withPrefix('2024-x_');
+    assert.equal(odd.db, plain.db);
+    await odd.collection('users', { fields: { a: { type: 'long', indexed: true } } }).put('o', { a: 9 });
+    assert.equal((await odd.collection('users').find({ where: { a: 9 } })).data.length, 1);
     await plain.collection('users').put('u', { a: 1 });
     await cluster.collection('files').put('f', { b: 2 });
     await other.collection('files').put('g', { c: 3 });
@@ -1202,12 +1224,92 @@ describe('ArkimeDb', () => {
     assert.equal(await cluster.hasCollection('files'), true);
     assert.equal(await cluster.hasCollection('users'), false);
     const tables = plain.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map(r => r.name);
-    assert.deepEqual(tables, ['c_files', 'd_files', 'meta', 'users']);
+    assert.deepEqual(tables, ['2024-x_users', 'c_files', 'd_files', 'meta', 'p_users']);
+    assert.equal(await plain.collection('users').get('o'), null);
     await other.dropCollection('files');
     await other.close();
     assert.equal(cluster.db.open, true);
     assert.equal(await other.hasCollection('files'), false);
     assert.equal(await cluster.hasCollection('files'), true);
+  });
+
+  describe('sqlite tables older versions made without the prefix', () => {
+    const options = { version: true, fields: { role: { type: 'keyword', indexed: true } }, sqlite: { idColumn: 'userId' } };
+    const names = (db, type) => db.prepare('SELECT name FROM sqlite_master WHERE type = ? AND sql IS NOT NULL ORDER BY name').pluck().all(type);
+
+    // What a version before the prefix leaves: '' makes the same tables it did
+    const older = async (file) => {
+      const conn = ArkimeDb.connect(`sqlite://${file}`, {});
+      const users = conn.collection('users', options);
+      await users.put('bob', { role: 'admin' });
+      await users.setMeta({ version: 7 });
+      await conn.collection('users_other').setMeta({ version: 8 });
+      await conn.close();
+    };
+
+    test('are renamed with their docs, indexes and meta', async () => {
+      const file = `${tmp}/unprefixed.db`;
+      await older(file);
+      const conn = ArkimeDb.connect(`sqlite://${file}`, { prefix: 'arkime_' });
+      assert.equal(await conn.hasCollection('users', options), true);
+      const users = conn.collection('users', options);
+      assert.equal((await users.find({ where: { role: 'admin' } })).data[0].id, 'bob');
+      assert.equal(await users.getMeta('version'), 7);
+      assert.deepEqual(names(conn.db, 'table'), ['arkime_users', 'meta', 'users_other']);
+      assert.deepEqual(names(conn.db, 'index'), ['arkime_users_f_role']);
+      assert.deepEqual(conn.db.prepare('SELECT key FROM meta ORDER BY key').pluck().all(), ['arkime_users:version', 'users_other:version']);
+      await users.put('sue', { role: 'user' });
+      await conn.close();
+
+      // the next start finds it as it is
+      const next = ArkimeDb.connect(`sqlite://${file}`, { prefix: 'arkime_', basicAuth: 'next:start' });
+      assert.equal(await next.collection('users', options).count(), 2);
+      await next.close();
+    });
+
+    test('are left when there is one with the prefix, or no prefix', async () => {
+      const file = `${tmp}/unprefixed-both.db`;
+      await older(file);
+      const plain = ArkimeDb.connect(`sqlite://${file}`, { prefix: '' });
+      assert.equal(await plain.collection('users', options).count(), 1);
+      plain.db.exec('CREATE TABLE arkime_users (userId TEXT PRIMARY KEY, json TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1)');
+      const conn = plain.withPrefix('arkime_');
+      assert.equal(await conn.collection('users', options).count(), 0);
+      assert.equal(await plain.collection('users', options).count(), 1);
+      await plain.close();
+    });
+
+    test('are never taken for a cluster db', async () => {
+      const file = `${tmp}/unprefixed-cluster.db`;
+      await older(file);
+      const conn = ArkimeDb.connect(`sqlite://${file}`, { prefix: 'arkime_', cluster: true });
+      assert.equal(await conn.hasCollection('users'), false);
+      assert.equal(await conn.collection('users').count(), 0);
+      assert.ok(names(conn.db, 'table').includes('users'));
+      await conn.close();
+    });
+
+    test('are read as they are when readOnly', async () => {
+      const file = `${tmp}/unprefixed-ro.db`;
+      await older(file);
+      const conn = ArkimeDb.connect(`sqlite://${file}`, { prefix: 'arkime_', readOnly: true });
+      assert.equal(await conn.hasCollection('users', options), true);
+      assert.equal((await conn.collection('users', options).get('bob')).role, 'admin');
+      assert.equal(await conn.collection('users', options).getMeta('version'), 7);
+      assert.deepEqual(names(conn.db, 'table'), ['meta', 'users', 'users_other']);
+      await conn.close();
+    });
+
+    test('are renamed once by apps that start together', async () => {
+      const file = `${tmp}/unprefixed-race.db`;
+      await older(file);
+      const code = `const A = require(${JSON.stringify(cjsRequire.resolve('../common/arkimeDb.js'))});
+        const c = A.connect('sqlite://${file}', { prefix: 'arkime_' });
+        c.collection('users', ${JSON.stringify(options)}).count().then(async n => { console.log('count=' + n); await c.close(); });`;
+      const outs = await Promise.all(Array.from({ length: 6 }, () => promisify(execFile)(process.execPath, ['-e', code])));
+      for (const { stdout } of outs) { assert.match(stdout, /count=1\b/); }
+      assert.equal(outs.filter(({ stdout }) => /Renamed the users table/.test(stdout)).length, 1);
+    });
   });
 
   test('sqlite aggregate groups by the id and indexed fields', async () => {
@@ -1269,7 +1371,8 @@ describe('ArkimeDb', () => {
     assert.match(plan, /USING INDEX history_f_(userId|issuedAt)/);
 
     // a second open of the same table adds nothing
-    const again = ArkimeUtil.dbConnect(`sqlite://${tmp}/indexed.db`, { prefix: 'again' });
+    const again = ArkimeUtil.dbConnect(`sqlite://${tmp}/indexed.db`, { basicAuth: 'another:connection' });
+    assert.notEqual(again, conn);
     again.collection('history', { fields: { userId: { type: 'keyword', indexed: true }, issuedAt: { type: 'date', indexed: true } } });
     assert.equal(again.db.prepare('PRAGMA table_xinfo(history)').all().length, 4);
   });

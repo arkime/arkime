@@ -23,27 +23,34 @@ const TABLES_TIMES = 20;
 const STMT_CACHE = 200;
 
 // Each collection is a table of (id, json[, version]), sqlite.idColumn renames the id column
-// for older tables and sqlite.legacyMeta { key: oldMetaKey } moves their meta. Only a cluster db
-// connection puts the prefix in front of its table names, capture's db.sqlite.c writes the same tables,
-// the users and cont3xt tables never had one.
+// for older tables and sqlite.legacyMeta { key: oldMetaKey } moves their meta. The prefix starts every
+// table name, capture's db.sqlite.c writes the cluster ones. Before 7.0.0 only the cluster tables had it, the
+// others are renamed the first time they are used, see renameUnprefixed.
 // json fields are matched through json_each so arrays and scalars behave the same,
 // indexed fields are virtual generated columns with an index and compare directly.
 class SQLiteCollection extends ArkimeDb.Collection {
   #db;
   #searcher;
   #stmts = new Map();
-  #table;
+  #name; // the table's name
+  #table; // and quoted for SQL, a prefix can have a - or start with a digit
   #idCol;
   #indexed;
   #version;
 
   // readOnly makes and changes nothing, for reading a db another process owns: an older table keeps its layout,
-  // so only finds by id are sure to work
-  constructor (db, searcher, prefix, collName, options, readOnly) {
+  // so only finds by id are sure to work. unprefixed is for the tables older versions made without the prefix
+  constructor (db, searcher, prefix, collName, options, { readOnly, unprefixed }) {
     super(collName, options);
     this.#db = db;
     this.#searcher = searcher;
-    this.#table = ArkimeDb.checkField(options.sqlite?.table ?? `${prefix}${options.table ?? collName}`);
+    this.#name = tableName(prefix, collName, options);
+    if (unprefixed && prefix && !options.sqlite?.table) {
+      const old = tableName('', collName, options);
+      // One that can't be changed is read under the name it has
+      if (!readOnly) { renameUnprefixed(db, old, this.#name); } else if (!hasTable(db, this.#name) && hasTable(db, old)) { this.#name = old; }
+    }
+    this.#table = quoteName(this.#name);
     this.#idCol = ArkimeDb.checkField(options.sqlite?.idColumn ?? 'id');
     this.#indexed = new Map(ArkimeDb.indexedFields(options).map(f => [f, ArkimeDb.fieldColumn(f)]));
     this.#version = !!options.version;
@@ -64,14 +71,14 @@ class SQLiteCollection extends ArkimeDb.Collection {
           if (!/duplicate column/.test(err.message)) { throw err; }
         }
       }
-      db.exec(`CREATE INDEX IF NOT EXISTS ${this.#table}_${col} ON ${this.#table} (${col})`);
+      db.exec(`CREATE INDEX IF NOT EXISTS ${quoteName(`${this.#name}_${col}`)} ON ${this.#table} (${col})`);
     }
 
     // Older layouts kept meta under their own key names, move those under <table>:<key>
     for (const [key, legacyKey] of Object.entries(options.sqlite?.legacyMeta ?? {})) {
       const row = db.prepare('SELECT value FROM meta WHERE key = ?').get(legacyKey);
       if (!row) { continue; }
-      db.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)').run(`${this.#table}:${key}`, row.value);
+      db.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)').run(`${this.#name}:${key}`, row.value);
       db.prepare('DELETE FROM meta WHERE key = ?').run(legacyKey);
     }
   }
@@ -233,14 +240,14 @@ class SQLiteCollection extends ArkimeDb.Collection {
   }
 
   async getMeta (key) {
-    const row = this.#prepare('SELECT value FROM meta WHERE key = ?').get(`${this.#table}:${key}`);
+    const row = this.#prepare('SELECT value FROM meta WHERE key = ?').get(`${this.#name}:${key}`);
     return row ? JSON.parse(row.value) : undefined;
   }
 
   async setMeta (obj) {
     const stmt = this.#prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)');
     for (const [key, value] of Object.entries(obj)) {
-      stmt.run(`${this.#table}:${key}`, JSON.stringify(value));
+      stmt.run(`${this.#name}:${key}`, JSON.stringify(value));
     }
   }
 
@@ -375,6 +382,37 @@ class SQLiteCollection extends ArkimeDb.Collection {
   }
 }
 
+function quoteName (sqlName) {
+  return `"${sqlName.replace(/"/g, '""')}"`;
+}
+
+// The prefix can be what any ES index name can, only the rest has to be a plain name
+function tableName (prefix, collName, options) {
+  return options.sqlite?.table ?? `${prefix}${ArkimeDb.checkField(options.table ?? collName)}`;
+}
+
+function hasTable (db, table) {
+  return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
+}
+
+// Before 7.0.0 the users db's tables had no prefix. Rename one, with its meta, unless there is one
+// with the prefix already. immediate, every app that shares the file can start at once and only one of them does it.
+function renameUnprefixed (db, from, to) {
+  if (hasTable(db, to) || !hasTable(db, from)) { return; }
+  const renamed = db.transaction(() => {
+    if (hasTable(db, to) || !hasTable(db, from)) { return false; }
+    // An index keeps its name when its table is renamed, the collection makes them again with the new one
+    const indexes = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL").pluck().all(from);
+    for (const index of indexes) { db.exec(`DROP INDEX ${quoteName(index)}`); }
+    db.exec(`ALTER TABLE ${quoteName(from)} RENAME TO ${quoteName(to)}`);
+    if (hasTable(db, 'meta')) {
+      db.prepare('UPDATE OR REPLACE meta SET key = ? || substr(key, ?) WHERE substr(key, 1, ?) = ?').run(`${to}:`, from.length + 2, from.length + 1, `${from}:`);
+    }
+    return true;
+  }).immediate();
+  if (renamed) { console.log(`Renamed the ${from} table in ${db.name} to ${to}`); }
+}
+
 function sqlValue (v) {
   if (v === true) { return 1; }
   if (v === false) { return 0; }
@@ -481,13 +519,13 @@ class SQLiteConnection {
 
   /**
    * @param {string} url - sqlite:///path/to/file
-   * @param {object} options - db reuses an open better-sqlite3 handle, cluster prefixes the tables with prefix,
-   *   readOnly opens a file that must exist and makes no tables, columns or changes in it
+   * @param {object} options - db reuses an open better-sqlite3 handle, prefix starts every table name, cluster is for
+   *   the tables capture writes too, readOnly opens a file that must exist and makes no tables, columns or changes in it
    */
   constructor (url, options) {
     this.#readOnly = !!options.readOnly;
     this.#cluster = !!options.cluster;
-    this.#prefix = this.#cluster ? SQLiteConnection.#checkPrefix(options.prefix ?? '') : '';
+    this.#prefix = this.#cluster ? SQLiteConnection.#checkPrefix(options.prefix ?? '') : (options.prefix ?? '');
     this.#shared = !!options.db;
     this.db = options.db ?? ArkimeDb.createSQLiteDB(url, { readOnly: this.#readOnly });
     this.#searcher = options.searcher ?? new SQLiteSearcher(this.db, SQLiteConnection.addFunctions(this.db));
@@ -518,7 +556,7 @@ class SQLiteConnection {
     return limit;
   }
 
-  // The prefix starts every table name, which SQL doesn't let start with a digit
+  // capture writes the cluster tables without quoting their names, which SQL doesn't let start with a digit then
   static #checkPrefix (prefix) {
     if (!/^([A-Za-z_][A-Za-z0-9_]*)?$/.test(prefix)) {
       throw new Error(`dbPrefix '${prefix}' can only have letters, digits and _, and can't start with a digit, with a SQLite dbUrl`);
@@ -531,17 +569,18 @@ class SQLiteConnection {
     return ArkimeDb.SCHEMA_VERSION;
   }
 
-  // A cluster db with another prefix sharing the handle
+  get prefix () { return this.#prefix; }
+
+  // The db with another prefix sharing the handle
   withPrefix (prefix) {
-    if (!this.#cluster || prefix === this.#prefix) { return this; }
-    SQLiteConnection.#checkPrefix(prefix);
-    return new SQLiteConnection(undefined, { db: this.db, searcher: this.#searcher, cluster: true, prefix, readOnly: this.#readOnly });
+    if (prefix === this.#prefix) { return this; }
+    return new SQLiteConnection(undefined, { db: this.db, searcher: this.#searcher, cluster: this.#cluster, prefix, readOnly: this.#readOnly });
   }
 
   collection (collName, options = {}) {
     let coll = this.#collections.get(collName);
     if (!coll) {
-      coll = new SQLiteCollection(this.db, this.#searcher, this.#prefix, collName, options, this.#readOnly);
+      coll = new SQLiteCollection(this.db, this.#searcher, this.#prefix, collName, options, { readOnly: this.#readOnly, unprefixed: !this.#cluster });
       this.#collections.set(collName, coll);
     }
     return coll;
@@ -550,13 +589,13 @@ class SQLiteConnection {
   // A collection a newer version no longer uses
   async dropCollection (collName) {
     this.#collections.delete(collName);
-    this.db.exec(`DROP TABLE IF EXISTS ${ArkimeDb.checkField(this.#prefix + collName)}`);
+    this.db.exec(`DROP TABLE IF EXISTS ${quoteName(tableName(this.#prefix, collName, {}))}`);
   }
 
-  // Does the collection's table exist, without creating it
+  // Does the collection's table exist, without creating it. One still without its prefix does, collection finds it
   async hasCollection (collName, options = {}) {
-    const table = options.sqlite?.table ?? `${this.#prefix}${options.table ?? collName}`;
-    return !!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
+    return hasTable(this.db, tableName(this.#prefix, collName, options)) ||
+      (!this.#cluster && !options.sqlite?.table && hasTable(this.db, tableName('', collName, options)));
   }
 
   get dbName () { return 'SQLite'; }
