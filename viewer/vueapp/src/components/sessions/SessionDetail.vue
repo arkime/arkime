@@ -103,13 +103,18 @@ SPDX-License-Identifier: Apache-2.0
           @prev="detailFind.prev" />
       </session-actions>
 
-      <!-- push each tab's own controls to the right (Details' Columns/Actions
-           already right-justify via ms-auto inside SessionActions) -->
+      <!-- packets controls: the packet count first, like Shark's -->
+      <fieldset
+        v-if="activeTab === 'packets'"
+        class="toolbar-fieldset"
+        :disabled="hidePackets || loadingPackets || renderingPackets">
+        <packet-options
+          v-bind="packetOptionsProps"
+          v-on="packetOptionsHandlers" />
+      </fieldset>
       <div
-        v-if="activeTab !== 'details'"
+        v-if="activeTab === 'packets'"
         class="tb-spacer" />
-
-      <!-- packets controls -->
       <content-find
         v-if="activeTab === 'packets'"
         mode="bytes"
@@ -122,15 +127,6 @@ SPDX-License-Identifier: Apache-2.0
         @search="onPacketFind"
         @next="packetFind.next"
         @prev="packetFind.prev" />
-
-      <fieldset
-        v-if="activeTab === 'packets'"
-        class="toolbar-fieldset"
-        :disabled="hidePackets || loadingPackets || renderingPackets">
-        <packet-options
-          v-bind="packetOptionsProps"
-          v-on="packetOptionsHandlers" />
-      </fieldset>
 
       <!-- tshark controls -->
       <template v-else-if="activeTab === 'tshark' && hasTshark">
@@ -178,6 +174,7 @@ SPDX-License-Identifier: Apache-2.0
           </v-btn>
         </div>
 
+        <div class="tb-spacer" />
         <content-find
           v-if="tsharkPackets.length"
           ref="tsharkFindRef"
@@ -1735,7 +1732,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 0 12px;
+  padding: 0 8px;
   min-height: 30px;
   margin: 0 !important;
 }
@@ -1754,8 +1751,17 @@ onUnmounted(() => {
 .arkime-pcap-toolbar .content-find.find-centered {
   margin-inline-start: auto !important;
 }
-/* PacketOptions wrapping row sits right-justified after the spacer in the
-   shared bar (don't grow, so the spacer keeps it on the right). */
+/* the find box gives up width before the bar wraps, but wraps before it's too small to use */
+.arkime-pcap-toolbar .content-find:not(.find-centered) {
+  flex: 100 0 20rem;
+  max-width: 32rem;
+  min-width: 0;
+}
+.arkime-pcap-toolbar .content-find:not(.find-centered) .tshark-filter-input {
+  flex: 1 1 auto;
+  max-width: 22rem;
+  min-width: 9rem;
+}
 .arkime-pcap-toolbar .packet-options-row {
   flex: 0 1 auto;
   min-width: 0;

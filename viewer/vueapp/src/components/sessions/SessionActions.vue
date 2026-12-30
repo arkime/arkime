@@ -65,7 +65,7 @@ SPDX-License-Identifier: Apache-2.0
           <v-icon
             icon="mdi-download"
             class="me-1" />
-          {{ $t('sessions.downloadPCAP') }}
+          {{ $t('sessions.download') }}
           <v-icon
             icon="mdi-menu-down"
             class="ms-1" />
@@ -109,31 +109,46 @@ SPDX-License-Identifier: Apache-2.0
             {{ $t('sessions.downloadPCAPNG') }}
           </v-list-item>
         </template>
+        <v-divider />
+        <v-list-item
+          prepend-icon="mdi-arrow-up-circle"
+          :href="`${rawPath}?type=src`"
+          :download="`${actions.id}-src-raw`">
+          {{ $t('sessions.sourceRaw') }}
+        </v-list-item>
+        <v-list-item
+          prepend-icon="mdi-arrow-down-circle"
+          :href="`${rawPath}?type=dst`"
+          :download="`${actions.id}-dst-raw`">
+          {{ $t('sessions.destinationRaw') }}
+        </v-list-item>
       </v-list>
     </v-menu>
 
-    <v-btn
-      class="session-options-btn"
-      variant="text"
-      size="small"
-      :href="`${rawPath}?type=src`"
-      :download="`${actions.id}-src-raw`">
-      <v-icon
-        icon="mdi-arrow-up-circle"
-        class="me-1" />
-      {{ $t('sessions.sourceRaw') }}
-    </v-btn>
-    <v-btn
-      class="session-options-btn"
-      variant="text"
-      size="small"
-      :href="`${rawPath}?type=dst`"
-      :download="`${actions.id}-dst-raw`">
-      <v-icon
-        icon="mdi-arrow-down-circle"
-        class="me-1" />
-      {{ $t('sessions.destinationRaw') }}
-    </v-btn>
+    <template v-else>
+      <v-btn
+        class="session-options-btn"
+        variant="text"
+        size="small"
+        :href="`${rawPath}?type=src`"
+        :download="`${actions.id}-src-raw`">
+        <v-icon
+          icon="mdi-arrow-up-circle"
+          class="me-1" />
+        {{ $t('sessions.sourceRaw') }}
+      </v-btn>
+      <v-btn
+        class="session-options-btn"
+        variant="text"
+        size="small"
+        :href="`${rawPath}?type=dst`"
+        :download="`${actions.id}-dst-raw`">
+        <v-icon
+          icon="mdi-arrow-down-circle"
+          class="me-1" />
+        {{ $t('sessions.destinationRaw') }}
+      </v-btn>
+    </template>
   </template>
 
   <!-- slot sits between the left action buttons and the right-justified
