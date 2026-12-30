@@ -1311,6 +1311,22 @@ describe('ArkimeDb', () => {
       await conn.close();
     });
 
+    test('of another prefix are warned about, even by a script that closes the db at once', async () => {
+      const file = `${tmp}/unprefixed-warn.db`;
+      await older(file);
+      const ini = `${tmp}/unprefixed-warn.ini`;
+      fs.writeFileSync(ini, '[default]\n');
+      const common = (lib) => `require(${JSON.stringify(cjsRequire.resolve(`../common/${lib}.js`))})`;
+      const code = `const User = ${common('user')};
+        ${common('arkimeConfig')}.initialize({ defaultConfigFile: ${JSON.stringify(ini)}, defaultSections: 'default' }).then(() => {
+          User.initialize({ url: 'sqlite://${file}', prefix: process.argv[1], noUsersCheck: true });
+          User.close();
+        });`;
+      const start = async (prefix) => (await promisify(execFile)(process.execPath, ['-e', code, prefix])).stdout;
+      assert.doesNotMatch(await start('arkime'), /WARNING/);
+      assert.match(await start('other'), /WARNING - There are no users with the prefix 'other_' .* there are in arkime_users\./);
+    });
+
     test('are never taken for a cluster db', async () => {
       const file = `${tmp}/unprefixed-cluster.db`;
       await older(file);
