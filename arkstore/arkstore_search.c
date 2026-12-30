@@ -3382,13 +3382,20 @@ LOCAL uint64_t metric_cardinality(Ctx *ctx, const char *field, Bits *parent0)
 // and the segments merge without sorting any values. A full segment uses its column's doc counts, a bucket with few
 // rows sorts its own codes instead of counting into an array as big as the dictionary.
 typedef struct {
-    double   v;
-    uint64_t n;
-} VCnt;
-typedef struct {
-    VCnt  *e;
-    size_t len, pos;
+    double   *v;            // in order, each once
+    uint32_t *n;
+    size_t    len, pos, room;
 } VRun;
+LOCAL void vrun_add(VRun *r, double v, uint32_t n)
+{
+    if (r->len == r->room) {
+        r->room = r->room ? r->room * 2 : 16;
+        r->v = realloc(r->v, sizeof(double) * r->room);
+        r->n = realloc(r->n, sizeof(uint32_t) * r->room);
+    }
+    r->v[r->len] = v;
+    r->n[r->len++] = n;
+}
 LOCAL int u32_cmp(const void *a, const void *b)
 {
     uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b;
@@ -3398,8 +3405,8 @@ LOCAL void vrun_sift(VRun **h, int n, int i)
 {
     for (;;) {
         int l = 2 * i + 1, r = l + 1, w = i;
-        if (l < n && h[l]->e[h[l]->pos].v < h[w]->e[h[w]->pos].v) w = l;
-        if (r < n && h[r]->e[h[r]->pos].v < h[w]->e[h[w]->pos].v) w = r;
+        if (l < n && h[l]->v[h[l]->pos] < h[w]->v[h[w]->pos]) w = l;
+        if (r < n && h[r]->v[h[r]->pos] < h[w]->v[h[w]->pos]) w = r;
         if (w == i) return;
         VRun *t = h[i];
         h[i] = h[w];
@@ -3440,6 +3447,116 @@ LOCAL void pct_key(CBuf *out, const char *sep, double p)
     }
     cb_printf(out, "%s\"%s\":", sep, buf);
 }
+// Adds the values of a loaded number column in some rows to run, those in bits or the nrows of rr. How many there are
+LOCAL uint64_t pct_counts(Seg *s, Col *c, Bits bits, const uint32_t *rr, uint64_t nrows, VRun *run)
+{
+    const int multi = (c->flags & CF_MULTI) != 0;
+    uint64_t total = 0;
+    if (!nrows) return 0;
+    const uint32_t *dc = !multi && nrows == s->rows ? col_doc_counts(s, c) : NULL;
+    uint32_t *counts = NULL;
+    if (!dc && nrows * 8 >= c->ndict) {
+        counts = calloc(c->ndict, sizeof(uint32_t));
+        if (rr) for (uint64_t i = 0; i < nrows; i++) pct_row(c, multi, rr[i], counts, NULL);
+        else FOR_BITS(bits, s->rows, r) pct_row(c, multi, r, counts, NULL);
+        dc = counts;
+    }
+    if (dc) {
+        if (!run->room) {
+            run->room = multi ? c->ndict : MIN(c->ndict, nrows);
+            run->v = malloc(sizeof(double) * run->room);
+            run->n = malloc(sizeof(uint32_t) * run->room);
+        }
+        for (uint32_t code = 0; code < c->ndict; code++) {
+            if (!dc[code]) continue;
+            vrun_add(run, c->type == T_DBL ? c->dd[code] : (double)c->di[code], dc[code]);
+            total += dc[code];
+        }
+        free(counts);
+        return total;
+    }
+    // few rows: their codes sorted, equal codes one entry
+    GArray *codes = g_array_new(FALSE, FALSE, sizeof(uint32_t));
+    if (rr) for (uint64_t i = 0; i < nrows; i++) pct_row(c, multi, rr[i], NULL, codes);
+    else FOR_BITS(bits, s->rows, r) pct_row(c, multi, r, NULL, codes);
+    qsort(codes->data, codes->len, sizeof(uint32_t), u32_cmp);
+    for (guint i = 0, e; i < codes->len; i = e) {
+        const uint32_t code = g_array_index(codes, uint32_t, i);
+        for (e = i + 1; e < codes->len && g_array_index(codes, uint32_t, e) == code;) e++;
+        vrun_add(run, c->type == T_DBL ? c->dd[code] : (double)c->di[code], e - i);
+    }
+    total = codes->len;
+    g_array_free(codes, TRUE);
+    return total;
+}
+// Adds the values of n codes, which are changed, to run. counts and seen have room for every code, are zero and left so
+LOCAL void pct_codes(const Col *c, uint32_t *codes, size_t n, uint32_t *counts, uint64_t *seen, VRun *run)
+{
+    if (n * 256 < c->ndict) {
+        qsort(codes, n, sizeof(uint32_t), u32_cmp);
+        for (size_t i = 0, e; i < n; i = e) {
+            for (e = i + 1; e < n && codes[e] == codes[i];) e++;
+            vrun_add(run, c->type == T_DBL ? c->dd[codes[i]] : (double)c->di[codes[i]], e - i);
+        }
+        return;
+    }
+    for (size_t i = 0; i < n; i++) {
+        counts[codes[i]]++;
+        seen[codes[i] >> 6] |= 1ULL << (codes[i] & 63);
+    }
+    for (uint32_t w = 0; w < nwords(c->ndict); w++) {
+        for (uint64_t bits = seen[w]; bits; bits &= bits - 1) {
+            const uint32_t code = w * 64 + __builtin_ctzll(bits);
+            vrun_add(run, c->type == T_DBL ? c->dd[code] : (double)c->di[code], counts[code]);
+            counts[code] = 0;
+        }
+        seen[w] = 0;
+    }
+}
+// The answer from the runs, none empty, with total values: {"values":{"95.0":v,...}} as OpenSearch/Elasticsearch, nearest
+// rank, null with no values
+LOCAL void pct_write(const CJ *spec, VRun **heap, int hn, uint64_t total, CBuf *out)
+{
+    const CJ *pc = cj_get(spec, "percents");
+    int np = 0;
+    for (const CJ *v = pc && pc->type == CJ_ARR ? pc->child : NULL; v; v = v->next) np++;
+    uint64_t *want = malloc(sizeof(uint64_t) * (np ? np : 1));
+    double *got = malloc(sizeof(double) * (np ? np : 1));
+    int k = 0;
+    for (const CJ *v = pc && pc->type == CJ_ARR ? pc->child : NULL; v; v = v->next, k++) {
+        long idx = (long)ceil(cj_num(v, 50) / 100.0 * total) - 1;
+        if (idx < 0) idx = 0;
+        if (total && idx >= (long)total) idx = total - 1;
+        want[k] = idx;
+        got[k] = 0;
+    }
+    for (int i = hn / 2 - 1; i >= 0; i--) vrun_sift(heap, hn, i);
+    uint64_t cum = 0;
+    int left = np;
+    while (hn > 0 && left > 0) {
+        VRun *r = heap[0];
+        const uint32_t n = r->n[r->pos];
+        // the values with ranks cum .. cum + n - 1
+        for (int i = 0; i < np; i++)
+            if (want[i] >= cum && want[i] < cum + n) {
+                got[i] = r->v[r->pos];
+                left--;
+            }
+        cum += n;
+        if (++r->pos >= r->len) heap[0] = heap[--hn];
+        vrun_sift(heap, hn, 0);
+    }
+    cb_puts(out, "{\"values\":{");
+    k = 0;
+    for (const CJ *v = pc && pc->type == CJ_ARR ? pc->child : NULL; v; v = v->next, k++) {
+        pct_key(out, k ? "," : "", cj_num(v, 50));
+        if (!total) cb_puts(out, "null");
+        else cb_dbl(out, got[k]);
+    }
+    cb_puts(out, "}}");
+    free(want);
+    free(got);
+}
 /******************************************************************************/
 typedef struct {
     Ctx        *ctx;
@@ -3458,50 +3575,7 @@ LOCAL void pct_seg(void *arg, int si)
     GArray *ra = w->rows ? (si < w->nr ? w->rows[si] : NULL) : NULL;
     if (!c || (w->rows ? !ra : !w->parent[si]) || !c->ndict || !seg_load_col(sg, c) || !seg_load_dict(sg, c)) return;
     Bits bits = w->rows ? NULL : w->parent[si];
-    int multi = (c->flags & CF_MULTI) != 0;
-    uint64_t nrows = ra ? ra->len : bits_count(bits, sg->rows), total = 0;
-    if (!nrows) return;
-    const uint32_t *rr = ra ? (const uint32_t *)ra->data : NULL;
-    VRun *run = &w->runs[si];
-    const uint32_t *dc = !multi && nrows == sg->rows ? col_doc_counts(sg, c) : NULL;
-    uint32_t *counts = NULL;
-    if (!dc && nrows * 8 >= c->ndict) {
-        counts = calloc(c->ndict, sizeof(uint32_t));
-        if (rr) for (uint64_t i = 0; i < nrows; i++) pct_row(c, multi, rr[i], counts, NULL);
-        else FOR_BITS(bits, sg->rows, r) pct_row(c, multi, r, counts, NULL);
-        dc = counts;
-    }
-    if (dc) {
-        run->e = malloc(sizeof(VCnt) * c->ndict);
-        for (uint32_t code = 0; code < c->ndict; code++) {
-            if (!dc[code]) continue;
-            run->e[run->len].v = c->type == T_DBL ? c->dd[code] : (double)c->di[code];
-            run->e[run->len].n = dc[code];
-            total += dc[code];
-            run->len++;
-        }
-        free(counts);
-        w->total[si] = total;
-        return;
-    }
-    // few rows: their codes sorted, equal codes one entry
-    GArray *codes = g_array_new(FALSE, FALSE, sizeof(uint32_t));
-    if (rr) for (uint64_t i = 0; i < nrows; i++) pct_row(c, multi, rr[i], NULL, codes);
-    else FOR_BITS(bits, sg->rows, r) pct_row(c, multi, r, NULL, codes);
-    qsort(codes->data, codes->len, sizeof(uint32_t), u32_cmp);
-    run->e = malloc(sizeof(VCnt) * (codes->len ? codes->len : 1));
-    for (guint i = 0; i < codes->len; i++) {
-        uint32_t code = g_array_index(codes, uint32_t, i);
-        if (i && code == g_array_index(codes, uint32_t, i - 1)) {
-            run->e[run->len - 1].n++;
-        } else {
-            run->e[run->len].v = c->type == T_DBL ? c->dd[code] : (double)c->di[code];
-            run->e[run->len].n = 1;
-            run->len++;
-        }
-    }
-    w->total[si] = codes->len;
-    g_array_free(codes, TRUE);
+    w->total[si] = pct_counts(sg, c, bits, ra ? (const uint32_t *)ra->data : NULL, ra ? ra->len : bits_count(bits, sg->rows), &w->runs[si]);
 }
 #define PAR_ROWS 500000     // rows that are worth several threads
 // The rows are each segment's bits in parent, or its list in rows when rows is given. 0 when a column isn't a number
@@ -3522,55 +3596,16 @@ LOCAL int metric_percentiles(Ctx *ctx, const char *field, const CJ *spec, Bits *
     else for (int si = 0; field && si < ctx->nsr; si++) pct_seg(&w, si);
     for (int si = 0; si < ctx->nsr; si++) total += totals[si];
     free(totals);
-
-    // as OpenSearch/Elasticsearch answer: {"values":{"95.0":v,...}}, nearest rank, null with no values
-    const CJ *pc = cj_get(spec, "percents");
-    int np = 0;
-    for (const CJ *v = pc && pc->type == CJ_ARR ? pc->child : NULL; v; v = v->next) np++;
-    uint64_t *want = malloc(sizeof(uint64_t) * (np ? np : 1));
-    double *got = malloc(sizeof(double) * (np ? np : 1));
-    int k = 0;
-    for (const CJ *v = pc && pc->type == CJ_ARR ? pc->child : NULL; v; v = v->next, k++) {
-        long idx = (long)ceil(cj_num(v, 50) / 100.0 * total) - 1;
-        if (idx < 0) idx = 0;
-        if (total && idx >= (long)total) idx = total - 1;
-        want[k] = idx;
-        got[k] = 0;
+    VRun **heap = malloc(sizeof(VRun *) * (ctx->nsr ? ctx->nsr : 1));
+    int hn = 0;
+    for (int si = 0; si < ctx->nsr; si++)
+        if (runs[si].len) heap[hn++] = &runs[si];
+    pct_write(spec, heap, hn, total, out);
+    free(heap);
+    for (int si = 0; si < ctx->nsr; si++) {
+        free(runs[si].v);
+        free(runs[si].n);
     }
-    if (total) {
-        VRun **heap = malloc(sizeof(VRun *) * (ctx->nsr ? ctx->nsr : 1));
-        int hn = 0;
-        for (int si = 0; si < ctx->nsr; si++)
-            if (runs[si].len) heap[hn++] = &runs[si];
-        for (int i = hn / 2 - 1; i >= 0; i--) vrun_sift(heap, hn, i);
-        uint64_t cum = 0;
-        int left = np;
-        while (hn > 0 && left > 0) {
-            VRun *r = heap[0];
-            VCnt *e = &r->e[r->pos];
-            // the values with ranks cum .. cum + n - 1
-            for (int i = 0; i < np; i++)
-                if (want[i] >= cum && want[i] < cum + e->n) {
-                    got[i] = e->v;
-                    left--;
-                }
-            cum += e->n;
-            if (++r->pos >= r->len) heap[0] = heap[--hn];
-            vrun_sift(heap, hn, 0);
-        }
-        free(heap);
-    }
-    cb_puts(out, "{\"values\":{");
-    k = 0;
-    for (const CJ *v = pc && pc->type == CJ_ARR ? pc->child : NULL; v; v = v->next, k++) {
-        pct_key(out, k ? "," : "", cj_num(v, 50));
-        if (!total) cb_puts(out, "null");
-        else cb_dbl(out, got[k]);
-    }
-    cb_puts(out, "}}");
-    free(want);
-    free(got);
-    for (int si = 0; si < ctx->nsr; si++) free(runs[si].e);
     free(runs);
     return 1;
 }
@@ -4136,6 +4171,11 @@ typedef struct {
     const char *mf[SSUBS_MAX];
     Col        *mc[SSUBS_MAX];  // the segment's columns, ssubs_cols sets them
 } SSubs;
+LOCAL int sm_op(const char *op)
+{
+    return strcmp(op, "sum") == 0 ? SM_SUM : strcmp(op, "min") == 0 ? SM_MIN : strcmp(op, "max") == 0 ? SM_MAX :
+           strcmp(op, "avg") == 0 ? SM_AVG : strcmp(op, "value_count") == 0 ? SM_COUNT : -1;
+}
 // 1 when every sub agg is a simple metric of a field
 LOCAL int ssubs_ops(const CJ *subs, SSubs *ss)
 {
@@ -4145,8 +4185,7 @@ LOCAL int ssubs_ops(const CJ *subs, SSubs *ss)
     for (const CJ *a = subs->child; a; a = a->next) {
         const char *op = metric_op(a);
         if (!op || ss->nm >= SSUBS_MAX || a->len != 1) return 0;
-        int k = strcmp(op, "sum") == 0 ? SM_SUM : strcmp(op, "min") == 0 ? SM_MIN : strcmp(op, "max") == 0 ? SM_MAX :
-                strcmp(op, "avg") == 0 ? SM_AVG : strcmp(op, "value_count") == 0 ? SM_COUNT : -1;
+        int k = sm_op(op);
         if (k < 0) return 0;
         ss->ops[ss->nm] = k;
         ss->mf[ss->nm] = cj_str(cj_get(cj_get(a, op), "field"), NULL);
@@ -4206,24 +4245,27 @@ LOCAL void bucket_hit(const SSubs *ss, Bucket *b, int nsr, int si, uint32_t r)
     if (ss) ssubs_bucket_add(ss, b, si, r);
     else bucket_row(b, nsr, si, r);
 }
+LOCAL void sub_json(const CJ *a, int op, const SubAcc *x, CBuf *o)
+{
+    cb_str(o, a->key, a->keyLen);
+    cb_puts(o, ":{\"value\":");
+    switch (op) {
+    case SM_SUM: cb_dbl(o, x->sum); break;
+    case SM_COUNT: cb_int(o, x->cnt); break;
+    case SM_MIN: if (x->cnt) cb_dbl(o, x->min); else cb_puts(o, "null"); break;
+    case SM_MAX: if (x->cnt) cb_dbl(o, x->max); else cb_puts(o, "null"); break;
+    case SM_AVG: if (x->cnt) cb_dbl(o, x->sum / x->cnt); else cb_puts(o, "null"); break;
+    }
+    cb_putc(o, '}');
+}
 // The sub aggs' members, as run_aggs would write them, a is NULL for none
 LOCAL void ssubs_json(const SSubs *ss, const SubAcc *acc, CBuf *o)
 {
     int m = 0;
     for (const CJ *a = ss->subs->child; a; a = a->next, m++) {
         SubAcc z = {0};
-        const SubAcc *x = acc ? &acc[m] : &z;
         if (m) cb_putc(o, ',');
-        cb_str(o, a->key, a->keyLen);
-        cb_puts(o, ":{\"value\":");
-        switch (ss->ops[m]) {
-        case SM_SUM: cb_dbl(o, x->sum); break;
-        case SM_COUNT: cb_int(o, x->cnt); break;
-        case SM_MIN: if (x->cnt) cb_dbl(o, x->min); else cb_puts(o, "null"); break;
-        case SM_MAX: if (x->cnt) cb_dbl(o, x->max); else cb_puts(o, "null"); break;
-        case SM_AVG: if (x->cnt) cb_dbl(o, x->sum / x->cnt); else cb_puts(o, "null"); break;
-        }
-        cb_putc(o, '}');
+        sub_json(a, ss->ops[m], acc ? &acc[m] : &z, o);
     }
 }
 /******************************************************************************/
@@ -8067,10 +8109,12 @@ LOCAL void ctx_admit_done(size_t est)
 // A terms with a terms under it is answered from the top down: its values as above, then for each of the ones shown the
 // values under it, which are parts too, a segment's of one value each. So a list that changes a little only works out the
 // values new to it.
+// A percentile keeps how many sessions have each value of its field: under a terms like the terms above, and in a histogram
+// for every bucket, all of them are shown.
 // Other aggregations, and those on fields the viewer changed, other than as the terms key, are left to run_aggs.
 /******************************************************************************/
 #define OLD_MS 86400000LL
-enum { PART_COUNT, PART_TERMS, PART_HIST, PART_METRIC, PART_CARD };
+enum { PART_COUNT, PART_TERMS, PART_HIST, PART_METRIC, PART_CARD, PART_PCT };
 typedef struct {
     char      *key;
     GList     *link;
@@ -8080,18 +8124,21 @@ typedef struct {
     uint32_t   n;
     uint8_t   *keys;       // terms: n of key_put's. One value may be in a segment's part twice, they are added up like
     size_t     keysLen;    //   two segments' are; in a roll-up each is there once
-    int64_t   *ks;         // hist: each bucket's key. cardinality: the values' hashes, sorted
-    uint32_t  *counts;
-    double    *vals;       // n * the plan's stride of metric values
+    int64_t   *ks;         // hist: each bucket's key. cardinality: the values' hashes, sorted. percentiles: in a hist, the
+    uint32_t  *counts;     //   bucket each value is in
+    double    *vals;       // n * the plan's stride of metric values. percentiles: the values, in order in their bucket
     size_t     nvals;
     MetricAcc  acc;        // metric
     uint64_t   rows;       // count: the rows that match. a cut roll-up: the sessions of the values left out, added up
     int        cut;        // a roll-up with only the top values, see part_cut
     double     bound;      // the highest place in the order of the ones left out
+    int        low;        // in partLow, a search with percentiles is the only one that used it
+    int64_t    used;       // when it last was, monotonic. 0 when it's the next to be dropped
 } Part;
 static pthread_mutex_t partLock = PTHREAD_MUTEX_INITIALIZER;
 static GHashTable     *partTable;
 static GQueue          partLru = G_QUEUE_INIT;    // newest first
+static GQueue          partLow = G_QUEUE_INIT;    // the same for the low ones
 static size_t          partBytes;
 static size_t          partMax = 256 * 1024 * 1024;
 static CacheCounts     partCounts;
@@ -8122,20 +8169,33 @@ LOCAL void part_unref(Part *p)
 LOCAL void part_drop(Part *p)
 {
     g_hash_table_remove(partTable, p->key);
-    g_queue_delete_link(&partLru, p->link);
+    g_queue_delete_link(p->low ? &partLow : &partLru, p->link);
     p->link = NULL;
     partBytes -= p->bytes;
     part_unref_locked(p);
 }
+// Percentiles keep a lot, so they don't push out what other searches still use: for them only what has been idle this long
+// is dropped, and each other's
+#define PART_IDLE_US (600 * 1000000LL)
+// The next to drop for a part, NULL when there's none
+LOCAL Part *part_oldest(int low)
+{
+    Part *l = partLow.tail ? partLow.tail->data : NULL, *p = partLru.tail ? partLru.tail->data : NULL;
+    const int64_t idle = g_get_monotonic_time() - PART_IDLE_US;
+    if (p && p->used < idle && (!l || p->used <= l->used)) return p;
+    return l || low ? l : p;
+}
 // A ref to the kept one, or NULL
-LOCAL Part *part_get(Ctx *ctx, const char *key)
+LOCAL Part *part_get(Ctx *ctx, const char *key, int low)
 {
     pthread_mutex_lock(&partLock);
     Part *p = partTable ? g_hash_table_lookup(partTable, key) : NULL;
     if (p) {
         p->refs++;
-        g_queue_unlink(&partLru, p->link);
-        g_queue_push_head_link(&partLru, p->link);
+        p->used = g_get_monotonic_time();
+        g_queue_unlink(p->low ? &partLow : &partLru, p->link);
+        p->low &= low;
+        g_queue_push_head_link(p->low ? &partLow : &partLru, p->link);
     }
     pthread_mutex_unlock(&partLock);
     if (p) ctx->partHits++;
@@ -8147,8 +8207,10 @@ LOCAL void part_last(Part *p)
 {
     pthread_mutex_lock(&partLock);
     if (p->link) {
-        g_queue_unlink(&partLru, p->link);
-        g_queue_push_tail_link(&partLru, p->link);
+        GQueue *q = p->low ? &partLow : &partLru;
+        p->used = 0;
+        g_queue_unlink(q, p->link);
+        g_queue_push_tail_link(q, p->link);
     }
     pthread_mutex_unlock(&partLock);
 }
@@ -8164,7 +8226,7 @@ LOCAL size_t part_bytes(const Part *p)
 }
 // Keeps p, the caller's ref stays its own. Takes key. kept, when given, is what its aggregation has put already: with
 // millions of values a segment its parts would push out every other search's, and each other before they're used again
-LOCAL void part_put(Part *p, char *key, size_t *kept)
+LOCAL void part_put(Part *p, char *key, size_t *kept, int low)
 {
     // and what malloc and the table add, most are small
     p->bytes = sizeof(Part) + strlen(key) + 160 + part_bytes(p);
@@ -8176,23 +8238,33 @@ LOCAL void part_put(Part *p, char *key, size_t *kept)
         free(key);
         return;
     }
+    Part *old;
+    while (partBytes + p->bytes > partMax && (old = part_oldest(low))) {
+        part_drop(old);
+        partCounts.evictions++;
+    }
+    if (partBytes + p->bytes > partMax) {
+        pthread_mutex_unlock(&partLock);
+        free(key);
+        return;
+    }
     if (kept) *kept += p->bytes;
     p->key = key;
     p->refs++;
-    g_queue_push_head(&partLru, p);
-    p->link = partLru.head;
+    p->low = low;
+    p->used = g_get_monotonic_time();
+    GQueue *q = low ? &partLow : &partLru;
+    g_queue_push_head(q, p);
+    p->link = q->head;
     g_hash_table_insert(partTable, p->key, p);
     partBytes += p->bytes;
-    while (partBytes > partMax && partLru.tail) {
-        part_drop(partLru.tail->data);
-        partCounts.evictions++;
-    }
     pthread_mutex_unlock(&partLock);
 }
 LOCAL void part_clear()
 {
     pthread_mutex_lock(&partLock);
     while (partLru.tail) part_drop(partLru.tail->data);
+    while (partLow.tail) part_drop(partLow.tail->data);
     pthread_mutex_unlock(&partLock);
 }
 // The most bytes the segment cache keeps, 0 turns it off. Also empties it, a new field type changes the answers.
@@ -8283,13 +8355,16 @@ LOCAL void key_out(const uint8_t *p, size_t len, int special, CBuf *kb, TVal *v)
 }
 /******************************************************************************/
 // One aggregation the segment cache can answer, or the count of the matching sessions
+#define NEST_AGGS 8
 typedef struct {
     const CJ   *agg;
     int         kind;
     char       *key;        // what a part depends on besides the segment and query
-    const char *fields[2];  // terms and cardinality: the field, both ips, or an ip and its port
+    const char *fields[2];  // terms and cardinality: the field, both ips, or an ip and its port. percentiles in a hist: the
+                            //   hist's, and the percentiles'
     int         special;
     const char *mop;        // metric
+    int         low;        // it's a percentiles or has some under it, see part_oldest
     int         end;        // -1 a min, 1 a max
     const CJ   *spec;
     int64_t     iv, off;    // hist
@@ -8306,10 +8381,13 @@ typedef struct {
     Part       *roll;       // the old segments' added up
     char       *rollKey;
     char       *cutKey;     // a cut roll-up's, which is for one order. NULL when it can't be one
-    const CJ   *nest;       // the terms under it
-    GPtrArray  *top;        // with one, its buckets once they're known, and the sessions of the values left out
+    const CJ   *nest[NEST_AGGS];    // the terms and percentiles under it, a hist has only percentiles
+    int         nnest;
+    CJ         *of[NEST_AGGS];      // the metrics of a percentiles' field, worked out from its values
+    int         histAt;     // a hist: the plan's a[] with its first percentiles. those: the one with the hist
+    GPtrArray  *top;        // a terms with some: its buckets once they're known, and the sessions of the values left out
     int64_t     other;
-    PartPlan   *under;      // nest for each of them, from its a[underAt]
+    PartPlan   *under[NEST_AGGS];   // each nest for each of them, from its a[underAt]
     int         underAt;
     char       *path;       // under others: their fields and values, part of the key
 } PartAgg;
@@ -8332,6 +8410,7 @@ struct PartPlan {
     int         nsr;
     PartQuery  **q;          // each segment's
     GHashTable *qs;         // how its ranges settled -> PartQuery
+    char      **segKey;     // each segment's end of its parts' keys, NULL when nothing can match
     uint8_t    *old;        // in the roll-up
     int         nold;
     uint8_t    *need;       // a segment's rows are needed
@@ -8368,37 +8447,89 @@ LOCAL int plan_nest_ok(Ctx *ctx, const char *field)
     return !plan_ov(ctx, field);
 }
 #define NEST_MAX 1024       // values with others under them, each has a part in every segment
-// Takes the terms out of a terms' sub aggregations, what's left goes to *subs. 0 when it's not one that can be nested
+#define PCT_HIST_ROWS 4096  // sessions the buckets of a histogram with percentiles have on average, or more
+#define PCT_HIST_FEW 250000 // or this many in all, with which either is quick
+// An order's keys, 1 when one is a's or a value of it
+LOCAL int order_has(const CJ *order, const CJ *a)
+{
+    if (!order) return 0;
+    for (const CJ *o = order->type == CJ_ARR || order->type == CJ_OBJ ? order->child : NULL; o; o = o->next) {
+        if (order->type == CJ_ARR) {
+            if (order_has(o, a)) return 1;
+        } else if (o->keyLen >= a->keyLen && memcmp(o->key, a->key, a->keyLen) == 0) return 1;
+    }
+    return 0;
+}
+LOCAL CJ *sub_list(Ctx *ctx)
+{
+    CJ *l = arena_alloc(&ctx->a, sizeof(CJ));
+    memset(l, 0, sizeof(CJ));
+    l->type = CJ_OBJ;
+    return l;
+}
+LOCAL void sub_add(Ctx *ctx, CJ *l, const CJ *a)
+{
+    CJ *copy = arena_alloc(&ctx->a, sizeof(CJ)), **tail = &l->child;
+    *copy = *a;
+    copy->next = NULL;
+    while (*tail) tail = &(*tail)->next;
+    *tail = copy;
+    l->len++;
+}
+// Takes the terms and percentiles out of a terms' sub aggregations, and the percentiles out of a histogram's, what's left
+// goes to *subs. 0 when there's one that can't be under it
 LOCAL int plan_nest(Ctx *ctx, PartAgg *d, const CJ *spec, const CJ **subs, int64_t room)
 {
-    CJ *metrics = arena_alloc(&ctx->a, sizeof(CJ)), **tail = &metrics->child;
-    memset(metrics, 0, sizeof(CJ));
-    metrics->type = CJ_OBJ;
+    CJ *metrics = sub_list(ctx);
+    const int terms = d->kind == PART_TERMS;
     for (const CJ *a = (*subs)->child; a; a = a->next) {
-        if (a->type == CJ_OBJ && cj_get(a, "terms")) {
-            if (d->nest) return 0;
-            d->nest = a;
+        const char *op = metric_op(a);
+        if (a->type == CJ_OBJ && ((terms && cj_get(a, "terms")) || (op && a->len == 1 && strcmp(op, "percentiles") == 0))) {
+            if (d->nnest == NEST_AGGS) return 0;
+            d->nest[d->nnest++] = a;
+        }
+    }
+    if (!d->nnest) return 1;
+    for (const CJ *a = (*subs)->child; a; a = a->next) {
+        const char *op = metric_op(a);
+        int k = 0;
+        while (k < d->nnest && d->nest[k] != a) k++;
+        if (k < d->nnest) continue;
+        const char *f = op && a->len == 1 && sm_op(op) >= 0 ? cj_str(cj_get(cj_get(a, op), "field"), NULL) : NULL;
+        for (k = 0; f && k < d->nnest; k++)
+            if (strcmp(f, cj_str(cj_get(cj_get(d->nest[k], "percentiles"), "field"), "")) == 0) break;
+        if (!f || k == d->nnest || order_has(cj_get(spec, "order"), a)) {
+            sub_add(ctx, metrics, a);
             continue;
         }
-        CJ *copy = arena_alloc(&ctx->a, sizeof(CJ));
-        *copy = *a;
-        copy->next = NULL;
-        *tail = copy;
-        tail = &copy->next;
-        metrics->len++;
-    }
-    if (!d->nest) return 1;
-    const int64_t size = cj_int(cj_get(spec, "size"), 10);
-    if (d->special != SPECIAL_NONE || size > room || !plan_nest_ok(ctx, d->fields[0])) return 0;
-    PartAgg in = {0};
-    const int ok = plan_agg(ctx, d->nest, &in, size > 1 ? room / size : room);
-    const int fits = ok && in.kind == PART_TERMS && in.special == SPECIAL_NONE && plan_nest_ok(ctx, in.fields[0]);
-    if (ok) {
-        free(in.key);
-        term_filter_free(&in.tf);
+        if (!d->of[k]) d->of[k] = sub_list(ctx);
+        sub_add(ctx, d->of[k], a);
     }
     *subs = metrics;
-    return fits;
+    const int64_t size = cj_int(cj_get(spec, "size"), 10);
+    if (terms && (d->special != SPECIAL_NONE || size > room || !plan_nest_ok(ctx, d->fields[0]))) return 0;
+    if (!terms && !d->packetRange && !plan_col_ok(ctx, d->fields[0], T_INT)) return 0;
+    if (!terms) {
+        // in small ones most sessions have a value of their own, adding up what's kept takes longer than counting again
+        double buckets = 0, rows = 0;
+        for (int si = 0; si < ctx->nsr; si++) {
+            const Col *c = seg_col(ctx->srs[si].s, d->packetRange ? "lastPacket" : d->fields[0]);
+            if (!c || !c->ndict) continue;
+            buckets += ((double)c->maxI - (double)c->minI) / d->iv + 1;
+            rows += ctx->srs[si].s->rows;
+        }
+        if (rows > PCT_HIST_FEW && rows < buckets * PCT_HIST_ROWS) return 0;
+    }
+    for (int i = 0; i < d->nnest; i++) {
+        PartAgg in = {0};
+        if (!plan_agg(ctx, d->nest[i], &in, size > 1 ? room / size : room)) return 0;
+        d->low |= in.low;
+        const int fits = in.kind == PART_PCT || (in.kind == PART_TERMS && in.special == SPECIAL_NONE && plan_nest_ok(ctx, in.fields[0]));
+        free(in.key);
+        term_filter_free(&in.tf);
+        if (!fits) return 0;
+    }
+    return 1;
 }
 // 1 when the segment cache can answer the aggregation, d is filled in. room is how many values may have others under them,
 // 0 for none
@@ -8413,10 +8544,15 @@ LOCAL int plan_agg(Ctx *ctx, const CJ *agg, PartAgg *d, int64_t room)
     if (mop) {
         d->spec = cj_get(agg, mop);
         const char *f = cj_str(cj_get(d->spec, "field"), NULL);
-        if (!f || strcmp(mop, "percentiles") == 0) return 0;
+        if (!f) return 0;
         d->mop = mop;
         d->fields[0] = f;
-        if (strcmp(mop, "cardinality") == 0) {
+        if (strcmp(mop, "percentiles") == 0) {
+            d->kind = PART_PCT;
+            d->low = 1;
+            if (!plan_col_ok(ctx, f, T_INT)) return 0;
+            cb_puts(&kb, "pct ");
+        } else if (strcmp(mop, "cardinality") == 0) {
             d->kind = PART_CARD;
             for (int si = 0; si < ctx->nsr; si++) {
                 Col *c = seg_col(ctx->srs[si].s, f);
@@ -8489,7 +8625,7 @@ LOCAL int plan_agg(Ctx *ctx, const CJ *agg, PartAgg *d, int64_t room)
         cb_printf(&kb, "hist %lld %lld ", (long long)d->iv, (long long)d->off);
         cb_str(&kb, f, strlen(f));
     } else return 0;
-    if (subs && subs->len && room && d->kind == PART_TERMS && !plan_nest(ctx, d, spec, &subs, room)) goto no;
+    if (subs && subs->len && (room || d->kind == PART_HIST) && !plan_nest(ctx, d, spec, &subs, room)) goto no;
     if (subs && subs->len) {
         if (!ssubs_ops(subs, &d->ss)) goto no;
         for (int m = 0; m < d->ss.nm; m++) {
@@ -8589,16 +8725,27 @@ LOCAL void plan_query_free(gpointer p)
     free(q->text);
     free(q);
 }
-LOCAL char *plan_part_key(Ctx *ctx, const PartPlan *plan, const PartAgg *d, int si)
+LOCAL char *plan_seg_key(Ctx *ctx, const PartPlan *plan, int si)
 {
     SR *sr = &ctx->srs[si];
     int ov = sr->ov && (g_hash_table_size(sr->ov->fields) || g_hash_table_size(sr->ov->deleted));
     CBuf b = {0};
-    cb_printf(&b, "%p\t%s\t%s\t%llu\t%d\t%s\t%s", (void *)ctx->db, sr->index, sr->s->name, (unsigned long long)(ov ? sr->ov->gen : 0),
-              ctx->withDeleted, d->key, plan->q[si]->text);
+    cb_printf(&b, "%p\t%s\t%s\t%llu\t%d\t%s", (void *)ctx->db, sr->index, sr->s->name, (unsigned long long)(ov ? sr->ov->gen : 0),
+              ctx->withDeleted, plan->q[si]->text);
     cb_putc(&b, 0);
     return b.p;
 }
+// A thousand values under others are looked up in every segment, so this is only a join
+LOCAL char *plan_key(const PartAgg *d, const char *of)
+{
+    const size_t n = strlen(d->key), m = strlen(of);
+    char *key = malloc(n + m + 2);
+    memcpy(key, d->key, n);
+    key[n] = '\t';
+    memcpy(key + n + 1, of, m + 1);
+    return key;
+}
+LOCAL char *plan_part_key(const PartPlan *plan, const PartAgg *d, int si) { return plan_key(d, plan->segKey[si]); }
 // Lets go of what plan_look found
 LOCAL void plan_forget(PartPlan *plan)
 {
@@ -8613,6 +8760,9 @@ LOCAL void plan_forget(PartPlan *plan)
         d->roll = NULL;
         d->rollKey = d->cutKey = NULL;
     }
+    for (int si = 0; plan->segKey && si < plan->nsr; si++) free(plan->segKey[si]);
+    free(plan->segKey);
+    plan->segKey = NULL;
     free(plan->q);
     free(plan->old);
     free(plan->need);
@@ -8627,6 +8777,7 @@ LOCAL void plan_look(Ctx *ctx, PartPlan *plan, const CJ *query)
 {
     int n = plan->nsr = ctx->nsr;
     plan->q = calloc(n, sizeof(PartQuery *));
+    plan->segKey = calloc(n, sizeof(char *));
     plan->old = calloc(n, 1);
     plan->need = calloc(n, 1);
     plan->qs = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, plan_query_free);
@@ -8670,7 +8821,8 @@ LOCAL void plan_look(Ctx *ctx, PartPlan *plan, const CJ *query)
             g_hash_table_insert(plan->qs, g_strdup(st), q);
         }
         plan->q[si] = q;
-        if (!q->text) plan->old[si] = 0;
+        if (q->text) plan->segKey[si] = plan_seg_key(ctx, plan, si);
+        else plan->old[si] = 0;
         plan->nold += plan->old[si];
     }
     g_free(st);
@@ -8679,40 +8831,42 @@ LOCAL void plan_look(Ctx *ctx, PartPlan *plan, const CJ *query)
         memset(plan->old, 0, n);
         plan->nold = 0;
     }
+    char *oldKey = NULL;    // the segments of the roll-ups
+    if (plan->nold) {
+        GChecksum *ck = g_checksum_new(G_CHECKSUM_SHA256);
+        for (int si = 0; si < n; si++)
+            if (plan->old[si]) g_checksum_update(ck, (const guchar *)plan->segKey[si], strlen(plan->segKey[si]) + 1);
+        oldKey = strdup(g_checksum_get_string(ck));
+        g_checksum_free(ck);
+    }
     for (int i = 0; i < plan->na; i++) {
         PartAgg *d = &plan->a[i];
         d->parts = calloc(n, sizeof(Part *));
         if (plan->nold) {
-            GChecksum *ck = g_checksum_new(G_CHECKSUM_SHA256);
-            for (int si = 0; si < n; si++) {
-                if (!plan->old[si]) continue;
-                char *key = plan_part_key(ctx, plan, d, si);
-                g_checksum_update(ck, (const guchar *)key, strlen(key) + 1);
-                free(key);
-            }
-            d->rollKey = strdup(g_checksum_get_string(ck));
-            g_checksum_free(ck);
+            d->rollKey = plan_key(d, oldKey);
             if (d->kind == PART_TERMS && !ctx->noCut && d->size > 0 && d->minDoc <= 1 && !d->tf.any && d->o.desc &&
                 (d->om < 0 ? strcmp(d->o.orderKey, "_count") == 0 : d->ss.ops[d->om] == SM_SUM)) {
-                char ckey[128];
-                snprintf(ckey, sizeof(ckey), "%s cut %d", d->rollKey, d->om < 0 ? -1 : d->slot[d->om]);
-                d->cutKey = strdup(ckey);
-                d->roll = part_get(ctx, d->cutKey);
+                CBuf kb = {0};
+                cb_printf(&kb, "%s cut %d", d->rollKey, d->om < 0 ? -1 : d->slot[d->om]);
+                cb_putc(&kb, 0);
+                d->cutKey = kb.p;
+                d->roll = part_get(ctx, d->cutKey, d->low);
                 if (d->roll && d->roll->n <= d->size) {
                     part_unref(d->roll);
                     d->roll = NULL;
                 }
             }
-            if (!d->roll) d->roll = part_get(ctx, d->rollKey);
+            if (!d->roll) d->roll = part_get(ctx, d->rollKey, d->low);
         }
         for (int si = 0; si < n; si++) {
             if (!plan->q[si]->text || (plan->old[si] && d->roll)) continue;
-            char *key = plan_part_key(ctx, plan, d, si);
-            d->parts[si] = part_get(ctx, key);
+            char *key = plan_part_key(plan, d, si);
+            d->parts[si] = part_get(ctx, key, d->low);
             free(key);
             if (!d->parts[si]) plan->need[si] = 1;
         }
     }
+    free(oldKey);
 }
 LOCAL void plan_free(PartPlan *plan)
 {
@@ -8721,7 +8875,7 @@ LOCAL void plan_free(PartPlan *plan)
     for (int i = 0; i < plan->na; i++) {
         PartAgg *d = &plan->a[i];
         // under a plan's own aggregations is a plan each, under those is one for all of them
-        if (d->under && (!i || d->under != plan->a[i - 1].under)) plan_free(d->under);
+        for (int k = 0; k < d->nnest && (!i || !plan->lev); k++) plan_free(d->under[k]);
         free(d->key);
         free(d->path);
         term_filter_free(&d->tf);
@@ -8745,7 +8899,9 @@ LOCAL PartPlan *plan_make(Ctx *ctx, const CJ *aggs, int hits, int nest, const CJ
     *rest = aggs && aggs->type == CJ_OBJ && aggs->len ? aggs : NULL;
     if (!__atomic_load_n(&partMax, __ATOMIC_RELAXED) || !ctx->nsr) return NULL;
     PartPlan *plan = calloc(1, sizeof(PartPlan));
-    plan->a = calloc((*rest ? aggs->len : 0) + 1, sizeof(PartAgg));
+    int most = 1;
+    for (const CJ *a = *rest ? aggs->child : NULL; a; a = a->next) most += 1 + NEST_AGGS;
+    plan->a = calloc(most, sizeof(PartAgg));
     CJ *other = arena_alloc(&ctx->a, sizeof(CJ)), **tail = &other->child;
     memset(other, 0, sizeof(CJ));
     other->type = CJ_OBJ;
@@ -8753,7 +8909,7 @@ LOCAL PartPlan *plan_make(Ctx *ctx, const CJ *aggs, int hits, int nest, const CJ
         PartAgg *d = &plan->a[plan->na];
         if (plan_agg(ctx, a, d, nest && !hits && !ctx->noCut ? NEST_MAX : 0)) {
             plan->na++;
-            nested |= d->nest != NULL;
+            nested |= d->nnest && d->kind == PART_TERMS;
             continue;
         }
         memset(d, 0, sizeof(*d));
@@ -8768,6 +8924,31 @@ LOCAL PartPlan *plan_make(Ctx *ctx, const CJ *aggs, int hits, int nest, const CJ
     if (*rest && nested) {
         plan_free(plan);
         return plan_make(ctx, aggs, hits, 0, rest);
+    }
+    // a histogram's percentiles are parts of their own, after all of the search's
+    for (int i = 0, na = plan->na; i < na; i++) {
+        PartAgg *h = &plan->a[i];
+        if (h->kind != PART_HIST || !h->nnest) continue;
+        h->histAt = plan->na;
+        for (int k = 0; k < h->nnest; k++) {
+            PartAgg *d = &plan->a[plan->na++];
+            d->kind = PART_PCT;
+            d->low = 1;
+            d->agg = h->agg;
+            d->om = -1;
+            d->iv = h->iv;
+            d->off = h->off;
+            d->packetRange = h->packetRange;
+            d->histAt = i;
+            d->fields[0] = h->fields[0];
+            d->fields[1] = cj_str(cj_get(cj_get(h->nest[k], "percentiles"), "field"), NULL);
+            CBuf kb = {0};
+            cb_printf(&kb, "pct hist %lld %lld ", (long long)d->iv, (long long)d->off);
+            cb_str(&kb, d->fields[0], strlen(d->fields[0]));
+            cb_str(&kb, d->fields[1], strlen(d->fields[1]));
+            cb_putc(&kb, 0);
+            d->key = kb.p;
+        }
     }
     if (!hits && !*rest) {
         PartAgg *d = &plan->a[plan->na++];
@@ -9204,6 +9385,85 @@ LOCAL void plan_hist(SR *sr, const PartAgg *d, const SSubs *ss, Bits rows, Part 
     p->counts = realloc(counts, sizeof(uint32_t) * (n ? n : 1));
     p->vals = st ? realloc(vals, sizeof(double) * (p->nvals ? p->nvals : 1)) : NULL;
 }
+// A run becomes a part's values
+LOCAL void pct_part(VRun *run, Part *p)
+{
+    p->n = p->nvals = run->len;
+    p->vals = run->len ? realloc(run->v, sizeof(double) * run->len) : NULL;
+    p->counts = run->len ? realloc(run->n, sizeof(uint32_t) * run->len) : NULL;
+}
+// A histogram's percentiles: the values of each of its buckets
+LOCAL void plan_pct_hist(SR *sr, const PartAgg *d, Bits rows, Part *p, HistSlots *h, pthread_mutex_t *lock)
+{
+    Seg *s = sr->s;
+    Col *c = seg_col(s, d->packetRange ? "lastPacket" : d->fields[0]), *in = seg_col(s, d->fields[1]);
+    Col *fp = d->packetRange ? seg_col(s, "firstPacket") : NULL;
+    if (!c || !c->ndict || (d->packetRange && !fp) || !in || !in->ndict) return;
+    int64_t key;
+    const int one = hist_one(s, d, &key);
+    if (!plan_load(s, in) || (!one && (!plan_load(s, c) || !plan_load(s, fp)))) {
+        p->bad = 1;
+        return;
+    }
+    VRun run = {0};
+    if (one) {
+        pct_counts(s, in, rows, NULL, bits_count(rows, s->rows), &run);
+        pct_part(&run, p);
+        p->ks = malloc(sizeof(int64_t) * (p->n ? p->n : 1));
+        for (uint32_t i = 0; i < p->n; i++) p->ks[i] = key;
+        return;
+    }
+    pthread_mutex_lock(lock);
+    if (!h->done) hist_slots(d, c, fp, h);
+    pthread_mutex_unlock(lock);
+    // each bucket's codes together, at[k + 1] is where the next of k's goes and then where they end
+    size_t *at = calloc((size_t)h->nslot + 2, sizeof(size_t));
+    const uint32_t *dc = !fp && bits_full(rows, s->rows) ? col_doc_counts(s, c) : NULL;
+    for (uint32_t i = 0; dc && i < c->ndict; i++) at[h->slot[i] + 2] += dc[i];
+    uint32_t *list = NULL;
+    for (int pass = dc != NULL; pass < 2; pass++) {
+        if (pass) {
+            for (uint32_t k = 1; k < h->nslot + 2; k++) at[k] += at[k - 1];
+            list = malloc(sizeof(uint32_t) * (at[h->nslot + 1] ? at[h->nslot + 1] : 1));
+        }
+        FOR_BITS(rows, s->rows, r) {
+            const uint64_t code = bp_get(c->codes, c->w, r);
+            if (!code) continue;
+            const uint32_t hi = h->slot[code - 1];
+            uint32_t lo = hi;
+            const uint64_t fc = fp ? bp_get(fp->codes, fp->w, r) : 0;
+            if (fc && h->fslot[fc - 1] < hi) lo = h->fslot[fc - 1];
+            // 0 for none, they are skipped below
+            const uint32_t v = pass ? bp_get(in->codes, in->w, r) : 0;
+            for (uint32_t k = lo; k <= hi; k++) {
+                if (pass) list[at[k + 1]++] = v;
+                else at[k + 2]++;
+            }
+        }
+    }
+    uint32_t *counts = calloc(in->ndict, sizeof(uint32_t));
+    uint64_t *seen = calloc(nwords(in->ndict), sizeof(uint64_t));
+    size_t room = 0;
+    for (uint32_t k = 0; k < h->nslot; k++) {
+        const size_t was = run.len;
+        uint32_t *l = list + at[k];
+        size_t n = 0;
+        for (size_t i = 0, e = at[k + 1] - at[k]; i < e; i++) {
+            const uint32_t v = l[i];
+            l[n] = v - 1;
+            n += v != 0;
+        }
+        pct_codes(in, l, n, counts, seen, &run);
+        if (run.len > room) p->ks = realloc(p->ks, sizeof(int64_t) * (room = run.room));
+        for (size_t i = was; i < run.len; i++) p->ks[i] = h->ks[k];
+    }
+    free(counts);
+    free(seen);
+    free(at);
+    free(list);
+    pct_part(&run, p);
+    if (p->n) p->ks = realloc(p->ks, sizeof(int64_t) * p->n);
+}
 LOCAL int qs_i64(const void *a, const void *b)
 {
     int64_t x = *(const int64_t *)a, y = *(const int64_t *)b;
@@ -9249,6 +9509,18 @@ LOCAL Part *plan_part(Ctx *ctx, SR *sr, const PartAgg *d, Bits rows, HistSlots *
         plan_card(&set, p);
         break;
     }
+    case PART_PCT: {
+        if (d->iv) {
+            plan_pct_hist(sr, d, rows, p, h, lock);
+            break;
+        }
+        Col *c = seg_col(s, d->fields[0]);
+        VRun run = {0};
+        if (!plan_load(s, c)) p->bad = 1;
+        else if (c && c->ndict) pct_counts(s, c, rows, NULL, bits_count(rows, s->rows), &run);
+        pct_part(&run, p);
+        break;
+    }
     }
     if (__atomic_load_n(&s->damaged, __ATOMIC_ACQUIRE)) p->bad = 1;
     return p;
@@ -9288,6 +9560,9 @@ LOCAL void plan_nest_seg(Ctx *c, PartPlan *plan, int si, Bits rows)
     PartBuf b = {0};
     uint32_t *at = NULL, *order = NULL;     // where each bucket's values start in order
     uint64_t *pairs = NULL;
+    uint32_t *list = NULL;                  // percentiles: each bucket's codes together, from its at to the next
+    size_t *lat = NULL;
+    const int pct = d->kind == PART_PCT;
     if (!none && !bad) {
         // the first level's buckets by code, the ones under them by the bucket above and the code. A bucket's number + 1
         uint32_t *first = calloc(cols[0]->ndict, sizeof(uint32_t));
@@ -9321,49 +9596,78 @@ LOCAL void plan_nest_seg(Ctx *c, PartPlan *plan, int si, Bits rows)
         uint32_t **stamp = calloc(depth + 1, sizeof(uint32_t *));
         for (int k = 0; multi && k <= depth; k++) stamp[k] = calloc((k < depth ? cols[k] : in)->ndict, sizeof(uint32_t));
         GArray *cur = g_array_new(FALSE, FALSE, sizeof(uint32_t)), *next = g_array_new(FALSE, FALSE, sizeof(uint32_t));
-        FOR_BITS(rows, s->rows, r) {
-            if (!multi) {
-                uint64_t code = bp_get(cols[0]->codes, cols[0]->w, r);
-                uint32_t x = code ? first[code - 1] : 0;
-                for (int k = 1; x && k < depth; k++) {
-                    code = bp_get(cols[k]->codes, cols[k]->w, r);
-                    const int64_t *v = code ? pm_get(&maps[k], PAIR_KEY(x - 1, code - 1)) : NULL;
-                    x = v ? (uint32_t)*v : 0;
-                }
-                if (!x || !(code = bp_get(in->codes, in->w, r))) continue;
-                ask[na] = PAIR_KEY(x - 1, code - 1);
-                pm_prefetch(&pm, ask[na]);
-                rs[na++] = r;
-                if (na < PM_BATCH) continue;
-                plan_pairs(d, &ss, &pm, &b, ask, rs, na);
-                na = 0;
-                continue;
+        // percentiles count each bucket's codes first and then put them together, adding them up a bucket at a time is
+        // several times faster than finding each one's pair. bucket i's next one goes to lat[i + 1]
+        if (pct) lat = calloc((size_t)plan->na + 2, sizeof(size_t));
+#define PCT_HIT(i, c) do { if (list) list[lat[(i) + 1]++] = (c); else lat[(i) + 2]++; } while (0)
+        for (int pass = 0; pass < 1 + pct; pass++) {
+            if (pass) {
+                for (int i = 1; i < plan->na + 2; i++) lat[i] += lat[i - 1];
+                list = malloc(sizeof(uint32_t) * (lat[plan->na + 1] ? lat[plan->na + 1] : 1));
+                for (int k = 0; multi && k <= depth; k++) memset(stamp[k], 0, sizeof(uint32_t) * (k < depth ? cols[k] : in)->ndict);
             }
-            g_array_set_size(cur, 1);
-            g_array_index(cur, uint32_t, 0) = 1;
-            for (int k = 0; k <= depth && cur->len; k++) {
-                int ia, pr;
-                const uint32_t nc = col_row(k < depth ? cols[k] : in, r, c->codes, MAX_ROW_VALUES, &ia, &pr);
-                g_array_set_size(next, 0);
-                for (uint32_t j = 0; j < nc; j++) {
-                    const uint32_t code = c->codes[j];
-                    if (stamp[k][code] == r + 1) continue;
-                    stamp[k][code] = r + 1;
-                    for (guint g = 0; g < cur->len; g++) {
-                        const uint32_t up = g_array_index(cur, uint32_t, g) - 1;
-                        if (k == depth) {
-                            const uint64_t pair = PAIR_KEY(up, code);
-                            plan_pairs(d, &ss, &pm, &b, &pair, &r, 1);
-                            continue;
-                        }
-                        const int64_t *v = k ? pm_get(&maps[k], PAIR_KEY(up, code)) : NULL;
-                        const uint32_t x = !k ? first[code] : v ? (uint32_t)*v : 0;
-                        if (x) g_array_append_val(next, x);
+            FOR_BITS(rows, s->rows, r) {
+                if (pct && depth == 1 && multi) {
+                    const uint32_t v = bp_get(in->codes, in->w, r), nc = v ? col_cnt(cols[0], r) : 0;
+                    for (uint32_t i = nc ? col_off(cols[0], r) : 0, e = i + nc; i < e; i++) {
+                        const uint32_t code = bp_get(cols[0]->vals, cols[0]->w, i);
+                        if (!first[code] || stamp[0][code] == r + 1) continue;
+                        stamp[0][code] = r + 1;
+                        PCT_HIT(first[code] - 1, v - 1);
                     }
+                    continue;
                 }
-                GArray *t = cur;
-                cur = next;
-                next = t;
+                if (!multi) {
+                    uint64_t code = bp_get(cols[0]->codes, cols[0]->w, r);
+                    uint32_t x = code ? first[code - 1] : 0;
+                    for (int k = 1; x && k < depth; k++) {
+                        code = bp_get(cols[k]->codes, cols[k]->w, r);
+                        const int64_t *v = code ? pm_get(&maps[k], PAIR_KEY(x - 1, code - 1)) : NULL;
+                        x = v ? (uint32_t)*v : 0;
+                    }
+                    if (!x || !(code = bp_get(in->codes, in->w, r))) continue;
+                    if (pct) {
+                        PCT_HIT(x - 1, code - 1);
+                        continue;
+                    }
+                    ask[na] = PAIR_KEY(x - 1, code - 1);
+                    pm_prefetch(&pm, ask[na]);
+                    rs[na++] = r;
+                    if (na < PM_BATCH) continue;
+                    plan_pairs(d, &ss, &pm, &b, ask, rs, na);
+                    na = 0;
+                    continue;
+                }
+                g_array_set_size(cur, 1);
+                g_array_index(cur, uint32_t, 0) = 1;
+                for (int k = 0; k <= depth && cur->len; k++) {
+                    int ia, pr;
+                    const uint32_t nc = col_row(k < depth ? cols[k] : in, r, c->codes, MAX_ROW_VALUES, &ia, &pr);
+                    g_array_set_size(next, 0);
+                    for (uint32_t j = 0; j < nc; j++) {
+                        const uint32_t code = c->codes[j];
+                        if (stamp[k][code] == r + 1) continue;
+                        stamp[k][code] = r + 1;
+                        for (guint g = 0; g < cur->len; g++) {
+                            const uint32_t up = g_array_index(cur, uint32_t, g) - 1;
+                            if (k == depth && pct) {
+                                PCT_HIT(up, code);
+                                continue;
+                            }
+                            if (k == depth) {
+                                const uint64_t pair = PAIR_KEY(up, code);
+                                plan_pairs(d, &ss, &pm, &b, &pair, &r, 1);
+                                continue;
+                            }
+                            const int64_t *v = k ? pm_get(&maps[k], PAIR_KEY(up, code)) : NULL;
+                            const uint32_t x = !k ? first[code] : v ? (uint32_t)*v : 0;
+                            if (x) g_array_append_val(next, x);
+                        }
+                    }
+                    GArray *t = cur;
+                    cur = next;
+                    next = t;
+                }
             }
         }
         plan_pairs(d, &ss, &pm, &b, ask, rs, na);
@@ -9386,13 +9690,19 @@ LOCAL void plan_nest_seg(Ctx *c, PartPlan *plan, int si, Bits rows)
         for (uint32_t i = 0; i < b.n; i++) order[at[(pairs[i] >> 32) + 1]++] = i;
     }
     bad |= __atomic_load_n(&s->damaged, __ATOMIC_ACQUIRE) != 0;
+    uint32_t *counts = list ? calloc(in->ndict, sizeof(uint32_t)) : NULL;
+    uint64_t *seen = list ? calloc(nwords(in->ndict), sizeof(uint64_t)) : NULL;
     for (int i = 0; i < plan->na; i++) {
         PartAgg *a = &plan->a[i];
         if (a->parts[si] || (plan->old[si] && a->roll)) continue;
         Part *p = part_new();
         p->bad = bad;
         const uint32_t n = at ? at[i + 1] - at[i] : 0;
-        if (n) {
+        if (list) {
+            VRun run = {0};
+            pct_codes(in, list + lat[i], lat[i + 1] - lat[i], counts, seen, &run);
+            pct_part(&run, p);
+        } else if (n) {
             CBuf keys = {0};
             p->n = n;
             p->counts = malloc(sizeof(uint32_t) * n);
@@ -9409,9 +9719,13 @@ LOCAL void plan_nest_seg(Ctx *c, PartPlan *plan, int si, Bits rows)
             p->keysLen = keys.len;
             p->keys = realloc(keys.p, keys.len);
         }
-        if (!p->bad && ctx_live(c)) part_put(p, plan_part_key(c, plan, a, si), &plan->kept);
+        if (!p->bad && ctx_live(c)) part_put(p, plan_part_key(plan, a, si), &plan->kept, a->low);
         a->parts[si] = p;
     }
+    free(counts);
+    free(seen);
+    free(list);
+    free(lat);
     free(at);
     free(order);
     free(pairs);
@@ -9454,8 +9768,8 @@ LOCAL void plan_seg(PartWork *w, Ctx *c, int si)
             for (int i = 0; i < plan->na && !plan->lev && ctx_live(c); i++) {
                 PartAgg *d = &plan->a[i];
                 if (d->parts[si] || (plan->old[si] && d->roll)) continue;
-                Part *p = plan_part(c, sr, d, rows, &ps->hs[i], &ps->lock);
-                if (!p->bad && ctx_live(c)) part_put(p, plan_part_key(c, plan, d, si), &d->kept);
+                Part *p = plan_part(c, sr, d, rows, &ps->hs[d->kind == PART_PCT ? d->histAt : i], &ps->lock);
+                if (!p->bad && ctx_live(c)) part_put(p, plan_part_key(plan, d, si), &d->kept, d->low);
                 d->parts[si] = p;
             }
             free(own);
@@ -9547,7 +9861,7 @@ LOCAL void plan_ends(Ctx *ctx, PartPlan *plan, PartAgg *d, Bits *bits)
                 if (!have || v < best) best = v;
                 have = 1;
             }
-            if (!p->bad && ctx_live(ctx)) part_put(p, plan_part_key(ctx, plan, d, si), &d->kept);
+            if (!p->bad && ctx_live(ctx)) part_put(p, plan_part_key(plan, d, si), &d->kept, d->low);
             d->parts[si] = p;
         }
     }
@@ -9840,6 +10154,71 @@ LOCAL int roll_terms(Ctx *ctx, const PartPlan *plan, const PartAgg *d, Part *r)
     free(w.b);
     return !w.over;
 }
+// Two percentiles parts as one, 0 when a count is past what a part holds
+LOCAL int pct_join(const Part *a, const Part *b, Part *o)
+{
+    const size_t most = (size_t)a->n + b->n;
+    const int hist = a->ks || b->ks;
+    int fits = 1;
+    o->vals = malloc(sizeof(double) * (most ? most : 1));
+    o->counts = malloc(sizeof(uint32_t) * (most ? most : 1));
+    if (hist) o->ks = malloc(sizeof(int64_t) * most);
+    uint32_t n = 0;
+    for (uint32_t i = 0, j = 0; i < a->n || j < b->n; n++) {
+        int c = i >= a->n ? 1 : j >= b->n ? -1 : 0;
+        if (!c && hist) c = a->ks[i] < b->ks[j] ? -1 : a->ks[i] > b->ks[j];
+        if (!c) c = a->vals[i] < b->vals[j] ? -1 : a->vals[i] > b->vals[j];
+        const Part *p = c <= 0 ? a : b;
+        const uint32_t x = c <= 0 ? i : j;
+        const uint64_t sum = (uint64_t)p->counts[x] + (c ? 0 : b->counts[j]);
+        fits &= sum <= UINT32_MAX;
+        o->vals[n] = p->vals[x];
+        o->counts[n] = (uint32_t)sum;
+        if (hist) o->ks[n] = p->ks[x];
+        i += c <= 0;
+        j += c >= 0;
+    }
+    o->n = o->nvals = n;
+    o->vals = realloc(o->vals, sizeof(double) * (n ? n : 1));
+    o->counts = realloc(o->counts, sizeof(uint32_t) * (n ? n : 1));
+    if (hist) o->ks = realloc(o->ks, sizeof(int64_t) * (n ? n : 1));
+    return fits;
+}
+// The old segments' into r, side by side ones joined until there's one
+LOCAL int roll_pct(const PartPlan *plan, const PartAgg *d, Part *r)
+{
+    Part **l = malloc(sizeof(Part *) * (plan->nsr + 1));
+    int n = 0, fits = 1;
+    for (int si = 0; si < plan->nsr; si++) {
+        Part *p = plan->old[si] ? d->parts[si] : NULL;
+        if (!p || !p->n) continue;
+        pthread_mutex_lock(&partLock);
+        p->refs++;
+        pthread_mutex_unlock(&partLock);
+        l[n++] = p;
+    }
+    while (n > 1) {
+        int m = 0;
+        for (int i = 0; i < n; i += 2) {
+            Part *o = l[i];
+            if (i + 1 < n) {
+                o = part_new();
+                fits &= pct_join(l[i], l[i + 1], o);
+                part_unref(l[i]);
+                part_unref(l[i + 1]);
+            }
+            l[m++] = o;
+        }
+        n = m;
+    }
+    const Part none = {0};
+    if (n) {
+        fits &= pct_join(l[0], &none, r);
+        part_unref(l[0]);
+    }
+    free(l);
+    return fits;
+}
 // The old segments' parts added up, NULL when a count is past what a part holds: then they stay as they are
 LOCAL Part *plan_roll(Ctx *ctx, const PartPlan *plan, const PartAgg *d)
 {
@@ -9860,6 +10239,7 @@ LOCAL Part *plan_roll(Ctx *ctx, const PartPlan *plan, const PartAgg *d)
     }
     if (d->kind == PART_CARD) plan_card(&set, r);
     if (d->kind == PART_TERMS) fits = roll_terms(ctx, plan, d, r);
+    if (d->kind == PART_PCT) fits = roll_pct(plan, d, r);
     if (d->kind == PART_HIST) {
         qsort(hl->data, hl->len, sizeof(HistEnt), qs_hist);
         PartBuf b = {0};
@@ -10038,6 +10418,7 @@ LOCAL GPtrArray *plan_terms_top(Ctx *ctx, const PartPlan *plan, const PartAgg *d
     return list;
 }
 LOCAL void plan_out(Ctx *ctx, const PartPlan *plan, const PartAgg *d, CBuf *out);
+LOCAL void plan_pct_out(const PartPlan *plan, const PartAgg *d, const CJ *of, CBuf *out);
 LOCAL void plan_terms_out(Ctx *ctx, const PartPlan *plan, const PartAgg *d, CBuf *out)
 {
     int64_t other = d->other;
@@ -10056,11 +10437,13 @@ LOCAL void plan_terms_out(Ctx *ctx, const PartPlan *plan, const PartAgg *d, CBuf
             cb_putc(out, ',');
             ssubs_json(&d->ss, b->acc, out);
         }
-        if (d->nest) {
+        for (int k = 0; k < d->nnest; k++) {
             cb_putc(out, ',');
-            cb_str(out, d->nest->key, d->nest->keyLen);
+            cb_str(out, d->nest[k]->key, d->nest[k]->keyLen);
             cb_putc(out, ':');
-            plan_out(ctx, d->under, &d->under->a[d->underAt + i], out);
+            const PartAgg *u = &d->under[k]->a[d->underAt + i];
+            if (u->kind == PART_PCT) plan_pct_out(d->under[k], u, d->of[k], out);
+            else plan_out(ctx, d->under[k], u, out);
         }
         cb_putc(out, '}');
     }
@@ -10068,6 +10451,66 @@ LOCAL void plan_terms_out(Ctx *ctx, const PartPlan *plan, const PartAgg *d, CBuf
     if (list == d->top) return;
     for (guint i = 0; i < list->len; i++) bucket_free(list->pdata[i]);
     g_ptr_array_free(list, TRUE);
+}
+// The values of one of a histogram's buckets in a part
+typedef struct {
+    int64_t k;
+    VRun    run;
+} PctEnt;
+LOCAL int qs_pct(const void *a, const void *b)
+{
+    const PctEnt *x = a, *y = b;
+    return x->k < y->k ? -1 : x->k > y->k;
+}
+LOCAL void pct_ents(GArray *l, const Part *p)
+{
+    for (uint32_t i = 0, e; p && i < p->n; i = e) {
+        for (e = p->ks ? i + 1 : p->n; e < p->n && p->ks[e] == p->ks[i];) e++;
+        PctEnt x = {p->ks ? p->ks[i] : 0, {.v = p->vals + i, .n = p->counts + i, .len = e - i}};
+        g_array_append_val(l, x);
+    }
+}
+// Every part's, by bucket. One that isn't in a histogram has one bucket, 0
+LOCAL GArray *pct_all(const PartPlan *plan, const PartAgg *d)
+{
+    GArray *l = g_array_new(FALSE, FALSE, sizeof(PctEnt));
+    pct_ents(l, d->roll);
+    for (int si = 0; si < plan->nsr; si++) pct_ents(l, d->parts[si]);
+    qsort(l->data, l->len, sizeof(PctEnt), qs_pct);
+    return l;
+}
+// key's bucket, *at is where its values start in l and then the next one's. of are the metrics of the same values
+LOCAL void pct_bucket(const CJ *spec, const CJ *of, GArray *l, guint *at, int64_t key, CBuf *out)
+{
+    while (*at < l->len && g_array_index(l, PctEnt, *at).k < key) ++*at;
+    guint e = *at;
+    uint64_t total = 0;
+    SubAcc acc = {0};
+    while (e < l->len && g_array_index(l, PctEnt, e).k == key) e++;
+    VRun **heap = malloc(sizeof(VRun *) * (e - *at + 1));
+    int hn = 0;
+    for (; *at < e; ++*at) {
+        VRun *r = &g_array_index(l, PctEnt, *at).run;
+        for (size_t i = 0; i < r->len; i++) total += r->n[i];
+        for (size_t i = 0; of && i < r->len; i++) acc.sum += r->v[i] * r->n[i];
+        if (!hn || r->v[0] < acc.min) acc.min = r->v[0];
+        if (!hn || r->v[r->len - 1] > acc.max) acc.max = r->v[r->len - 1];
+        heap[hn++] = r;
+    }
+    acc.cnt = total;
+    pct_write(spec, heap, hn, total, out);
+    free(heap);
+    for (const CJ *a = of ? of->child : NULL; a; a = a->next) {
+        cb_putc(out, ',');
+        sub_json(a, sm_op(metric_op(a)), &acc, out);
+    }
+}
+LOCAL void plan_pct_out(const PartPlan *plan, const PartAgg *d, const CJ *of, CBuf *out)
+{
+    GArray *l = pct_all(plan, d);
+    guint at = 0;
+    pct_bucket(d->spec, of, l, &at, 0, out);
+    g_array_free(l, TRUE);
 }
 LOCAL void plan_hist_out(Ctx *ctx, const PartPlan *plan, const PartAgg *d, CBuf *out)
 {
@@ -10077,6 +10520,9 @@ LOCAL void plan_hist_out(Ctx *ctx, const PartPlan *plan, const PartAgg *d, CBuf 
     qsort(l->data, l->len, sizeof(HistEnt), qs_hist);
     double *vals = malloc(sizeof(double) * (d->stride + 1));
     SubAcc *acc = calloc(d->ss.nm + 1, sizeof(SubAcc));
+    GArray *pct[NEST_AGGS];
+    guint at[NEST_AGGS] = {0};
+    for (int k = 0; k < d->nnest; k++) pct[k] = pct_all(plan, &plan->a[d->histAt + k]);
     int n = 0;
     cb_puts(out, "{\"buckets\":[");
     for (guint i = 0; i < l->len; n++) {
@@ -10098,8 +10544,15 @@ LOCAL void plan_hist_out(Ctx *ctx, const PartPlan *plan, const PartAgg *d, CBuf 
             cb_putc(out, ',');
             ssubs_json(&d->ss, acc, out);
         }
+        for (int k = 0; k < d->nnest; k++) {
+            cb_putc(out, ',');
+            cb_str(out, d->nest[k]->key, d->nest[k]->keyLen);
+            cb_putc(out, ':');
+            pct_bucket(cj_get(d->nest[k], "percentiles"), d->of[k], pct[k], &at[k], key, out);
+        }
         cb_putc(out, '}');
     }
+    for (int k = 0; k < d->nnest; k++) g_array_free(pct[k], TRUE);
     cb_puts(out, "]}");
     if (n > HIST_MAX_BUCKETS)
         ctx_error(ctx, 400, "Trying to create too many buckets. Must be less than or equal to: [%d]", HIST_MAX_BUCKETS);
@@ -10157,13 +10610,13 @@ LOCAL void plan_rolls(Ctx *ctx, PartPlan *plan)
             Part *c = d->cutKey && d->roll->n > CUT_FROM ? part_cut(d, d->roll) : NULL;
             if (c) {
                 cut = 1;
-                part_put(c, d->cutKey, NULL);
+                part_put(c, d->cutKey, NULL, d->low);
                 d->cutKey = NULL;
                 part_unref(c);
             }
             // every value too when that's not much, for another order
             if (!c || part_bytes(d->roll) < __atomic_load_n(&partMax, __ATOMIC_RELAXED) / 16) {
-                part_put(d->roll, d->rollKey, plan->lev ? &plan->keptRolls : NULL);
+                part_put(d->roll, d->rollKey, plan->lev ? &plan->keptRolls : NULL, d->low);
                 d->rollKey = NULL;
             }
         }
@@ -10205,6 +10658,10 @@ LOCAL void plan_out(Ctx *ctx, const PartPlan *plan, const PartAgg *d, CBuf *out)
         }
         cb_printf(out, "{\"value\":%llu}", (unsigned long long)(set.n + (r ? r->n : 0)));
         free(set.k);
+        return;
+    }
+    if (d->kind == PART_PCT) {
+        plan_pct_out(plan, d, NULL, out);
         return;
     }
     MetricAcc m = {0};
@@ -10555,36 +11012,33 @@ LOCAL int nest_look(Ctx *ctx, void *arg)
     ctx->need = o->plan->need;
     return memchr(o->plan->need, 1, o->plan->nsr) != NULL;
 }
-LOCAL void nest_run(Ctx *ctx, PartPlan *own, PartAgg *d, const CJ *query, const CJ *indices)
+// a are the na terms of from that have the same ones under them
+LOCAL void nest_run(Ctx *ctx, const PartPlan *from, PartAgg *a, int na, const CJ *aggs, const CJ *query, const CJ *indices)
 {
-    // the columns every level reads
-    CJ agg = *d->agg;
-    agg.next = NULL;
-    CJ aggs = {.type = CJ_OBJ, .len = 1, .child = &agg};
-    PartPlan *from = own;
-    PartAgg *a = d;
-    for (int na = 1; a->nest && ctx_live(ctx);) {
-        for (int i = 0; i < na && ctx_live(ctx); i++) a[i].top = plan_terms_top(ctx, from, &a[i], &a[i].other);
-        if (!ctx_live(ctx)) return;
-        int n = 0;
-        for (int i = 0; i < na; i++) n += a[i].top->len;
+    if (a->kind != PART_TERMS || !a->nnest) return;
+    int n = 0;
+    for (int i = 0; i < na && ctx_live(ctx); i++) {
+        a[i].top = plan_terms_top(ctx, from, &a[i], &a[i].other);
+        a[i].underAt = n;
+        n += a[i].top ? a[i].top->len : 0;
+    }
+    for (int k = 0; k < a->nnest && n && ctx_live(ctx); k++) {
         PartPlan *plan = calloc(1, sizeof(PartPlan));
-        for (int i = 0; i < na; i++) a[i].under = plan;
-        plan->a = calloc(n + 1, sizeof(PartAgg));
+        for (int i = 0; i < na; i++) a[i].under[k] = plan;
+        plan->a = calloc(n, sizeof(PartAgg));
         PartLevel *lev = plan->lev = calloc(1, sizeof(PartLevel));
         lev->field = a->fields[0];
-        lev->val = calloc(n + 1, sizeof(GBytes *));
-        lev->parent = calloc(n + 1, sizeof(uint32_t));
+        lev->val = calloc(n, sizeof(GBytes *));
+        lev->parent = calloc(n, sizeof(uint32_t));
         lev->up = from->lev;
         int ok = 1;
         for (int i = 0; i < na && ok; i++) {
-            a[i].underAt = plan->na;
             for (guint b = 0; b < a[i].top->len && ok; b++) {
                 PartAgg *u = &plan->a[plan->na];
                 GBytes *val = ((Bucket *)a[i].top->pdata[b])->key;
                 lev->val[plan->na] = val;
                 lev->parent[plan->na++] = i;
-                if (!(ok = plan_agg(ctx, a[i].nest, u, NEST_MAX))) break;
+                if (!(ok = plan_agg(ctx, a[i].nest[k], u, NEST_MAX))) break;
                 gsize len;
                 const uint8_t *v = g_bytes_get_data(val, &len);
                 CBuf kb = {0};
@@ -10602,15 +11056,15 @@ LOCAL void nest_run(Ctx *ctx, PartPlan *own, PartAgg *d, const CJ *query, const 
                 g_free(key);
             }
         }
-        if (!n) return;
         OneLook look = {.plan = plan, .query = query};
-        AdmitReq req = {.indices = indices, .query = query, .aggs = &aggs, .look = nest_look, .arg = &look};
+        AdmitReq req = {.indices = indices, .query = query, .aggs = aggs, .look = nest_look, .arg = &look};
         size_t est = 0;
         const int admitted = ok ? ctx_admit(ctx, &req, &est) : 0;
         // it may have other segments than the plan was made with, or the viewer has changed one of the fields in them
         for (const PartLevel *l = lev; l && ok; l = l->up) ok = plan_nest_ok(ctx, l->field);
-        if (ok) ok = plan_nest_ok(ctx, plan->a[0].fields[0]);
-        for (int m = 0; m < plan->a[0].ss.nm && ok; m++) ok = plan_col_ok(ctx, plan->a[0].ss.mf[m], T_INT);
+        const PartAgg *u = plan->a;
+        if (ok) ok = u->kind == PART_PCT ? plan_col_ok(ctx, u->fields[0], T_INT) : plan_nest_ok(ctx, u->fields[0]);
+        for (int m = 0; m < u->ss.nm && ok; m++) ok = plan_col_ok(ctx, u->ss.mf[m], T_INT);
         if (!ok && ctx_live(ctx)) {
             ctx->again = 1;
             ctx_error(ctx, 500, "search again");
@@ -10619,9 +11073,7 @@ LOCAL void nest_run(Ctx *ctx, PartPlan *own, PartAgg *d, const CJ *query, const 
         if (ctx_live(ctx)) plan_compute(ctx, &plan, &query, 1, NULL);
         if (ctx_live(ctx)) plan_rolls(ctx, plan);
         if (admitted) ctx_admit_done(est);
-        from = plan;
-        a = plan->a;
-        na = n;
+        if (ctx_live(ctx)) nest_run(ctx, plan, plan->a, n, aggs, query, indices);
     }
 }
 LOCAL char *search_run(ArkstoreDb *db, const char *req, size_t len, size_t *outLen, const int *cancel, int noCut, int *again)
@@ -10735,7 +11187,7 @@ nosortDone:;
         if (part) total = plan_total(plan);
     }
     int nested = 0;
-    for (int i = 0; plan && i < plan->na; i++) nested |= plan->a[i].nest != NULL;
+    for (int i = 0; plan && i < plan->na; i++) nested |= plan->a[i].kind == PART_TERMS && plan->a[i].nnest;
     if (nested) {
         // nothing else has rows to read, and there may be other segments after
         for (int si = 0; si < ctx.nsr; si++) free(bits[si]);
@@ -10743,8 +11195,14 @@ nosortDone:;
         bits = NULL;
         if (admitted) ctx_admit_done(est);
         admitted = 0;
-        for (int i = 0; i < plan->na && ctx_live(&ctx); i++)
-            if (plan->a[i].nest) nest_run(&ctx, plan, &plan->a[i], query, cj_get(r, "indices"));
+        for (int i = 0; i < plan->na && ctx_live(&ctx); i++) {
+            if (plan->a[i].kind != PART_TERMS || !plan->a[i].nnest) continue;
+            // the columns every level reads
+            CJ agg = *plan->a[i].agg;
+            agg.next = NULL;
+            const CJ one = {.type = CJ_OBJ, .len = 1, .child = &agg};
+            nest_run(&ctx, plan, &plan->a[i], 1, &one, query, cj_get(r, "indices"));
+        }
     }
     CBuf out = {0};
     if (ctx_live(&ctx)) {
@@ -11032,7 +11490,10 @@ char *arkstore_stats(size_t *outLen)
     cb_puts(&b, "{\"caches\":[");
     arkstore_col_counts(&n);
     stats_cache(&b, "columns", arkstore_col_bytes(), arkstore_col_budget(), -1, &n);
-    stats_lru(&b, "segments", &partLock, &partBytes, &partMax, &partLru, &partCounts);
+    pthread_mutex_lock(&partLock);
+    const GQueue parts = {.length = partLru.length + partLow.length};
+    pthread_mutex_unlock(&partLock);
+    stats_lru(&b, "segments", &partLock, &partBytes, &partMax, &parts, &partCounts);
     stats_lru(&b, "answers", &cacheLock, &cacheBytes, &cacheMax, &cacheLru, &cacheCounts);
     stats_lru(&b, "dictionaries", &gordLock, &gordBytes, &gordMax, &gordLru, &gordCounts);
     stats_lru(&b, "filters", &filtLock, &filtBytes, &filtMax, &filtLru, &filtCounts);
