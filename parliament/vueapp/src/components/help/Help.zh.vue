@@ -90,6 +90,22 @@ SPDX-License-Identifier: Apache-2.0
             （导航栏下方）的开关。现在，您可以添加、更新、删除和重新排列 Parliament 中的组和集群。
           </p>
           <p>
+            每个集群可以有两个 URL，一个供用户使用，一个供 Parliament 使用：
+          </p>
+          <ul>
+            <li>
+              <strong>集群 URL（供用户使用）：</strong>
+              用户在浏览器中打开以访问此 Arkime 的地址。Parliament 中的链接指向此处，因此如果有反向代理，请使用反向代理的地址。
+            </li>
+            <li>
+              <strong>本地 URL（供 Parliament 使用）：</strong>
+              Parliament 自身用来直接从 viewer 获取健康状态和统计的地址，中间不经过反向代理。用户永远不会看到它。留空则使用集群 URL。
+            </li>
+          </ul>
+          <p>
+            使用每个 URL 旁边的<strong>测试</strong>按钮进行检查。对于集群 URL，它会在新标签页中打开该地址；对于本地 URL，Parliament 会自行连接并显示结果。
+          </p>
+          <p>
             每个集群都有一个类型，用于控制 Parliament 如何处理它：
           </p>
           <ul>

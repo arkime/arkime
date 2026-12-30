@@ -90,6 +90,22 @@ SPDX-License-Identifier: Apache-2.0
             스위치를 켜세요. 그러면 Parliament의 그룹과 클러스터를 추가, 수정, 삭제하고 순서를 바꿀 수 있습니다.
           </p>
           <p>
+            각 클러스터에는 사용자용과 Parliament용, 두 개의 URL을 설정할 수 있습니다:
+          </p>
+          <ul>
+            <li>
+              <strong>클러스터 URL (사용자용):</strong>
+              사용자가 이 Arkime에 접속하기 위해 브라우저에서 여는 주소입니다. Parliament의 링크가 이 주소로 연결되므로 리버스 프록시가 있으면 그 주소를 사용하세요.
+            </li>
+            <li>
+              <strong>로컬 URL (Parliament용):</strong>
+              Parliament가 리버스 프록시를 거치지 않고 뷰어에서 직접 상태와 통계를 가져올 때 사용하는 주소입니다. 사용자에게는 표시되지 않습니다. 비워 두면 클러스터 URL을 사용합니다.
+            </li>
+          </ul>
+          <p>
+            각 URL 옆의 <strong>테스트</strong> 버튼으로 확인할 수 있습니다. 클러스터 URL은 주소를 새 탭에서 열고, 로컬 URL은 Parliament가 직접 연결하여 결과를 표시합니다.
+          </p>
+          <p>
             각 클러스터에는 Parliament가 해당 클러스터를 어떻게 다룰지 결정하는 유형이 있습니다:
           </p>
           <ul>

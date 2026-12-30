@@ -90,6 +90,22 @@ SPDX-License-Identifier: Apache-2.0
             (elowbay ethay avbarnay). Ownay ouyay ancay addway, updateway, eleteday, andway eorderray oupsgray andway ustersclay inway ouryay Parliament.
           </p>
           <p>
+            Eachway usterclay ancay avehay otway Urlsway, oneway orfay eoplepay andway oneway orfay Parliament:
+          </p>
+          <ul>
+            <li>
+              <strong>Usterclay URL (orfay usersway):</strong>
+              Ethay addressway usersway openway inway eirthay owserbray otay eachray isthay Arkime. Parliament's inkslay ogay erehay, osay useway ethay everseray oxypray addressway ifway erethay isway oneway.
+            </li>
+            <li>
+              <strong>Ocallay URL (orfay Parliament):</strong>
+              Ethay addressway Parliament itselfway usesway otay etgay ealthhay andway atsstay irectlyday omfray ethay iewervay, ithoutway a everseray oxypray inway ethay iddlemay. Usersway evernay eesay itway. Eavelay ankblay otay useway ethay Usterclay URL.
+            </li>
+          </ul>
+          <p>
+            Useway ethay <strong>Esttay</strong> uttonbay extnay otay eachway URL otay eckchay itway. Orfay ethay Usterclay URL itway opensway ethay addressway inway a ewnay abtay, orfay ethay Ocallay URL Parliament itselfway onnectscay andway owsshay ethay esultray.
+          </p>
+          <p>
             Eachway usterclay ashay a etypay atthay ontrolscay atwhay ethay Parliament oesday ithway itway:
           </p>
           <ul>

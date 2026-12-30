@@ -29,6 +29,10 @@ export default {
     return await fetchWrapper({ url: `api/groups/${groupId}/clusters`, method: 'POST', data: newCluster });
   },
 
+  testCluster: async function (cluster) {
+    return await fetchWrapper({ url: 'api/clusters/test', method: 'POST', data: cluster });
+  },
+
   editCluster: async function (groupId, clusterId, updatedCluster) {
     return await fetchWrapper({ url: `api/groups/${groupId}/clusters/${clusterId}`, method: 'PUT', data: updatedCluster });
   },

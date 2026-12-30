@@ -436,8 +436,8 @@ class Parliament {
    * @type {object}
    * @property {string} title - The title of the Cluster.
    * @property {string} description - The description of the Cluster.
-   * @property {string} url - The url of the Cluster.
-   * @property {string} localUrl - The local url of the Cluster.
+   * @property {string} url - The url users open in their browser to reach the Cluster, used for links in the UI.
+   * @property {string} localUrl - The url Parliament itself uses to get health/stats directly from the viewer, without a reverse proxy in the middle. Defaults to url if empty.
    * @property {string} type - The type of the Cluster.
    * @property {string} id - The unique ID of the Cluster.
    * @property {string} hideDeltaBPS - Whether to hide the delta bits per second of the Cluster.
@@ -860,6 +860,73 @@ class Parliament {
         console.log('Error removing cluster', e);
       }
       res.serverError(500, 'Unable to remove cluster.', 'api.parliament.clusterRemoveFailed');
+    }
+  }
+
+  /**
+   * POST - /api/clusters/test
+   *
+   * Tests that Parliament can get health and stats from a cluster, without saving it. Requires parliamentAdmin role.
+   * @name /clusters/test
+   * @param {string} url - The url of the cluster, tested when there is no localUrl.
+   * @param {string} localUrl - The localUrl of the cluster.
+   * @param {string} type - The type of the cluster, stats aren't tested for a multiviewer.
+   * @returns {boolean} success - Whether Parliament can poll the cluster.
+   * @returns {string} text - The success/error message to (optionally) display to the user.
+   */
+  static async apiTestCluster (req, res) {
+    const { url, localUrl, type } = req.body;
+
+    if (localUrl && !ArkimeUtil.isString(localUrl)) {
+      return res.serverError(422, 'A cluster must have a string localUrl.', 'api.parliament.clusterLocalUrlString');
+    }
+
+    if (localUrl && (!(localUrl.startsWith('http') || localUrl.startsWith('/')) || localUrl.startsWith('//'))) {
+      return res.serverError(422, 'A cluster localUrl must start with http or / (and not //).', 'api.parliament.clusterLocalUrl');
+    }
+
+    if (!localUrl && (!ArkimeUtil.isString(url) || !(url.startsWith('http') || url.startsWith('/')) || url.startsWith('//'))) {
+      return res.serverError(422, 'A cluster must have a url that starts with http or / (and not //).', 'api.parliament.clusterUrl');
+    }
+
+    // a browser resolves these against the page, a server has nothing to resolve them against
+    if ((localUrl || url).startsWith('/')) {
+      return res.serverError(422, 'Parliament can\'t connect to a URL that starts with /, set a Local URL that starts with http.', 'api.parliament.clusterTestRelative');
+    }
+
+    const timeout = Parliament.getGeneralSetting('esQueryTimeout') * 1000;
+    const poll = (endpoint) => axios(pollOptions({ url, localUrl }, endpoint, timeout));
+
+    try {
+      const [health, stats] = await Promise.all([
+        poll('eshealth.json'),
+        type === 'multiviewer' ? undefined : poll('api/parliament')
+      ]);
+
+      if (stats?.data?.bsqErr) {
+        const error = remoteError(stats.data.bsqErr);
+        return res.serverError(500, `The viewer answered with an error: ${error}`, 'api.parliament.clusterTestViewerError', { error });
+      }
+
+      // such as a login page
+      const dbStatus = remoteString(health.data?.status, 32);
+      if (!dbStatus || (stats && !Array.isArray(stats.data?.data))) {
+        return res.serverError(500, 'Something answered, but it isn\'t an Arkime viewer. It may be a login page or reverse proxy.', 'api.parliament.clusterTestNotViewer');
+      }
+
+      return res.json({
+        success: true,
+        text: `Parliament can get health and stats from the viewer. Database status: ${dbStatus}`,
+        i18n: 'api.parliament.clusterTestOk',
+        i18nParams: { status: dbStatus }
+      });
+    } catch (err) {
+      const httpStatus = err.response?.status;
+      if (httpStatus >= 300 && httpStatus < 400) {
+        return res.serverError(500, `Redirected (HTTP ${httpStatus}), Parliament doesn't follow redirects. A reverse proxy or login page may be in the way, use a Local URL that goes directly to the viewer.`, 'api.parliament.clusterTestRedirect', { status: httpStatus });
+      }
+      const error = pollErrorMessage(err, timeout);
+      return res.serverError(500, `Parliament can't connect: ${error}`, 'api.parliament.clusterTestFailed', { error });
     }
   }
 
@@ -1402,20 +1469,25 @@ function pollErrorMessage (error, timeout) {
   return axios.isCancel(error) ? `timeout of ${timeout}ms exceeded` : remoteError(error.message ?? error);
 }
 
+// The request that polls a cluster, testing a cluster makes the same one
+function pollOptions (cluster, endpoint, timeout) {
+  return {
+    url: `${cluster.localUrl || cluster.url}/${endpoint}`,
+    method: 'GET',
+    httpsAgent: internals.httpsAgent,
+    maxContentLength: MAX_CLUSTER_RESPONSE_SIZE,
+    maxBodyLength: MAX_CLUSTER_RESPONSE_SIZE,
+    maxRedirects: 0, // only ever poll the configured cluster
+    timeout,
+    signal: AbortSignal.timeout(timeout) // timeout is idle time, a trickled response never hits it
+  };
+}
+
 function getHealth (cluster) {
   return new Promise((resolve, reject) => {
     const timeout = Parliament.getGeneralSetting('esQueryTimeout') * 1000;
 
-    const options = {
-      url: `${cluster.localUrl ?? cluster.url}/eshealth.json`,
-      method: 'GET',
-      httpsAgent: internals.httpsAgent,
-      maxContentLength: MAX_CLUSTER_RESPONSE_SIZE,
-      maxBodyLength: MAX_CLUSTER_RESPONSE_SIZE,
-      maxRedirects: 0, // only ever poll the configured cluster
-      timeout,
-      signal: AbortSignal.timeout(timeout) // timeout is idle time, a trickled response never hits it
-    };
+    const options = pollOptions(cluster, 'eshealth.json', timeout);
 
     axios(options).then((response) => {
       cluster.healthError = undefined;
@@ -1455,16 +1527,7 @@ async function getStats (cluster) {
   return new Promise((resolve, reject) => {
     const timeout = Parliament.getGeneralSetting('esQueryTimeout') * 1000;
 
-    const options = {
-      url: `${cluster.localUrl ?? cluster.url}/api/parliament`,
-      method: 'GET',
-      httpsAgent: internals.httpsAgent,
-      maxContentLength: MAX_CLUSTER_RESPONSE_SIZE,
-      maxBodyLength: MAX_CLUSTER_RESPONSE_SIZE,
-      maxRedirects: 0, // only ever poll the configured cluster
-      timeout,
-      signal: AbortSignal.timeout(timeout) // timeout is idle time, a trickled response never hits it
-    };
+    const options = pollOptions(cluster, 'api/parliament', timeout);
 
     // Get now before the query since we don't know how long query/response will take
     const now = Date.now() / 1000;
@@ -1987,6 +2050,9 @@ app.put('/parliament/api/groups/:id', [isAdmin, checkCookieToken], Parliament.ap
 
 // Create a new cluster within an existing group
 app.post('/parliament/api/groups/:id/clusters', [isAdmin, checkCookieToken], Parliament.apiCreateCluster);
+
+// Test that a cluster can be polled
+app.post('/parliament/api/clusters/test', [isAdmin, checkCookieToken], Parliament.apiTestCluster);
 
 // Delete a cluster
 app.delete('/parliament/api/groups/:groupId/clusters/:clusterId', [isAdmin, checkCookieToken], Parliament.apiDeleteCluster);

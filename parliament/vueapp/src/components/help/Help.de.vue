@@ -90,6 +90,22 @@ SPDX-License-Identifier: Apache-2.0
             (unterhalb der Navigationsleiste). Nun können Sie Gruppen und Cluster in Ihrem Parliament hinzufügen, ändern, löschen und neu anordnen.
           </p>
           <p>
+            Jeder Cluster kann zwei URLs haben, eine für Menschen und eine für Parliament:
+          </p>
+          <ul>
+            <li>
+              <strong>Cluster-URL (für Benutzer):</strong>
+              Die Adresse, die Benutzer im Browser öffnen, um dieses Arkime zu erreichen. Die Links im Parliament führen hierhin. Verwenden Sie daher die Adresse des Reverse-Proxys, falls es einen gibt.
+            </li>
+            <li>
+              <strong>Lokale URL (für Parliament):</strong>
+              Die Adresse, über die Parliament selbst Zustand und Statistiken direkt vom Viewer abruft, ohne Reverse-Proxy dazwischen. Benutzer sehen sie nie. Leer lassen, um die Cluster-URL zu verwenden.
+            </li>
+          </ul>
+          <p>
+            Mit der Schaltfläche <strong>Testen</strong> neben jeder URL können Sie sie prüfen. Bei der Cluster-URL wird die Adresse in einem neuen Tab geöffnet, bei der lokalen URL stellt Parliament selbst die Verbindung her und zeigt das Ergebnis an.
+          </p>
+          <p>
             Jeder Cluster hat einen Typ, der steuert, was das Parliament mit ihm macht:
           </p>
           <ul>

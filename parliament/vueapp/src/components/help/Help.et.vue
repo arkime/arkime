@@ -90,6 +90,22 @@ SPDX-License-Identifier: Apache-2.0
             (navigeerimisriba all) asuv lüliti. Nüüd saate oma Parliamentis gruppe ja klastreid lisada, uuendada, kustutada ning ümber järjestada.
           </p>
           <p>
+            Igal klastril võib olla kaks URL-i, üks inimestele ja teine Parliamentile:
+          </p>
+          <ul>
+            <li>
+              <strong>Klastri URL (kasutajatele):</strong>
+              Aadress, mille kasutajad selle Arkime'i kasutamiseks brauseris avavad. Parliamenti lingid viivad siia, seega kasutage pöördpuhverserveri aadressi, kui see on olemas.
+            </li>
+            <li>
+              <strong>Kohalik URL (Parliamentile):</strong>
+              Aadress, mille kaudu Parliament ise küsib tervise ja statistika otse viewer'ist, ilma vahepealse pöördpuhverserverita. Kasutajad seda kunagi ei näe. Klastri URL-i kasutamiseks jätke tühjaks.
+            </li>
+          </ul>
+          <p>
+            Iga URL-i kontrollimiseks kasutage selle kõrval olevat nuppu <strong>Testi</strong>. Klastri URL-i puhul avab see aadressi uuel kaardil, kohaliku URL-i puhul loob ühenduse Parliament ise ja näitab tulemust.
+          </p>
+          <p>
             Igal klastril on tüüp, mis määrab, mida Parliament sellega teeb:
           </p>
           <ul>
