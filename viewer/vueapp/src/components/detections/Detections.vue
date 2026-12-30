@@ -223,6 +223,7 @@ SPDX-License-Identifier: Apache-2.0
         class="detections-table small">
         <thead>
           <tr>
+            <th class="col-expand" />
             <th
               v-for="c in ruleColumns"
               :key="c.id"
@@ -242,7 +243,7 @@ SPDX-License-Identifier: Apache-2.0
         <tbody>
           <tr v-if="!loading && !rules.length">
             <td
-              colspan="7"
+              colspan="8"
               class="text-center text-muted-more">
               <i18n-t
                 v-if="unfiltered"
@@ -261,44 +262,79 @@ SPDX-License-Identifier: Apache-2.0
               </template>
             </td>
           </tr>
-          <tr
+          <template
             v-for="r in sortedRules"
             :key="r.rule">
-            <td>
-              <v-chip
-                size="x-small"
-                :color="severityColor(r.severity)">
-                {{ severityLabel(r.severity) }}
-              </v-chip>
-            </td>
-            <td>
-              <a
-                href="#"
-                :title="$t('detections.filterByRule')"
-                @click.prevent="filterRule(r.rule)">{{ r.name || r.rule }}</a>
-              <div
-                v-if="r.name && r.name !== r.rule"
-                class="text-muted-more small">
-                {{ r.rule }}
-              </div>
-            </td>
-            <td class="text-end">
-              {{ (r.records || 0).toLocaleString() }}
-            </td>
-            <td class="text-end">
-              {{ (r.count || 0).toLocaleString() }}
-            </td>
-            <td>{{ fmtTs(r.first) }}</td>
-            <td>{{ fmtTs(r.last) }}</td>
-            <td>
-              <router-link
-                :to="ruleSessionsLink(r.rule, r.first, r.last)"
-                :title="$t('detections.viewRuleSessions')">
-                <v-icon icon="mdi-table" />
-                {{ $t('detections.viewSessions') }}
-              </router-link>
-            </td>
-          </tr>
+            <tr>
+              <td class="col-expand">
+                <toggle-btn
+                  :opened="!!ruleExpanded[r.rule]"
+                  :aria-expanded="!!ruleExpanded[r.rule]"
+                  :aria-label="ruleExpanded[r.rule] ? $t('detections.collapse') : $t('detections.expand')"
+                  @toggle="toggleRule(r)" />
+              </td>
+              <td>
+                <v-chip
+                  size="x-small"
+                  :color="severityColor(r.severity)">
+                  {{ severityLabel(r.severity) }}
+                </v-chip>
+              </td>
+              <td>
+                <a
+                  href="#"
+                  :title="$t('detections.filterByRule')"
+                  @click.prevent="filterRule(r.rule)">{{ r.name || r.rule }}</a>
+                <div
+                  v-if="r.name && r.name !== r.rule"
+                  class="text-muted-more small">
+                  {{ r.rule }}
+                </div>
+              </td>
+              <td class="text-end">
+                {{ (r.records || 0).toLocaleString() }}
+              </td>
+              <td class="text-end">
+                {{ (r.count || 0).toLocaleString() }}
+              </td>
+              <td>{{ fmtTs(r.first) }}</td>
+              <td>{{ fmtTs(r.last) }}</td>
+              <td>
+                <v-btn
+                  class="detection-sessions-btn"
+                  variant="text"
+                  size="small"
+                  density="comfortable"
+                  prepend-icon="mdi-table"
+                  :title="$t('detections.viewRuleSessions')"
+                  :to="ruleSessionsLink(r.rule, r.first, r.last)">
+                  {{ $t('detections.viewSessions') }}
+                </v-btn>
+              </td>
+            </tr>
+            <tr v-if="ruleExpanded[r.rule]">
+              <td />
+              <td
+                colspan="7"
+                class="detail-cell">
+                <v-icon
+                  v-if="ruleLatest[r.rule] === undefined"
+                  icon="mdi-loading"
+                  class="mdi-spin" />
+                <template v-else-if="ruleLatest[r.rule]">
+                  <DetectionInfo
+                    :d="ruleLatest[r.rule]"
+                    :fmt-ts="fmtTs"
+                    :severity-label="severityLabel"
+                    :status-label="statusLabel"
+                    rule-only />
+                </template>
+                <div class="detection-sessions">
+                  <SessionsWidget :widget="ruleSessionsWidget(r)" />
+                </div>
+              </td>
+            </tr>
+          </template>
         </tbody>
       </table>
 
@@ -452,110 +488,38 @@ SPDX-License-Identifier: Apache-2.0
               <td
                 :colspan="columns.length"
                 class="detail-cell">
-                <dl class="detail-list">
-                  <template v-if="d.arkime?.severity_original">
-                    <dt>{{ $t('detections.severityOriginal') }}</dt>
-                    <dd>{{ severityLabel(d.arkime.severity_original) }}</dd>
-                  </template>
-                  <template v-if="d.rule?.category">
-                    <dt>{{ $t('detections.category') }}</dt>
-                    <dd>{{ d.rule.category }}</dd>
-                  </template>
-                  <template v-if="d.rule?.ruleset">
-                    <dt>{{ $t('detections.ruleset') }}</dt>
-                    <dd>{{ d.rule.ruleset }}</dd>
-                  </template>
-                  <template v-if="d.rule?.reference">
-                    <dt>{{ $t('detections.reference') }}</dt>
-                    <dd>
-                      <a
-                        v-if="safeUrl(d.rule.reference)"
-                        :href="d.rule.reference"
-                        target="_blank"
-                        rel="noopener noreferrer">{{ d.rule.reference }}</a>
-                      <span v-else>{{ d.rule.reference }}</span>
-                    </dd>
-                  </template>
-                  <template v-if="d.rule?.definition">
-                    <dt>{{ $t('detections.ruleDefinition') }}</dt>
-                    <dd><pre class="rule-definition">{{ d.rule.definition }}</pre></dd>
-                  </template>
-                  <template v-if="list(d.vulnerability?.id).length">
-                    <dt>{{ $t('detections.vulnerabilities') }}</dt>
-                    <dd>{{ list(d.vulnerability.id).join(', ') }}</dd>
-                  </template>
-                  <template v-if="list(d.threat?.technique?.id).length">
-                    <dt>{{ $t('detections.mitre') }}</dt>
-                    <dd>{{ list(d.threat.technique.id).join(', ') }}</dd>
-                  </template>
-                  <template v-if="d.arkime?.scope">
-                    <dt>{{ $t('detections.scope') }}</dt>
-                    <dd>{{ d.arkime.scope }}</dd>
-                  </template>
-                  <template v-if="d.arkime?.identifier">
-                    <dt>{{ $t('detections.identifier') }}</dt>
-                    <dd>{{ d.arkime.identifier }}</dd>
-                  </template>
-                  <dt>{{ $t('detections.colFirstSeen') }}</dt>
-                  <dd>{{ fmtTs(d.seen?.first) }}</dd>
-                  <dt>{{ $t('detections.colLastSeen') }}</dt>
-                  <dd>{{ fmtTs(d.seen?.last) }}</dd>
-                  <template v-if="d.network?.community_id">
-                    <dt>{{ $t('detections.communityId') }}</dt>
-                    <dd>{{ d.network.community_id }}</dd>
-                  </template>
-                </dl>
-
-                <template v-if="evidenceRows(d).length">
-                  <strong>{{ $t('detections.evidence') }}</strong>
-                  <dl class="detail-list">
-                    <template
-                      v-for="[k, v] in evidenceRows(d)"
-                      :key="k">
-                      <dt>{{ k }}</dt>
-                      <dd>{{ v }}</dd>
-                    </template>
-                  </dl>
-                </template>
-
-                <strong>{{ $t('detections.triageHistory') }}</strong>
-                <div
-                  v-if="!d.triage?.history?.length"
-                  class="text-muted-more">
-                  {{ $t('detections.noHistory') }}
-                </div>
-                <ul
-                  v-else
-                  class="history-list">
-                  <li
-                    v-for="(h, i) in d.triage.history"
-                    :key="i">
-                    {{ fmtTs(h.time) }} {{ h.user }}: {{ [h.status && statusLabel(h.status), h.comment].filter(Boolean).join(' - ') }}
-                  </li>
-                </ul>
+                <DetectionInfo
+                  :d="d"
+                  :fmt-ts="fmtTs"
+                  :severity-label="severityLabel"
+                  :status-label="statusLabel" />
 
                 <div class="detection-sessions">
-                  <SessionsWidget :widget="sessionsWidget(d)" />
+                  <SessionsWidget :widget="sessionsWidget(d)">
+                    <template #actions>
+                      <v-btn
+                        variant="text"
+                        size="small"
+                        density="comfortable"
+                        prepend-icon="mdi-table"
+                        :to="sessionsLink(d)">
+                        {{ $t('detections.viewSessions') }}
+                        <template v-if="sessionCounts[d.id]">
+                          ({{ sessionCounts[d.id].toLocaleString() }})
+                        </template>
+                      </v-btn>
+                      <v-btn
+                        v-if="d.rule?.id"
+                        variant="text"
+                        size="small"
+                        density="comfortable"
+                        prepend-icon="mdi-table-multiple"
+                        :to="ruleSessionsLink(d.rule.id, undefined, undefined, d.cluster)">
+                        {{ $t('detections.viewRuleSessions') }}
+                      </v-btn>
+                    </template>
+                  </SessionsWidget>
                 </div>
-                <router-link :to="sessionsLink(d)">
-                  <v-icon icon="mdi-table" />
-                  {{ $t('detections.viewSessions') }}
-                </router-link>
-                <span class="ms-1 text-muted-more">
-                  <v-icon
-                    v-if="sessionCounts[d.id] === undefined"
-                    icon="mdi-loading"
-                    class="mdi-spin"
-                    size="x-small" />
-                  <template v-else-if="sessionCounts[d.id] !== null">({{ sessionCounts[d.id].toLocaleString() }})</template>
-                </span>
-                <router-link
-                  v-if="d.rule?.id"
-                  class="ms-3"
-                  :to="ruleSessionsLink(d.rule.id, undefined, undefined, d.cluster)">
-                  <v-icon icon="mdi-table-multiple" />
-                  {{ $t('detections.viewRuleSessions') }}
-                </router-link>
               </td>
             </tr>
           </template>
@@ -597,6 +561,7 @@ import ArkimePaging from '@common/Pagination.vue';
 import ToggleBtn from '@common/ToggleBtn.vue';
 import ExpressionValue from '../utils/ExpressionValue.vue';
 import SessionsWidget from '../summary/widgets/SessionsWidget.vue';
+import DetectionInfo from './DetectionInfo.vue';
 import { timezoneDateString } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 import DetectionsService from './DetectionsService.js';
@@ -644,6 +609,25 @@ provide('widgetBare', true);
 const SESSION_FIELDS = ['starttime', 'stoptime', 'ip.src', 'port.src', 'ip.dst', 'port.dst', 'protocols', 'packets', 'databytes'];
 function sessionsWidget (d) {
   return { id: `detection-${d.id}`, viewMode: 'sessions', field: 'starttime', fields: SESSION_FIELDS, length: 10, scope: sessionsQuery(d) };
+}
+const ruleExpanded = ref({});
+// the newest record of each opened rule, for what the rule's records share, null when there is none (tried again on the next open)
+const ruleLatest = ref({});
+async function toggleRule (r) {
+  ruleExpanded.value = { ...ruleExpanded.value, [r.rule]: !ruleExpanded.value[r.rule] };
+  if (!ruleExpanded.value[r.rule] || ruleLatest.value[r.rule]) { return; }
+  ruleLatest.value = { ...ruleLatest.value, [r.rule]: undefined };
+  let latest = null;
+  try {
+    const params = apiParams();
+    const ruleClause = `rule == ${quoteValue(r.rule)}`;
+    params.expression = params.expression ? `(${params.expression}) && ${ruleClause}` : ruleClause;
+    latest = (await DetectionsService.get({ ...params, sortField: 'seen.last', desc: true, start: 0, length: 1 })).data?.[0] ?? null;
+  } catch {}
+  ruleLatest.value = { ...ruleLatest.value, [r.rule]: latest };
+}
+function ruleSessionsWidget (r) {
+  return { id: `detection-rule-${r.rule}`, viewMode: 'sessions', field: 'starttime', fields: SESSION_FIELDS, length: 10, scope: ruleSessionsLink(r.rule, r.first, r.last).query };
 }
 const selected = ref([]);
 const comment = ref('');
@@ -796,16 +780,6 @@ function endpoint (ep) {
   if (!ep?.ip) { return ''; }
   if (ep.port === undefined) { return ep.ip; }
   return ep.ip.includes(':') ? `[${ep.ip}]:${ep.port}` : `${ep.ip}:${ep.port}`;
-}
-function list (v) { return v === undefined || v === null ? [] : [].concat(v); }
-function safeUrl (u) { return /^https?:\/\//i.test(u); }
-
-function evidenceRows (d) {
-  return Object.entries(d.arkime?.evidence || {}).map(([k, v]) => {
-    let val = v;
-    if (Array.isArray(v)) { val = v.join(', '); } else if (typeof v === 'boolean') { val = v ? t('common.yes') : t('common.no'); } else if (v && typeof v === 'object') { val = JSON.stringify(v); }
-    return [k, String(val)];
-  });
 }
 
 // A little past the first and last seen, else the time range the detections search used
@@ -1052,32 +1026,17 @@ onMounted(() => {
 .detail-cell {
   background-color: color-mix(in srgb, rgb(var(--v-theme-foreground)) 4%, transparent);
 }
-.detail-list {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 2px 12px;
-  margin: 4px 0 8px;
-}
-.detail-list dt {
-  font-weight: 600;
-}
-.detail-list dd {
-  margin: 0;
-  word-break: break-word;
-}
-.rule-definition {
-  margin: 0;
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-size: inherit;
-}
-.history-list {
-  margin: 4px 0 8px;
-  padding-left: 1.2rem;
-}
 .detection-sessions {
   margin: 0.5rem 0;
   max-width: 100%;
+}
+.detection-sessions :deep(.widget-card--bare > .d-flex .v-btn),
+.detection-sessions-btn {
+  text-transform: none;
+  letter-spacing: 0;
+  padding-inline: 4px;
+  border: none;
+  background: transparent;
 }
 .severity-count {
   background: none;

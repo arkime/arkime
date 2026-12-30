@@ -33,7 +33,9 @@ The widget content is provided via the default slot.
     <!-- SPI Graph draws the widget as its page: no title or menu, just the export -->
     <div
       v-if="bare"
-      class="d-flex justify-end">
+      class="d-flex justify-end ga-2">
+      <!-- the host's own buttons, like a detection's links to its sessions -->
+      <slot name="bare-actions" />
       <v-btn
         v-if="!error && hasData && (showExport || png)"
         variant="outlined"

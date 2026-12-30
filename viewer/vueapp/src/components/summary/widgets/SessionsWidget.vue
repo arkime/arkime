@@ -26,6 +26,9 @@ limit and sort are what it starts with).
     @remove="$emit('remove')"
     @export="exportCSV"
     @retry="fetchData">
+    <template #bare-actions>
+      <slot name="actions" />
+    </template>
     <!-- a page change keeps the rows it had, dimmed, until the new ones land -->
     <div
       v-if="hasData"
