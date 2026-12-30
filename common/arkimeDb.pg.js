@@ -926,10 +926,11 @@ class PGConnection {
   get adminFields () { return ['elapsed', 'state', 'query', 'dbUser', 'app', 'id']; }
   get adminKey () { return this.#dbKey ?? this.pool; }
 
-  // The active connections to this database, the Arkime ones have application_name arkime
+  // The active connections to this database, the Arkime ones have application_name arkime. now() is when this
+  // query started, a query that started since would have a negative elapsed
   async adminQueries () {
     const { rows } = await this.pool.query(`SELECT pid, usename, application_name, state,
-        EXTRACT(EPOCH FROM (now() - query_start)) AS elapsed, left(query, 2000) AS query
+        GREATEST(0, EXTRACT(EPOCH FROM (clock_timestamp() - query_start))) AS elapsed, left(query, 2000) AS query
       FROM pg_stat_activity
       WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend' AND state <> 'idle'`);
     return rows.map(row => ({

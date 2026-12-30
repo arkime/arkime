@@ -501,7 +501,7 @@ SKIP: {
     skip "the cluster db queries apis need Postgres", 9 if ($ArkimeTest::dbUrl // "") !~ /^postgres/;
     my $dbq = viewerGet("/api/db/cluster/queries");
     is (ref $dbq->{data}, "ARRAY", "pg db queries data");
-    ok (!grep({ ($_->{elapsed} // "") !~ /^[\d.]+$/ } @{$dbq->{data}}), "pg db queries elapsed is seconds");
+    ok (!grep({ ($_->{elapsed} // "") !~ /^[\d.]+(e-\d+)?$/ } @{$dbq->{data}}), "pg db queries elapsed is seconds");
 
     my $kill = viewerPostToken("/api/db/cluster/queries/notapid/kill", "", $token);
     is ($kill->{success}, 0, "pg db queries kill bad pid");

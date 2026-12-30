@@ -106,6 +106,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4667 Fix missing NTLM user, domain, host and result on SQL Server logins without a PRELOGIN
   - #4667 Fix crashes and a hang with unusual directory names, tagger files and long urls
   - #4671 http.bodymagic, with magicMode basic or both, identifies certificates, CRLs and OCSP requests/responses sent in the clear, as application/pkix-cert, application/pkix-crl, application/ocsp-request and application/ocsp-response
+  - #4673 Fix a session sometimes not being saved when capture exits, such as the last one when reading a pcap
 ## Viewer
   - #4609 A pcapng export waits for a slow client like a pcap export does, instead of reading the next sessions into memory
   - #4609 A periodic query editor needs detectionsCreateRoles to change the name or query of a periodic query that raises detections
@@ -123,6 +124,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4653 With ClickHouse, tcp.synValidated and tcp.synAckValidated can be searched, counted and graphed, they always came up empty
   - #4657 The Shark tab's Protocol and Info columns show the same text Wireshark does, the session tshark API returns them as protocol and info
   - #4658 With ClickHouse, dashboards over many sessions load faster
+  - #4673 Fix the PG Queries tab showing a negative elapsed time for a query that just started
 ## Multies
   - #4660 multies can reach a cluster through its viewer instead of its databases, for example several arkstore hosts, with type:viewer in multiESNodes and multiESEndpoint=true on that viewer. The viewer only answers the searches a multi viewer makes, and only lets it change session tags, hunts, detection triage and history
   - #4627 Fix a request multies doesn't support never being answered, which held the viewer's connection open and kept it from shutting down for 20 seconds, it gets a 404 now

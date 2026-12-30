@@ -1029,20 +1029,24 @@ LOCAL gboolean arkime_quit_gfunc(gpointer UNUSED(user_data))
         return G_SOURCE_CONTINUE;
     }
 
-// Wait for all the can quits to signal all clear
-    for (int i = 0; i < canQuitFuncsNum; i++) {
-        int val = canQuitFuncs[i]();
-        if (val != 0) {
-            if (config.debug && canQuitNames[i]) {
-                LOG("Can't quit, %s is %d", canQuitNames[i], val);
-            } else if (canQuitNames[i]) {
-                // Say what a slow exit is waiting on, even without --debug
-                struct timespec now;
-                clock_gettime(CLOCK_MONOTONIC, &now);
-                if (now.tv_sec - quitStart >= 30)
-                    LOG_RATE(30, "Still waiting to quit after %lds, %s is %d", (long)(now.tv_sec - quitStart), canQuitNames[i], val);
+// Wait for all the can quits to signal all clear. The DB is asked before the packet threads, so a
+// session saved while the others are asked would never be sent. Once a sweep is clear nothing is
+// left to save another, a second sweep sees anything saved during the first.
+    for (int sweep = 0; sweep < 2; sweep++) {
+        for (int i = 0; i < canQuitFuncsNum; i++) {
+            int val = canQuitFuncs[i]();
+            if (val != 0) {
+                if (config.debug && canQuitNames[i]) {
+                    LOG("Can't quit, %s is %d", canQuitNames[i], val);
+                } else if (canQuitNames[i]) {
+                    // Say what a slow exit is waiting on, even without --debug
+                    struct timespec now;
+                    clock_gettime(CLOCK_MONOTONIC, &now);
+                    if (now.tv_sec - quitStart >= 30)
+                        LOG_RATE(30, "Still waiting to quit after %lds, %s is %d", (long)(now.tv_sec - quitStart), canQuitNames[i], val);
+                }
+                return G_SOURCE_CONTINUE;
             }
-            return G_SOURCE_CONTINUE;
         }
     }
 
