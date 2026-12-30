@@ -98,6 +98,12 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4647 In override-ips, actions such as _dropBySrc only run for sessions to or from the ip, not ones that only mention it
   - #4647 A new SQLite db made by capture can only be read by the user capture runs as
   - #4654 New suricata.ndpi.protocol, suricata.ndpi.category, suricata.ndpi.breed and suricata.ndpi.risk fields from the alerts of a Suricata with the nDPI plugin (thanks @flying-coyote)
+  - #4667 Elasticsearch, OpenSearch, ClickHouse and WISE passwords in a url aren't written to the log
+  - #4667 The packets before a bad block in a pcapng file are kept instead of the whole read being dropped
+  - #4667 S3 requests that fail are retried with a delay or a limit, and an s3Host in another region than s3Region works
+  - #4667 Searching email.date, email.folder, email.in-reply-to, email.reply, email.reply-to and email.smtp-hello needs the emailSearch permission like the other email fields
+  - #4667 Fix missing NTLM user, domain, host and result on SQL Server logins without a PRELOGIN
+  - #4667 Fix crashes and a hang with unusual directory names, tagger files and long urls
 ## Viewer
   - #4609 A pcapng export waits for a slow client like a pcap export does, instead of reading the next sessions into memory
   - #4609 A periodic query editor needs detectionsCreateRoles to change the name or query of a periodic query that raises detections

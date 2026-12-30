@@ -43,6 +43,7 @@ typedef struct writer_s3_file {
     char                      *completeBody;
     int                        completeLen;
     int                        completeTries;
+    int                        initTries;
 
     char                      *outputBuffer;
     uint32_t                   outputPos;
@@ -106,6 +107,8 @@ LOCAL  uint32_t               s3MaxQueuedBuffers;
 
 // Times a complete request is sent when S3 says to try again
 #define S3_COMPLETE_TRIES 5
+// Longest wait between tries of the init request
+#define S3_INIT_MAX_DELAY 30
 
 
 LOCAL void writer_s3_flush(SavepcapS3File_t *s3file, gboolean all);
@@ -349,6 +352,17 @@ LOCAL void writer_s3_init_failed_locked(SavepcapS3File_t *file)
     }
 }
 /******************************************************************************/
+LOCAL void writer_s3_init_cb(int code, uint8_t *data, int len, gpointer uw);
+// Main thread
+LOCAL gboolean writer_s3_init_retry(gpointer uw)
+{
+    SavepcapS3File_t *file = uw;
+
+    ARKIME_THREAD_DECR(inprogress);
+    writer_s3_request("POST", file->outputPath, "uploads=", 0, 0, TRUE, writer_s3_init_cb, file);
+    return G_SOURCE_REMOVE;
+}
+/******************************************************************************/
 LOCAL void writer_s3_init_cb(int code, uint8_t *data, int len, gpointer uw)
 {
     SavepcapS3File_t   *file = uw;
@@ -364,7 +378,12 @@ LOCAL void writer_s3_init_cb(int code, uint8_t *data, int len, gpointer uw)
 
     if (len == 0) {
         if ((code >= 200 && code < 300) || code == 0) {
-            writer_s3_request("POST", file->outputPath, "uploads=", 0, 0, TRUE, writer_s3_init_cb, file);
+            // Keep trying so an outage doesn't lose the file, s3MaxQueuedBuffers limits what waits.
+            // Still in progress while waiting, so exit waits for it
+            file->initTries++;
+            LOG_RATE(60, "WARNING - starting s3 upload of %s failed, code %d, trying again", file->outputFileName, code);
+            ARKIME_THREAD_INCR(inprogress);
+            g_timeout_add_seconds(MIN(file->initTries, S3_INIT_MAX_DELAY), writer_s3_init_retry, file);
         } else {
             LOG("ERROR - S3 init failed code=%d for %s, giving up", code, file->outputFileName);
             // Drop the queued buffers so they stop counting as outstanding
