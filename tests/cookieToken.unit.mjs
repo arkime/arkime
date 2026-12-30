@@ -176,7 +176,7 @@ describe('cookie tokens', () => {
     // a view can't be made into the sids table, like a users db account that can't create it
     const Database = cjsRequire('better-sqlite3');
     const db = new Database(path.join(tmp, 'nosids.db'));
-    db.exec('CREATE VIEW sids AS SELECT 1 AS id');
+    db.exec('CREATE VIEW arkime_sids AS SELECT 1 AS id');
     db.close();
     const [ok, strict, anon] = await Promise.all([
       start(config('nosids', 'shared', 'nosids.db', true)),
@@ -198,7 +198,7 @@ describe('cookie tokens', () => {
     // like a users db account without write rights, the store is there but the salt can't be saved
     const Database = cjsRequire('better-sqlite3');
     const db = new Database(path.join(tmp, 'blocked.db'));
-    db.exec("DELETE FROM sids; CREATE TRIGGER nowrite BEFORE INSERT ON sids BEGIN SELECT RAISE(ABORT, 'denied'); END;");
+    db.exec("DELETE FROM arkime_sids; CREATE TRIGGER nowrite BEFORE INSERT ON arkime_sids BEGIN SELECT RAISE(ABORT, 'denied'); END;");
     db.close();
     const blocked = await start(anon);
     assert.match(await blocked.ask('mint'), /^c1\./);

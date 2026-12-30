@@ -9,6 +9,7 @@
 
 const Config = require('./config.js');
 const Db = require('./db.js');
+const DbESImpl = require('./db.es.js');
 const async = require('async');
 const { spawn, spawnSync } = require('child_process');
 const contentDisposition = require('content-disposition');
@@ -192,7 +193,7 @@ class SessionAPIs {
 
   static #scriptAggs = {
     'ip.dst:port': {
-      script: 'if (doc["destination.ip"].value.indexOf(".") > 0) {return doc["destination.ip"].value + ":" + doc["destination.port"].value} else {return doc["destination.ip"].value + "." + doc["destination.port"].value}',
+      script: DbESImpl.SEARCH_SCRIPTS.ipDstPort,
       dbField: 'destination.ip'
     }
   };
@@ -3093,7 +3094,7 @@ class SessionAPIs {
         query.query.bool.filter.push({
           script: {
             script: {
-              source: 'doc[params.field].size() > 0 && doc[params.field].value.toString().startsWith(params.prefix)',
+              source: DbESImpl.SEARCH_SCRIPTS.fieldStartsWith,
               params: { field: req.query.field, prefix: req.query.autocomplete }
             }
           }
@@ -4822,8 +4823,8 @@ class SessionAPIs {
           } else if (spec.isSpecial) {
             // Special fields use Painless scripts (no direct dbField mapping)
             const source = SRCDST_IP_FIELDS.includes(spec.field)
-              ? "if (doc['source.ip'].size() == 0) { return []; } return [doc['source.ip'].value, doc['destination.ip'].value];"
-              : "if (doc['destination.port'].size() == 0) { return []; } return [doc['destination.ip'].value + '_' + doc['destination.port'].value];";
+              ? DbESImpl.SEARCH_SCRIPTS.ipSrcDst
+              : DbESImpl.SEARCH_SCRIPTS.ipDstPortValues;
             wquery.aggregations[spec.aggName] = {
               terms: {
                 script: { source, lang: 'painless' },

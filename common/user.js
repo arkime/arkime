@@ -2344,6 +2344,11 @@ class UserDbImplementation {
       .then((version) => { this.#schemaVersion = version; return version; }, () => undefined);
 
     if (!Auth.isAnonymousMode()) {
+      // Now, a script like addUser.js can have closed the db by the next tick
+      const others = this.#conn.otherPrefixTables?.('users') ?? [];
+      if (others.length) {
+        console.log(`WARNING - There are no users with the prefix '${this.#prefix}' in ${ArkimeUtil.sanitizeStr(this.#conn.db.name)}, but there are in ${others.join(', ')}. Apps that share a SQLite usersDbUrl need the same usersDbPrefix`);
+      }
       process.nextTick(async () => {
         try {
           await this.#users.check();

@@ -72,6 +72,17 @@ const SESSION_SCRIPTS = {
       `
 };
 
+// The painless a sessions search can have, multiesAllow.js only lets multies send these
+const SEARCH_SCRIPTS = {
+  // ip.dst:port in spigraphhierarchy, an ipv6 address has a . before the port
+  ipDstPort: 'if (doc["destination.ip"].value.indexOf(".") > 0) {return doc["destination.ip"].value + ":" + doc["destination.port"].value} else {return doc["destination.ip"].value + "." + doc["destination.port"].value}',
+  // A dashboard widget's two addresses of a session, and its ip.dst:port
+  ipSrcDst: "if (doc['source.ip'].size() == 0) { return []; } return [doc['source.ip'].value, doc['destination.ip'].value];",
+  ipDstPortValues: "if (doc['destination.port'].size() == 0) { return []; } return [doc['destination.ip'].value + '_' + doc['destination.port'].value];",
+  // Typeahead of a number field, params field and prefix
+  fieldStartsWith: 'doc[params.field].size() > 0 && doc[params.field].value.toString().startsWith(params.prefix)'
+};
+
 // Elasticsearch ranks a bucket with no values for an avg or percentile (NaN),
 // min or max (+-Infinity) ahead of the others, so first order by whether the
 // metric's field has a value, ranking those buckets last
@@ -772,6 +783,7 @@ class DbESImpl {
 }
 
 DbESImpl.SESSION_SCRIPTS = SESSION_SCRIPTS;
+DbESImpl.SEARCH_SCRIPTS = SEARCH_SCRIPTS;
 
 DbESImpl.rankEmptyMetricsLast = rankEmptyMetricsLast;
 DbESImpl.shareStats = shareStats;
