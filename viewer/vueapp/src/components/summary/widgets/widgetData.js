@@ -344,6 +344,9 @@ export function dashboardPageQuery (route) {
  * bounding / cluster) for a widget's independent fetch, plus endpoint extras.
  */
 export function buildWidgetParams (route, store, widget, extra = {}) {
+  // a widget off a dashboard with its own search and time, like a detection's sessions
+  if (widget?.scope) { return { ...extra, ...widget.scope }; }
+
   const params = { ...extra, dashboardPage: dashboardPageQuery(route) };
 
   if (onDashboard(route)) {

@@ -534,6 +534,9 @@ SPDX-License-Identifier: Apache-2.0
                   </li>
                 </ul>
 
+                <div class="detection-sessions">
+                  <SessionsWidget :widget="sessionsWidget(d)" />
+                </div>
                 <router-link :to="sessionsLink(d)">
                   <v-icon icon="mdi-table" />
                   {{ $t('detections.viewSessions') }}
@@ -578,7 +581,7 @@ SPDX-License-Identifier: Apache-2.0
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from 'vue';
+import { ref, reactive, computed, watch, onMounted, provide } from 'vue';
 import { useStore } from 'vuex';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -593,6 +596,7 @@ import ArkimeLoading from '../utils/Loading.vue';
 import ArkimePaging from '@common/Pagination.vue';
 import ToggleBtn from '@common/ToggleBtn.vue';
 import ExpressionValue from '../utils/ExpressionValue.vue';
+import SessionsWidget from '../summary/widgets/SessionsWidget.vue';
 import { timezoneDateString } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 import DetectionsService from './DetectionsService.js';
@@ -635,6 +639,12 @@ const loadedExpression = ref(null);
 const unfiltered = computed(() => !loadedExpression.value || loadedExpression.value === DEFAULT_EXPRESSION);
 const expanded = ref({});
 const sessionCounts = ref({});
+// the dashboard's sessions list, without its title and menu
+provide('widgetBare', true);
+const SESSION_FIELDS = ['starttime', 'stoptime', 'ip.src', 'port.src', 'ip.dst', 'port.dst', 'protocols', 'packets', 'databytes'];
+function sessionsWidget (d) {
+  return { id: `detection-${d.id}`, viewMode: 'sessions', field: 'starttime', fields: SESSION_FIELDS, length: 10, scope: sessionsQuery(d) };
+}
 const selected = ref([]);
 const comment = ref('');
 const triaging = ref(false);
@@ -1064,6 +1074,10 @@ onMounted(() => {
 .history-list {
   margin: 4px 0 8px;
   padding-left: 1.2rem;
+}
+.detection-sessions {
+  margin: 0.5rem 0;
+  max-width: 100%;
 }
 .severity-count {
   background: none;
