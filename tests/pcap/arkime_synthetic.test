@@ -62558,6 +62558,1711 @@
      "_index" : "tests_sessions3-25m12"
     }
    }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 43
+    },
+    "destination" : {
+     "bytes" : 589,
+     "ip" : "10.9.233.2",
+     "mac" : [
+      "02:aa:00:02:33:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 80
+    },
+    "dstPayload8" : "485454502f312e31",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1766400543000,
+    "http" : {
+     "bodyMagic" : [
+      "application/pkix-cert"
+     ],
+     "bodyMagicCnt" : 1,
+     "clientVersion" : [
+      "1.1"
+     ],
+     "clientVersionCnt" : 1,
+     "host" : [
+      "pki.example"
+     ],
+     "hostCnt" : 1,
+     "md5" : [
+      "8f6abf8690124d22abfe8975aeaaf9c4"
+     ],
+     "md5Cnt" : 1,
+     "method" : [
+      "GET"
+     ],
+     "method-GET" : 1,
+     "methodCnt" : 1,
+     "path" : [
+      "/v3.cer"
+     ],
+     "pathCnt" : 1,
+     "requestBodyLen" : [
+      0
+     ],
+     "requestBodyLenCnt" : 1,
+     "requestHeader" : [
+      "host"
+     ],
+     "requestHeaderCnt" : 1,
+     "responseBodyLen" : [
+      346
+     ],
+     "responseBodyLenCnt" : 1,
+     "responseHeader" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderCnt" : 2,
+     "responseHeaderField" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderValue" : [
+      "346",
+      "application/pkix-cert"
+     ],
+     "responseHeaderValueCnt" : 2,
+     "serverVersion" : [
+      "1.1"
+     ],
+     "serverVersionCnt" : 1,
+     "sha256" : [
+      "2bfa6b233c9ae7bd084ce09f7fb534db6c606cb3d65315668e2383e311689b8f"
+     ],
+     "sha256Cnt" : 1,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
+     "statuscode" : [
+      200
+     ],
+     "statuscodeCnt" : 1,
+     "uri" : [
+      "pki.example/v3.cer"
+     ],
+     "uriCnt" : 1
+    },
+    "initRTT" : 10,
+    "ipProtocol" : 6,
+    "lastPacket" : 1766400543070,
+    "length" : 70,
+    "network" : {
+     "bytes" : 906,
+     "community_id" : "1:AOii+hbj+6n3MXlmnM3+xuC3wvY=",
+     "packets" : 8
+    },
+    "node" : "test",
+    "packetLen" : [
+     74,
+     74,
+     70,
+     113,
+     493,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     625004,
+     625078,
+     625152,
+     625222,
+     625335,
+     625828,
+     625898,
+     625968
+    ],
+    "packetRange" : {
+     "gte" : 1766400543000,
+     "lte" : 1766400543070
+    },
+    "protocol" : [
+     "http",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 423
+    },
+    "source" : {
+     "bytes" : 317,
+     "ip" : "10.9.233.1",
+     "mac" : [
+      "02:aa:00:02:33:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 50860
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "474554202f76332e",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 2,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 1000
+    },
+    "totDataBytes" : 466
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 43
+    },
+    "destination" : {
+     "bytes" : 528,
+     "ip" : "10.9.233.2",
+     "mac" : [
+      "02:aa:00:02:33:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 80
+    },
+    "dstPayload8" : "485454502f312e31",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1766400543080,
+    "http" : {
+     "bodyMagic" : [
+      "application/pkix-cert"
+     ],
+     "bodyMagicCnt" : 1,
+     "clientVersion" : [
+      "1.1"
+     ],
+     "clientVersionCnt" : 1,
+     "host" : [
+      "pki.example"
+     ],
+     "hostCnt" : 1,
+     "md5" : [
+      "59a466eababe6f70d4f77c61c1381344"
+     ],
+     "md5Cnt" : 1,
+     "method" : [
+      "GET"
+     ],
+     "method-GET" : 1,
+     "methodCnt" : 1,
+     "path" : [
+      "/v1.cer"
+     ],
+     "pathCnt" : 1,
+     "requestBodyLen" : [
+      0
+     ],
+     "requestBodyLenCnt" : 1,
+     "requestHeader" : [
+      "host"
+     ],
+     "requestHeaderCnt" : 1,
+     "responseBodyLen" : [
+      285
+     ],
+     "responseBodyLenCnt" : 1,
+     "responseHeader" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderCnt" : 2,
+     "responseHeaderField" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderValue" : [
+      "285",
+      "application/pkix-cert"
+     ],
+     "responseHeaderValueCnt" : 2,
+     "serverVersion" : [
+      "1.1"
+     ],
+     "serverVersionCnt" : 1,
+     "sha256" : [
+      "d5cb57a1fd9d2e0bb47834427d20eaf203f059efc332dc4522c5840ca05e7b74"
+     ],
+     "sha256Cnt" : 1,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
+     "statuscode" : [
+      200
+     ],
+     "statuscodeCnt" : 1,
+     "uri" : [
+      "pki.example/v1.cer"
+     ],
+     "uriCnt" : 1
+    },
+    "initRTT" : 10,
+    "ipProtocol" : 6,
+    "lastPacket" : 1766400543150,
+    "length" : 70,
+    "network" : {
+     "bytes" : 845,
+     "community_id" : "1:Zw6AKksewnztAJ5ga1P4Po/91gQ=",
+     "packets" : 8
+    },
+    "node" : "test",
+    "packetLen" : [
+     74,
+     74,
+     70,
+     113,
+     432,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     626038,
+     626112,
+     626186,
+     626256,
+     626369,
+     626801,
+     626871,
+     626941
+    ],
+    "packetRange" : {
+     "gte" : 1766400543080,
+     "lte" : 1766400543150
+    },
+    "protocol" : [
+     "http",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 362
+    },
+    "source" : {
+     "bytes" : 317,
+     "ip" : "10.9.233.1",
+     "mac" : [
+      "02:aa:00:02:33:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 50861
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "474554202f76312e",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 2,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 1000
+    },
+    "totDataBytes" : 405
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 43
+    },
+    "destination" : {
+     "bytes" : 454,
+     "ip" : "10.9.233.2",
+     "mac" : [
+      "02:aa:00:02:33:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 80
+    },
+    "dstPayload8" : "485454502f312e31",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1766400543160,
+    "http" : {
+     "bodyMagic" : [
+      "application/pkix-crl"
+     ],
+     "bodyMagicCnt" : 1,
+     "clientVersion" : [
+      "1.1"
+     ],
+     "clientVersionCnt" : 1,
+     "host" : [
+      "pki.example"
+     ],
+     "hostCnt" : 1,
+     "md5" : [
+      "7d6abc762dfeebdcdc1165952db7d5ee"
+     ],
+     "md5Cnt" : 1,
+     "method" : [
+      "GET"
+     ],
+     "method-GET" : 1,
+     "methodCnt" : 1,
+     "path" : [
+      "/v2.crl"
+     ],
+     "pathCnt" : 1,
+     "requestBodyLen" : [
+      0
+     ],
+     "requestBodyLenCnt" : 1,
+     "requestHeader" : [
+      "host"
+     ],
+     "requestHeaderCnt" : 1,
+     "responseBodyLen" : [
+      212
+     ],
+     "responseBodyLenCnt" : 1,
+     "responseHeader" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderCnt" : 2,
+     "responseHeaderField" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderValue" : [
+      "212",
+      "application/pkix-crl"
+     ],
+     "responseHeaderValueCnt" : 2,
+     "serverVersion" : [
+      "1.1"
+     ],
+     "serverVersionCnt" : 1,
+     "sha256" : [
+      "bc33ec4b7d09264db6f3172fa51b19acb0677c4be73972b4467787863ccdaedd"
+     ],
+     "sha256Cnt" : 1,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
+     "statuscode" : [
+      200
+     ],
+     "statuscodeCnt" : 1,
+     "uri" : [
+      "pki.example/v2.crl"
+     ],
+     "uriCnt" : 1
+    },
+    "initRTT" : 10,
+    "ipProtocol" : 6,
+    "lastPacket" : 1766400543230,
+    "length" : 70,
+    "network" : {
+     "bytes" : 771,
+     "community_id" : "1:FYd4YrHmQILfGy+7Cox3Iu8X8b4=",
+     "packets" : 8
+    },
+    "node" : "test",
+    "packetLen" : [
+     74,
+     74,
+     70,
+     113,
+     358,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     627011,
+     627085,
+     627159,
+     627229,
+     627342,
+     627700,
+     627770,
+     627840
+    ],
+    "packetRange" : {
+     "gte" : 1766400543160,
+     "lte" : 1766400543230
+    },
+    "protocol" : [
+     "http",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 288
+    },
+    "source" : {
+     "bytes" : 317,
+     "ip" : "10.9.233.1",
+     "mac" : [
+      "02:aa:00:02:33:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 50862
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "474554202f76322e",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 2,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 1000
+    },
+    "totDataBytes" : 331
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 43
+    },
+    "destination" : {
+     "bytes" : 451,
+     "ip" : "10.9.233.2",
+     "mac" : [
+      "02:aa:00:02:33:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 80
+    },
+    "dstPayload8" : "485454502f312e31",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1766400543240,
+    "http" : {
+     "bodyMagic" : [
+      "application/pkix-crl"
+     ],
+     "bodyMagicCnt" : 1,
+     "clientVersion" : [
+      "1.1"
+     ],
+     "clientVersionCnt" : 1,
+     "host" : [
+      "pki.example"
+     ],
+     "hostCnt" : 1,
+     "md5" : [
+      "8de9aad65b4141c778fbe9186073ab49"
+     ],
+     "md5Cnt" : 1,
+     "method" : [
+      "GET"
+     ],
+     "method-GET" : 1,
+     "methodCnt" : 1,
+     "path" : [
+      "/v1.crl"
+     ],
+     "pathCnt" : 1,
+     "requestBodyLen" : [
+      0
+     ],
+     "requestBodyLenCnt" : 1,
+     "requestHeader" : [
+      "host"
+     ],
+     "requestHeaderCnt" : 1,
+     "responseBodyLen" : [
+      209
+     ],
+     "responseBodyLenCnt" : 1,
+     "responseHeader" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderCnt" : 2,
+     "responseHeaderField" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderValue" : [
+      "209",
+      "application/pkix-crl"
+     ],
+     "responseHeaderValueCnt" : 2,
+     "serverVersion" : [
+      "1.1"
+     ],
+     "serverVersionCnt" : 1,
+     "sha256" : [
+      "dec58e79cd31bc661485504e3ebcd7bd4abe2d70ead914f4a5a9b3c6b0a42110"
+     ],
+     "sha256Cnt" : 1,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
+     "statuscode" : [
+      200
+     ],
+     "statuscodeCnt" : 1,
+     "uri" : [
+      "pki.example/v1.crl"
+     ],
+     "uriCnt" : 1
+    },
+    "initRTT" : 10,
+    "ipProtocol" : 6,
+    "lastPacket" : 1766400543310,
+    "length" : 70,
+    "network" : {
+     "bytes" : 768,
+     "community_id" : "1:rgwONkmyVWkJK0xAsjUN3/KQcgE=",
+     "packets" : 8
+    },
+    "node" : "test",
+    "packetLen" : [
+     74,
+     74,
+     70,
+     113,
+     355,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     627910,
+     627984,
+     628058,
+     628128,
+     628241,
+     628596,
+     628666,
+     628736
+    ],
+    "packetRange" : {
+     "gte" : 1766400543240,
+     "lte" : 1766400543310
+    },
+    "protocol" : [
+     "http",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 285
+    },
+    "source" : {
+     "bytes" : 317,
+     "ip" : "10.9.233.1",
+     "mac" : [
+      "02:aa:00:02:33:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 50863
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "474554202f76312e",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 2,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 1000
+    },
+    "totDataBytes" : 328
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 44
+    },
+    "destination" : {
+     "bytes" : 508,
+     "ip" : "10.9.233.2",
+     "mac" : [
+      "02:aa:00:02:33:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 4,
+     "port" : 80
+    },
+    "dstPayload8" : "485454502f312e31",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1766400543320,
+    "http" : {
+     "bodyMagic" : [
+      "application/pkix-crl"
+     ],
+     "bodyMagicCnt" : 1,
+     "clientVersion" : [
+      "1.1"
+     ],
+     "clientVersionCnt" : 1,
+     "host" : [
+      "pki.example"
+     ],
+     "hostCnt" : 1,
+     "md5" : [
+      "7d6abc762dfeebdcdc1165952db7d5ee"
+     ],
+     "md5Cnt" : 1,
+     "method" : [
+      "GET"
+     ],
+     "method-GET" : 1,
+     "methodCnt" : 1,
+     "path" : [
+      "/cut.crl"
+     ],
+     "pathCnt" : 1,
+     "requestBodyLen" : [
+      0
+     ],
+     "requestBodyLenCnt" : 1,
+     "requestHeader" : [
+      "host"
+     ],
+     "requestHeaderCnt" : 1,
+     "responseBodyLen" : [
+      212
+     ],
+     "responseBodyLenCnt" : 1,
+     "responseHeader" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderCnt" : 2,
+     "responseHeaderField" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderValue" : [
+      "212",
+      "application/pkix-crl"
+     ],
+     "responseHeaderValueCnt" : 2,
+     "serverVersion" : [
+      "1.1"
+     ],
+     "serverVersionCnt" : 1,
+     "sha256" : [
+      "bc33ec4b7d09264db6f3172fa51b19acb0677c4be73972b4467787863ccdaedd"
+     ],
+     "sha256Cnt" : 1,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
+     "statuscode" : [
+      200
+     ],
+     "statuscodeCnt" : 1,
+     "uri" : [
+      "pki.example/cut.crl"
+     ],
+     "uriCnt" : 1
+    },
+    "initRTT" : 10,
+    "ipProtocol" : 6,
+    "lastPacket" : 1766400543400,
+    "length" : 80,
+    "network" : {
+     "bytes" : 826,
+     "community_id" : "1:7rC3JVUdgl0fgZuTsldIvJnh8tA=",
+     "packets" : 9
+    },
+    "node" : "test",
+    "packetLen" : [
+     74,
+     74,
+     70,
+     114,
+     296,
+     132,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     628806,
+     628880,
+     628954,
+     629024,
+     629138,
+     629434,
+     629566,
+     629636,
+     629706
+    ],
+    "packetRange" : {
+     "gte" : 1766400543320,
+     "lte" : 1766400543400
+    },
+    "protocol" : [
+     "http",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 288
+    },
+    "source" : {
+     "bytes" : 318,
+     "ip" : "10.9.233.1",
+     "mac" : [
+      "02:aa:00:02:33:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 50864
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "474554202f637574",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 3,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 1000
+    },
+    "totDataBytes" : 332
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 171
+    },
+    "destination" : {
+     "bytes" : 512,
+     "ip" : "10.9.233.2",
+     "mac" : [
+      "02:aa:00:02:33:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 80
+    },
+    "dstPayload8" : "485454502f312e31",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1766400543410,
+    "http" : {
+     "bodyMagic" : [
+      "application/ocsp-request",
+      "application/ocsp-response"
+     ],
+     "bodyMagicCnt" : 2,
+     "clientVersion" : [
+      "1.1"
+     ],
+     "clientVersionCnt" : 1,
+     "host" : [
+      "pki.example"
+     ],
+     "hostCnt" : 1,
+     "md5" : [
+      "01457d9f317a92dbca5c1db42a496467",
+      "296e64cfd62181ccd1b045b7af84109d"
+     ],
+     "md5Cnt" : 2,
+     "method" : [
+      "POST"
+     ],
+     "method-POST" : 1,
+     "methodCnt" : 1,
+     "path" : [
+      "/ocsp"
+     ],
+     "pathCnt" : 1,
+     "requestBodyLen" : [
+      69
+     ],
+     "requestBodyLenCnt" : 1,
+     "requestHeader" : [
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "requestHeaderCnt" : 3,
+     "requestHeaderField" : [
+      "content-length",
+      "content-type"
+     ],
+     "requestHeaderValue" : [
+      "69",
+      "application/ocsp-request"
+     ],
+     "requestHeaderValueCnt" : 2,
+     "responseBodyLen" : [
+      265
+     ],
+     "responseBodyLenCnt" : 1,
+     "responseHeader" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderCnt" : 2,
+     "responseHeaderField" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderValue" : [
+      "265",
+      "application/ocsp-response"
+     ],
+     "responseHeaderValueCnt" : 2,
+     "serverVersion" : [
+      "1.1"
+     ],
+     "serverVersionCnt" : 1,
+     "sha256" : [
+      "7ec6512c7161b3c7731646ad7716290d7db62b7bccd3438f449dec1742ed15c0",
+      "fad44475a225dfb2c1a946b20e7d4c335fb5c45290830ed4c90660e465e676e6"
+     ],
+     "sha256Cnt" : 2,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
+     "statuscode" : [
+      200
+     ],
+     "statuscodeCnt" : 1,
+     "uri" : [
+      "pki.example/ocsp"
+     ],
+     "uriCnt" : 1
+    },
+    "initRTT" : 10,
+    "ipProtocol" : 6,
+    "lastPacket" : 1766400543480,
+    "length" : 70,
+    "network" : {
+     "bytes" : 957,
+     "community_id" : "1:0zkv7SI4NckcLQ0NPo+ilamyt0o=",
+     "packets" : 8
+    },
+    "node" : "test",
+    "packetLen" : [
+     74,
+     74,
+     70,
+     241,
+     416,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     629776,
+     629850,
+     629924,
+     629994,
+     630235,
+     630651,
+     630721,
+     630791
+    ],
+    "packetRange" : {
+     "gte" : 1766400543410,
+     "lte" : 1766400543480
+    },
+    "protocol" : [
+     "http",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 346
+    },
+    "source" : {
+     "bytes" : 445,
+     "ip" : "10.9.233.1",
+     "mac" : [
+      "02:aa:00:02:33:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 50865
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "504f5354202f6f63",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 2,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 1000
+    },
+    "totDataBytes" : 517
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 175
+    },
+    "destination" : {
+     "bytes" : 250,
+     "ip" : "10.9.233.2",
+     "mac" : [
+      "02:aa:00:02:33:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 80
+    },
+    "dstPayload8" : "485454502f312e31",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1766400543490,
+    "http" : {
+     "bodyMagic" : [
+      "application/ocsp-request",
+      "application/ocsp-response"
+     ],
+     "bodyMagicCnt" : 2,
+     "clientVersion" : [
+      "1.1"
+     ],
+     "clientVersionCnt" : 1,
+     "host" : [
+      "pki.example"
+     ],
+     "hostCnt" : 1,
+     "md5" : [
+      "01457d9f317a92dbca5c1db42a496467",
+      "78c2df682c819f241d97b8f0964d6555"
+     ],
+     "md5Cnt" : 2,
+     "method" : [
+      "POST"
+     ],
+     "method-POST" : 1,
+     "methodCnt" : 1,
+     "path" : [
+      "/trylater"
+     ],
+     "pathCnt" : 1,
+     "requestBodyLen" : [
+      69
+     ],
+     "requestBodyLenCnt" : 1,
+     "requestHeader" : [
+      "content-length",
+      "content-type",
+      "host"
+     ],
+     "requestHeaderCnt" : 3,
+     "requestHeaderField" : [
+      "content-length",
+      "content-type"
+     ],
+     "requestHeaderValue" : [
+      "69",
+      "application/ocsp-request"
+     ],
+     "requestHeaderValueCnt" : 2,
+     "responseBodyLen" : [
+      5
+     ],
+     "responseBodyLenCnt" : 1,
+     "responseHeader" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderCnt" : 2,
+     "responseHeaderField" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderValue" : [
+      "5",
+      "application/ocsp-response"
+     ],
+     "responseHeaderValueCnt" : 2,
+     "serverVersion" : [
+      "1.1"
+     ],
+     "serverVersionCnt" : 1,
+     "sha256" : [
+      "fad44475a225dfb2c1a946b20e7d4c335fb5c45290830ed4c90660e465e676e6",
+      "fbd4659d4015d0c863b798196d20b58d657d12960fbc96fcf8c22e2c10d29440"
+     ],
+     "sha256Cnt" : 2,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
+     "statuscode" : [
+      200
+     ],
+     "statuscodeCnt" : 1,
+     "uri" : [
+      "pki.example/trylater"
+     ],
+     "uriCnt" : 1
+    },
+    "initRTT" : 10,
+    "ipProtocol" : 6,
+    "lastPacket" : 1766400543559,
+    "length" : 69,
+    "network" : {
+     "bytes" : 699,
+     "community_id" : "1:cPMdlMsqsWotZym/FcrS6K+3Ups=",
+     "packets" : 8
+    },
+    "node" : "test",
+    "packetLen" : [
+     74,
+     74,
+     70,
+     245,
+     154,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     630861,
+     630935,
+     631009,
+     631079,
+     631324,
+     631478,
+     631548,
+     631618
+    ],
+    "packetRange" : {
+     "gte" : 1766400543490,
+     "lte" : 1766400543559
+    },
+    "protocol" : [
+     "http",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 84
+    },
+    "source" : {
+     "bytes" : 449,
+     "ip" : "10.9.233.1",
+     "mac" : [
+      "02:aa:00:02:33:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 50866
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "504f5354202f7472",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 2,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 1000
+    },
+    "totDataBytes" : 259
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 45
+    },
+    "destination" : {
+     "bytes" : 457,
+     "ip" : "10.9.233.2",
+     "mac" : [
+      "02:aa:00:02:33:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 80
+    },
+    "dstPayload8" : "485454502f312e31",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1766400543569,
+    "http" : {
+     "clientVersion" : [
+      "1.1"
+     ],
+     "clientVersionCnt" : 1,
+     "host" : [
+      "pki.example"
+     ],
+     "hostCnt" : 1,
+     "md5" : [
+      "d65b0fe901fdecd86222055b978c159c"
+     ],
+     "md5Cnt" : 1,
+     "method" : [
+      "GET"
+     ],
+     "method-GET" : 1,
+     "methodCnt" : 1,
+     "path" : [
+      "/leaf.csr"
+     ],
+     "pathCnt" : 1,
+     "requestBodyLen" : [
+      0
+     ],
+     "requestBodyLenCnt" : 1,
+     "requestHeader" : [
+      "host"
+     ],
+     "requestHeaderCnt" : 1,
+     "responseBodyLen" : [
+      217
+     ],
+     "responseBodyLenCnt" : 1,
+     "responseHeader" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderCnt" : 2,
+     "responseHeaderField" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderValue" : [
+      "217",
+      "application/pkcs10"
+     ],
+     "responseHeaderValueCnt" : 2,
+     "serverVersion" : [
+      "1.1"
+     ],
+     "serverVersionCnt" : 1,
+     "sha256" : [
+      "5e694604682fa3b5aa1d53ff927acc161cf856ca60802f334f31f976bd00826d"
+     ],
+     "sha256Cnt" : 1,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
+     "statuscode" : [
+      200
+     ],
+     "statuscodeCnt" : 1,
+     "uri" : [
+      "pki.example/leaf.csr"
+     ],
+     "uriCnt" : 1
+    },
+    "initRTT" : 10,
+    "ipProtocol" : 6,
+    "lastPacket" : 1766400543639,
+    "length" : 70,
+    "network" : {
+     "bytes" : 776,
+     "community_id" : "1:4eK5rx86/9YJppkb1TZ4YvT4Bt8=",
+     "packets" : 8
+    },
+    "node" : "test",
+    "packetLen" : [
+     74,
+     74,
+     70,
+     115,
+     361,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     631688,
+     631762,
+     631836,
+     631906,
+     632021,
+     632382,
+     632452,
+     632522
+    ],
+    "packetRange" : {
+     "gte" : 1766400543569,
+     "lte" : 1766400543639
+    },
+    "protocol" : [
+     "http",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 291
+    },
+    "source" : {
+     "bytes" : 319,
+     "ip" : "10.9.233.1",
+     "mac" : [
+      "02:aa:00:02:33:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 50867
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "474554202f6c6561",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 2,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 1000
+    },
+    "totDataBytes" : 336
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 45
+    },
+    "destination" : {
+     "bytes" : 257,
+     "ip" : "10.9.233.2",
+     "mac" : [
+      "02:aa:00:02:33:02"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 80
+    },
+    "dstPayload8" : "485454502f312e31",
+    "dstTTL" : [
+     64
+    ],
+    "dstTTLCnt" : 1,
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1766400543649,
+    "http" : {
+     "clientVersion" : [
+      "1.1"
+     ],
+     "clientVersionCnt" : 1,
+     "host" : [
+      "pki.example"
+     ],
+     "hostCnt" : 1,
+     "md5" : [
+      "e216cbad9baa68deb1ebfc34bbcbe50d"
+     ],
+     "md5Cnt" : 1,
+     "method" : [
+      "GET"
+     ],
+     "method-GET" : 1,
+     "methodCnt" : 1,
+     "path" : [
+      "/zero.txt"
+     ],
+     "pathCnt" : 1,
+     "requestBodyLen" : [
+      0
+     ],
+     "requestBodyLenCnt" : 1,
+     "requestHeader" : [
+      "host"
+     ],
+     "requestHeaderCnt" : 1,
+     "responseBodyLen" : [
+      26
+     ],
+     "responseBodyLenCnt" : 1,
+     "responseHeader" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderCnt" : 2,
+     "responseHeaderField" : [
+      "content-length",
+      "content-type"
+     ],
+     "responseHeaderValue" : [
+      "26",
+      "text/plain"
+     ],
+     "responseHeaderValueCnt" : 2,
+     "serverVersion" : [
+      "1.1"
+     ],
+     "serverVersionCnt" : 1,
+     "sha256" : [
+      "4a31bf911a03c31ba8a4351208e5a01b79afbd999dfceb90cdb2492a125d6b07"
+     ],
+     "sha256Cnt" : 1,
+     "statusMsg" : [
+      "OK"
+     ],
+     "statusMsgCnt" : 1,
+     "statuscode" : [
+      200
+     ],
+     "statuscodeCnt" : 1,
+     "uri" : [
+      "pki.example/zero.txt"
+     ],
+     "uriCnt" : 1
+    },
+    "initRTT" : 10,
+    "ipProtocol" : 6,
+    "lastPacket" : 1766400543719,
+    "length" : 70,
+    "network" : {
+     "bytes" : 576,
+     "community_id" : "1:OfN8EKxszueTWybn3sDMe89XMOU=",
+     "packets" : 8
+    },
+    "node" : "test",
+    "packetLen" : [
+     74,
+     74,
+     70,
+     115,
+     161,
+     70,
+     70,
+     70
+    ],
+    "packetPos" : [
+     632592,
+     632666,
+     632740,
+     632810,
+     632925,
+     633086,
+     633156,
+     633226
+    ],
+    "packetRange" : {
+     "gte" : 1766400543649,
+     "lte" : 1766400543719
+    },
+    "protocol" : [
+     "http",
+     "tcp"
+    ],
+    "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "http"
+    ],
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 91
+    },
+    "source" : {
+     "bytes" : 319,
+     "ip" : "10.9.233.1",
+     "mac" : [
+      "02:aa:00:02:33:01"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 5,
+     "port" : 50868
+    },
+    "srcISNCnt" : 1,
+    "srcPayload8" : "474554202f7a6572",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tcpSynAckValidated" : true,
+    "tcpSynValidated" : true,
+    "tcpflags" : {
+     "ack" : 2,
+     "ae" : 0,
+     "cwr" : 0,
+     "dstZero" : 0,
+     "ece" : 0,
+     "fin" : 2,
+     "psh" : 2,
+     "rst" : 0,
+     "srcZero" : 0,
+     "syn" : 1,
+     "syn-ack" : 1,
+     "urg" : 0
+    },
+    "tcpseq" : {
+     "dst" : 0,
+     "src" : 1000
+    },
+    "totDataBytes" : 136
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-25m12"
+    }
+   }
   }
  ]
 }

@@ -53,6 +53,114 @@ LOCAL uint32_t          tlsServerCertificateFunc;
 LOCAL uint32_t          tlsClientCertificateFunc;
 LOCAL GHashTable        *subParserHash;
 /******************************************************************************/
+// Reads the next element, id is its whole identifier octet. The element can be cut short, data is usually just the start of a body.
+LOCAL gboolean arkime_parsers_magic_der_next(BSB *bsb, uint8_t *id, BSB *inner)
+{
+    if (BSB_REMAINING(*bsb) < 2)
+        return FALSE;
+
+    *id = *BSB_WORK_PTR(*bsb);
+
+    uint32_t apc, atag, alen;
+    uint8_t *value = arkime_parsers_asn_get_tlv(bsb, &apc, &atag, &alen);
+    if (!value)
+        return FALSE;
+
+    BSB_INIT(*inner, value, alen);
+    return TRUE;
+}
+/******************************************************************************/
+// An AlgorithmIdentifier is a SEQUENCE that starts with an OID
+LOCAL gboolean arkime_parsers_magic_der_is_alg(uint8_t id, const BSB *inner)
+{
+    return id == 0x30 && BSB_REMAINING(*inner) > 0 && *BSB_WORK_PTR(*inner) == 0x06;
+}
+/******************************************************************************/
+// Tell the DER bodies PKI sends over http apart by their structure, there are no magic bytes
+LOCAL const char *arkime_parsers_magic_der(const uint8_t *data, int len)
+{
+    BSB     bsb, outer, tbs, inner;
+    uint8_t id;
+
+    BSB_INIT(bsb, data, len);
+    if (!arkime_parsers_magic_der_next(&bsb, &id, &outer) || id != 0x30)
+        return NULL;
+
+    if (!arkime_parsers_magic_der_next(&outer, &id, &tbs))
+        return NULL;
+
+    // OCSPResponse - ENUMERATED status, only a successful one has [0] { SEQUENCE { OID id-pkix-ocsp-basic
+    if (id == 0x0a) {
+        if (BSB_REMAINING(tbs) != 1)
+            return NULL;
+        const uint8_t status = *BSB_WORK_PTR(tbs);
+        if (status != 0)
+            return len == 5 && status <= 6 ? "application/ocsp-response" : NULL;
+
+        BSB bytes, oid;
+        if (!arkime_parsers_magic_der_next(&outer, &id, &bytes) || id != 0xa0 ||
+            !arkime_parsers_magic_der_next(&bytes, &id, &inner) || id != 0x30 ||
+            !arkime_parsers_magic_der_next(&inner, &id, &oid) || id != 0x06)
+            return NULL;
+        if (BSB_REMAINING(oid) == 9 && memcmp(BSB_WORK_PTR(oid), "\x2b\x06\x01\x05\x05\x07\x30\x01\x01", 9) == 0)
+            return "application/ocsp-response";
+        return NULL;
+    }
+
+    if (id != 0x30 || !arkime_parsers_magic_der_next(&tbs, &id, &inner))
+        return NULL;
+
+    // [0] version, a v2/v3 Certificate or an OCSPRequest that didn't leave out the default
+    gboolean version = FALSE;
+    if (id == 0xa0) {
+        BSB num;
+        if (!arkime_parsers_magic_der_next(&inner, &id, &num) || id != 0x02 || BSB_REMAINING(num) != 1)
+            return NULL;
+        version = TRUE;
+        if (!arkime_parsers_magic_der_next(&tbs, &id, &inner))
+            return NULL;
+    }
+
+    // Certificate serialNumber, or the version of a v2 CertificateList
+    gboolean number = FALSE;
+    if (id == 0x02) {
+        number = TRUE;
+        if (!arkime_parsers_magic_der_next(&tbs, &id, &inner))
+            return NULL;
+    }
+
+    if (arkime_parsers_magic_der_is_alg(id, &inner)) {
+        if (version)
+            return number ? "application/pkix-cert" : NULL;
+
+        // After the issuer a v1 Certificate has a SEQUENCE of two times, a CertificateList just has the time
+        if (!arkime_parsers_magic_der_next(&tbs, &id, &inner) || id != 0x30 ||
+            !arkime_parsers_magic_der_next(&tbs, &id, &inner))
+            return NULL;
+        if (id == 0x17 || id == 0x18)
+            return "application/pkix-crl";
+        if (number && id == 0x30 && BSB_REMAINING(inner) > 0 && (*BSB_WORK_PTR(inner) == 0x17 || *BSB_WORK_PTR(inner) == 0x18))
+            return "application/pkix-cert";
+        return NULL;
+    }
+
+    if (number)
+        return NULL;
+
+    // OCSPRequest - optional [1] requestorName, then requestList { Request { CertID { hashAlgorithm
+    if (id == 0xa1 && !arkime_parsers_magic_der_next(&tbs, &id, &inner))
+        return NULL;
+
+    BSB request, certId, alg;
+    if (id == 0x30 &&
+        arkime_parsers_magic_der_next(&inner, &id, &request) && id == 0x30 &&
+        arkime_parsers_magic_der_next(&request, &id, &certId) && id == 0x30 &&
+        arkime_parsers_magic_der_next(&certId, &id, &alg) && arkime_parsers_magic_der_is_alg(id, &alg))
+        return "application/ocsp-request";
+
+    return NULL;
+}
+/******************************************************************************/
 #define MAGIC_MATCH(offset, needle) memcmp(data+offset, needle, sizeof(needle)-1) == 0
 #define MAGIC_MATCH_LEN(offset, needle) ((len > (int)sizeof(needle)-1+offset) && (memcmp(data+offset, needle, sizeof(needle)-1) == 0))
 
@@ -107,31 +215,14 @@ LOCAL const char *arkime_parsers_magic_basic(ArkimeSession_t *session, int field
             return MAGIC_RESULT("application/x-compress");
         }
         break;
-#ifdef OID_DECODE_SOMEDAY
-    case 0x30:
-        if (len > 100 && (gchar)data[1] == (gchar)0x82) {
-            ArkimeASNSeq_t seq[5];
-            int num = arkime_parsers_asn_get_sequence(seq, 5, (uint8_t *)data, len, TRUE);
-            for (int i = 0; i < num; i++) {
-                if (seq[i].pc && seq[i].tag == 16) {
-                    BSB tbsb;
-                    BSB_INIT(tbsb, seq[i].value, seq[i].len);
-                    uint32_t ipc, itag, ilen;
-                    uint8_t *ivalue;
-                    ivalue = arkime_parsers_asn_get_tlv(&tbsb, &ipc, &itag, &ilen);
-                    if (itag != 6)
-                        continue;
-                    char oid[100];
-                    arkime_parsers_asn_decode_oid(oid, sizeof(oid), ivalue, ilen);
-                    printf("%s ", oid);
-                    arkime_print_hex_string(ivalue, ilen);
-                    if (ilen == 9 && MAGIC_MATCH(ivalue, "\x2a\x86\x48\x86\xf7\x0d\x01\x01\x05")) {
-                    }
-                }
-            }
+    case 0x30: {
+        const char *der = arkime_parsers_magic_der((const uint8_t *)data, len);
+        if (der) {
+            arkime_field_string_add(field, session, der, -1, TRUE);
+            return der;
         }
         break;
-#endif
+    }
     case '\050':
         if (MAGIC_MATCH(0, "\050\265\057\375")) {
             return MAGIC_RESULT("application/zstd");
