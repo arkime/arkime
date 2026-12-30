@@ -12,6 +12,7 @@
 #include "patricia.h"
 
 extern ArkimeConfig_t        config;
+extern uint8_t               arkime_char_to_hexstr[256][3];
 extern ArkimeProtocol_t      mProtocols[ARKIME_MPROTOCOL_MAX];
 
 LOCAL HASH_VAR(d_, fieldsByDb, ArkimeFieldInfo_t, 307);
@@ -1474,17 +1475,21 @@ added:
     return TRUE;
 }
 /******************************************************************************/
+// Called for the first packets of every session, snprintf is too slow. str must hold at least 18 bytes
+LOCAL void arkime_field_mac_str(char *str, const uint8_t *mac)
+{
+    for (int i = 0; i < 6; i++) {
+        memcpy(str + i * 3, arkime_char_to_hexstr[mac[i]], 2);
+        str[i * 3 + 2] = ':';
+    }
+    str[17] = 0;
+}
+/******************************************************************************/
 void arkime_field_macoui_add(ArkimeSession_t *session, int macField, int ouiField, const uint8_t *mac)
 {
     char str[20];
 
-    snprintf(str, sizeof(str), "%02x:%02x:%02x:%02x:%02x:%02x",
-             mac[0],
-             mac[1],
-             mac[2],
-             mac[3],
-             mac[4],
-             mac[5]);
+    arkime_field_mac_str(str, mac);
 
     if (arkime_field_string_add(macField, session, str, 17, TRUE))
         arkime_db_oui_lookup(ouiField, session, mac);
@@ -1497,7 +1502,7 @@ gboolean arkime_field_mac_has(int pos, ArkimeSession_t *session, const uint8_t *
         return FALSE;
 
     char str[20];
-    snprintf(str, sizeof(str), "%02x:%02x:%02x:%02x:%02x:%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    arkime_field_mac_str(str, mac);
 
     ArkimeString_t *hstring;
     HASH_FIND_HASH(s_, *(session->fields[pos]->shash), arkime_string_hash_len(str, 17), str, hstring);
