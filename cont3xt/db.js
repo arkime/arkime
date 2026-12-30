@@ -72,10 +72,10 @@ const collections = {
 // Viewer views could share the old views table, cont3xt's are the ones with a creator. The viewer puts the users
 // prefix on that table, usersTable looks for it there too.
 const legacy = {
-  cont3xt_links: { sqlite: { table: 'link_groups' } },
-  cont3xt_views: { sqlite: { table: 'views' }, usersTable: true, where: { creator: { $exists: true } } },
-  cont3xt_history: { sqlite: { table: 'audits' } },
-  cont3xt_overviews: { sqlite: { table: 'overviews' } }
+  cont3xt_links: { table: 'link_groups' },
+  cont3xt_views: { table: 'views', usersTable: true, field: 'creator' },
+  cont3xt_history: { table: 'audits' },
+  cont3xt_overviews: { table: 'overviews' }
 };
 
 // Docs the creator owns or one of the roles can edit or view
@@ -110,35 +110,17 @@ class Db {
     try {
       await Promise.all([Db.#linkGroups.init(), Db.#views.init(), Db.#audits.init(), Db.#overviews.init()]);
       for (const coll of [Db.#linkGroups, Db.#views, Db.#audits, Db.#overviews]) {
-        const old = legacy[coll.name];
-        const tables = new Set([old.sqlite.table]);
-        if (old.usersTable) { tables.add(ArkimeUtil.formatPrefix(ArkimeConfig.usersPrefix()) + old.sqlite.table); }
-        const fresh = conn.hasCollection && await coll.count() === 0;
-        for (const table of fresh ? tables : []) {
-          await Db.#moveLegacy(conn, coll, { sqlite: { table }, where: old.where });
-        }
+        // Only SQLite had the older names
+        if (!coll.moveFrom) { continue; }
+        const { table, usersTable, field } = legacy[coll.name];
+        const tables = new Set([table]);
+        if (usersTable) { tables.add(ArkimeUtil.formatPrefix(ArkimeConfig.usersPrefix()) + table); }
+        const moved = await coll.moveFrom(tables, field);
+        if (moved > 0) { console.log(`Moved ${moved} cont3xt docs to ${coll.name}`); }
       }
     } catch (err) {
       console.log('ERROR - creating cont3xt tables', err);
       process.exit(1);
-    }
-  }
-
-  // Copy a collection from an old name, when the new one was empty at startup, then drop the copied docs
-  static async #moveLegacy (conn, coll, old) {
-    const oldName = `legacy_${old.sqlite.table}`;
-    if (!await conn.hasCollection(oldName, old)) { return; }
-
-    const from = conn.collection(oldName, old);
-    const { data } = await from.find({ where: old.where });
-    for (const { id, doc } of data) {
-      await coll.put(id, doc);
-    }
-    for (const { id } of data) {
-      await from.delete(id);
-    }
-    if (data.length > 0) {
-      console.log(`Moved ${data.length} cont3xt docs to ${coll.name}`);
     }
   }
 

@@ -24,6 +24,7 @@ const built = fs.existsSync(new URL('../arkstore/arkstore.node', import.meta.url
 const Auth = cjsRequire('../common/auth.js');
 const ArkimeDb = cjsRequire('../common/arkimeDb.js');
 const DbESImpl = cjsRequire('../viewer/db.es.js');
+const DetectionWriter = cjsRequire('../viewer/detectionWriter.js');
 
 const T = Date.UTC(2026, 11, 21);
 const SECRETS = { one: 'secretMARK1', two: 'secretMARK2' };
@@ -196,7 +197,7 @@ describe('multies through viewers', { skip: !built && 'arkstore.node not built' 
     assert.equal(files.hits.total, 4);
     assert.deepEqual([...new Set(files.hits.hits.map(h => h.cluster))].sort(), ['siteOne', 'siteTwo']);
 
-    const { _id } = await call('POST', '/MULTIPREFIX_hunts/_doc?cluster=siteTwo', { name: 'h1', status: 'queued', userId: 'admin', query: { startTime: 1, stopTime: 2 } });
+    const { _id } = await call('POST', '/MULTIPREFIX_hunts/_doc?cluster=siteTwo', { name: 'h1', size: 50, search: 'x', searchType: 'ascii', type: 'raw', status: 'queued', userId: 'admin', query: { startTime: 1, stopTime: 2 } });
     const hunts = await search({ query: { match_all: {} } }, '/MULTIPREFIX_hunts');
     assert.deepEqual(hunts.hits.hits.map(h => [h._id, h._source.name, h.cluster]), [[_id, 'h1', 'siteTwo']]);
     assert.equal((await call('DELETE', `/MULTIPREFIX_hunts/_doc/${_id}?cluster=siteTwo`)).result, 'deleted');
@@ -331,7 +332,13 @@ describe('multies through viewers', { skip: !built && 'arkstore.node not built' 
   });
 
   test('the cluster db is mostly read only', async () => {
-    const hunt = { name: 'h', status: 'queued', userId: 'admin', query: { startTime: 1, stopTime: 2 } };
+    // as HuntAPIs.createHunt makes one
+    const detection = DetectionWriter.parseSettings({ enabled: true, name: 'd', severity: 'high', cve: 'CVE-2020-1,CVE-2020-2' });
+    const hunt = {
+      name: 'h', size: 50, search: 'x', searchType: 'ascii', type: 'raw', src: true, dst: 'true', totalSessions: 3, created: 1, status: 'queued', userId: 'admin',
+      matchedSessions: 0, searchedSessions: 0, query: { expression: 'port == 80', startTime: 1, stopTime: 2 }, description: '', roles: ['arkimeUser'], users: ['sue'],
+      live: true, interval: 5, detection, notifier: 'a,b'
+    };
     const entry = { userId: 'admin', api: 'sessions', method: 'GET', timestamp: 1 };
     const cluster = async (op, collection, body, docId) => (await ask(`cluster/${op}`, { collection, id: docId, body: body && JSON.stringify(body) })).status;
 
@@ -345,7 +352,10 @@ describe('multies through viewers', { skip: !built && 'arkstore.node not built' 
     assert.equal(files.hits.total, 4);
 
     assert.equal(await cluster('index', 'hunts', hunt, 'replaces'), 400);
-    for (const change of [{ status: 'running' }, { userId: undefined }, { userId: 'role:superAdmin' }, { query: undefined }, { query: { ...hunt.query, bsq: {} } }, { other: 1 }]) {
+    for (const change of [{ status: 'running' }, { userId: undefined }, { userId: 'role:superAdmin' }, { query: undefined }, { query: { ...hunt.query, bsq: {} } }, { other: 1 },
+      { roles: { a: 1 } }, { roles: [1] }, { users: 'sue' }, { size: '50' }, { size: 0 }, { size: undefined }, { interval: 'zz' }, { interval: 0 }, { search: {} }, { searchType: 'x' }, { type: 1 },
+      { src: {} }, { description: 5 }, { notifier: ['a'] }, { live: 'yes' }, { detection: { enabled: 'yes' } }, { detection: { ...detection, other: 1 } },
+      { query: { ...hunt.query, startTime: 'now' } }, { query: { ...hunt.query, view: {} } }, { query: { ...hunt.query, expression: ['x'] } }, { query: { startTime: 1 } }]) {
       assert.equal(await cluster('index', 'hunts', { ...hunt, ...change }), 400, JSON.stringify(change));
     }
     const made = await ask('cluster/index', { collection: 'hunts', body: JSON.stringify(hunt) });
@@ -355,7 +365,10 @@ describe('multies through viewers', { skip: !built && 'arkstore.node not built' 
       try { return await conn.collection('hunts').find(); } finally { await conn.close(); }
     })();
     assert.equal(await cluster('update', 'hunts', { doc: { status: 'paused' } }, id), 200);
-    for (const doc of [{ userId: 'sue' }, { query: { startTime: 0 } }, { search: 'x' }, { status: 'other' }]) { assert.equal(await cluster('update', 'hunts', { doc }, id), 400, JSON.stringify(doc)); }
+    for (const doc of [{ status: 'queued', caughtUp: 0 }, { status: 'finished', errors: [{ time: 1, value: 'admin canceled hunt.' }] }, { users: ['sue'] }, { description: 'd', roles: null, detection, interval: 10 }]) {
+      assert.equal(await cluster('update', 'hunts', { doc }, id), 200, JSON.stringify(doc));
+    }
+    for (const doc of [{ userId: 'sue' }, { query: { startTime: 0 } }, { search: 'x' }, { status: 'other' }, { status: 'running' }, { status: null }, { roles: { a: 1 } }, { users: 5 }, { interval: 'zz' }, { errors: 'x' }, { errors: [1] }, { detection: 1 }, { removed: 'x' }]) { assert.equal(await cluster('update', 'hunts', { doc }, id), 400, JSON.stringify(doc)); }
     assert.equal(await cluster('update', 'hunts', { doc: { status: 'paused' } }), 400, 'no id');
     assert.equal(await cluster('delete', 'hunts', undefined, id), 200);
 

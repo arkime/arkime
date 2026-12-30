@@ -189,6 +189,23 @@ class SQLiteCollection extends ArkimeDb.Collection {
     return this.#prepare(`DELETE FROM ${this.#table} WHERE ${this.#idCol} = ?`).run(id).changes > 0;
   }
 
+  // Move the docs of older tables here, only those with the field when there is one, unless this one has docs already.
+  // One transaction, another app can rename a table or be moving the same docs, and a failure moves none of them.
+  async moveFrom (tables, field) {
+    const where = field ? ` WHERE json_extract(json, '$.${ArkimeDb.checkField(field)}') IS NOT NULL` : '';
+    return this.#db.transaction(() => {
+      if (this.#db.prepare(`SELECT 1 FROM ${this.#table} LIMIT 1`).get()) { return 0; }
+      let moved = 0;
+      for (const table of tables) {
+        if (table === this.#name || !hasTable(this.#db, table)) { continue; }
+        const from = quoteName(table);
+        this.#db.prepare(`INSERT OR REPLACE INTO ${this.#table} (${this.#idCol}, json) SELECT id, json FROM ${from}${where}`).run();
+        moved += this.#db.prepare(`DELETE FROM ${from}${where}`).run().changes;
+      }
+      return moved;
+    }).immediate();
+  }
+
   // One statement, SQLite empties a table without visiting its rows
   async deleteAll () {
     return this.#prepare(`DELETE FROM ${this.#table}`).run().changes;
@@ -596,6 +613,17 @@ class SQLiteConnection {
   async hasCollection (collName, options = {}) {
     return hasTable(this.db, tableName(this.#prefix, collName, options)) ||
       (!this.#cluster && !options.sqlite?.table && hasTable(this.db, tableName('', collName, options)));
+  }
+
+  // When a collection has no docs, the tables that have some for it under another prefix. Older versions ignored the
+  // prefix, so apps that share the file could have different ones.
+  otherPrefixTables (collName, options = {}) {
+    const own = tableName(this.#prefix, collName, options);
+    const bare = tableName('', collName, options);
+    const hasRows = (table) => !!this.db.prepare(`SELECT 1 FROM ${quoteName(table)} LIMIT 1`).get();
+    if (hasTable(this.db, own) && hasRows(own)) { return []; }
+    return this.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name != ? AND (name = ? OR substr(name, -length(?)) = ?) ORDER BY name")
+      .pluck().all(own, bare, `_${bare}`, `_${bare}`).filter(hasRows);
   }
 
   get dbName () { return 'SQLite'; }

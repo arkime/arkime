@@ -9,9 +9,11 @@
 
 'use strict';
 
+const { isDeepStrictEqual } = require('util');
 const sjson = require('secure-json-parse');
 const ArkimeUtil = require('../common/arkimeUtil');
 const DbESImpl = require('./db.es.js');
+const DetectionWriter = require('./detectionWriter');
 const { updateFields } = require('./multiesClusterDb');
 
 const refuse = (msg) => Object.assign(new Error(`Not allowed from multies: ${ArkimeUtil.sanitizeStr(msg)}`), { statusCode: 400 });
@@ -264,7 +266,8 @@ const CLUSTER_OPS = {
 const NEEDS_ID = new Set(['get', 'update', 'delete']);
 const CREATES = new Set(['index', 'history']); // never with an id, that would replace a doc
 
-const HUNT_STATUSES = new Set(['running', 'queued', 'paused', 'finished']);
+// Only the cluster's own viewer runs a hunt, one that says it is running holds up the others
+const HUNT_STATUSES = new Set(['queued', 'paused', 'finished']);
 const HUNT_QUERY_KEYS = new Set(['expression', 'startTime', 'stopTime', 'view']);
 // What HuntAPIs.createHunt makes, and what a user changes later: never whose it is or what it searches
 const HUNT_KEYS = new Set(['name', 'size', 'search', 'searchType', 'type', 'src', 'dst', 'totalSessions', 'created', 'status', 'userId',
@@ -272,12 +275,66 @@ const HUNT_KEYS = new Set(['name', 'size', 'search', 'searchType', 'type', 'src'
 const HUNT_UPDATE_KEYS = new Set(['status', 'errors', 'caughtUp', 'description', 'roles', 'users', 'interval', 'detection', 'removed']);
 const DETECTION_UPDATE_KEYS = new Set(['triage']);
 
+const isText = (v) => ArkimeUtil.isString(v, 0);
+const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+const isWhole = (v) => Number.isSafeInteger(v) && v >= 0;
+const isOneOf = (...values) => (v) => values.includes(v);
+
+// The settings DetectionWriter.parseSettings makes, it changes nothing in ones it made
+function isDetection (v) {
+  try {
+    const settings = DetectionWriter.parseSettings(v);
+    return Object.entries(v).every(([key, value]) => Object.hasOwn(settings, key) && isDeepStrictEqual(settings[key], value));
+  } catch (err) {
+    return false;
+  }
+}
+
+// The values HuntAPIs.createHunt and updateHunt let a hunt have, any of them can be missing or null but the REQUIRED
+const HUNT_CHECKS = {
+  name: isText,
+  size: (v) => isWhole(v) && v > 0,
+  search: (v) => ArkimeUtil.isString(v),
+  searchType: isOneOf('ascii', 'asciicase', 'hex', 'regex', 'hexregex'),
+  type: isOneOf('raw', 'reassembled'),
+  src: isScalar,
+  dst: isScalar,
+  totalSessions: isWhole,
+  created: isWhole,
+  status: (v) => HUNT_STATUSES.has(v),
+  // The hunt runs as this user
+  userId: (v) => ArkimeUtil.isString(v) && !v.startsWith('role:'),
+  matchedSessions: isWhole,
+  searchedSessions: isWhole,
+  query: isObject, // and HUNT_QUERY_CHECKS
+  description: isText,
+  roles: (v) => ArkimeUtil.isStringArray(v, 0),
+  users: (v) => ArkimeUtil.isStringArray(v, 0),
+  live: isBool,
+  interval: (v) => isWhole(v) && v >= 1 && v <= 1440,
+  detection: isDetection,
+  notifier: isText,
+  errors: (v) => Array.isArray(v) && v.every(err => isObject(err) && Object.values(err).every(isScalar)),
+  caughtUp: isWhole,
+  removed: isBool
+};
+const HUNT_QUERY_CHECKS = { expression: isText, startTime: isNumber, stopTime: isNumber, view: isText };
+const HUNT_REQUIRED = ['name', 'size', 'search', 'searchType', 'type', 'status', 'userId'];
+const HUNT_QUERY_REQUIRED = ['startTime', 'stopTime'];
+
+function checkValues (obj, checks, required, what) {
+  for (const key of required) { if (obj[key] === undefined || obj[key] === null) { throw refuse(`${what} without ${key}`); } }
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined && value !== null && !checks[key](value)) { throw refuse(`${what} ${key} value`); }
+  }
+}
+
 function checkHunt (hunt) {
   checkKeys(hunt, HUNT_KEYS, 'hunt');
   checkKeys(hunt.query, HUNT_QUERY_KEYS, 'hunt query');
+  checkValues(hunt, HUNT_CHECKS, HUNT_REQUIRED, 'hunt');
+  checkValues(hunt.query, HUNT_QUERY_CHECKS, HUNT_QUERY_REQUIRED, 'hunt query');
   if (hunt.status !== 'queued') { throw refuse('hunt status'); }
-  // The hunt runs as this user
-  if (!ArkimeUtil.isString(hunt.userId) || hunt.userId.startsWith('role:')) { throw refuse('hunt userId'); }
 }
 
 /**
@@ -318,7 +375,7 @@ function checkCluster (op, { collection, id, query, body }) {
   case 'update': {
     const fields = updateFields(doc);
     checkKeys(fields, collection === 'hunts' ? HUNT_UPDATE_KEYS : DETECTION_UPDATE_KEYS, `${collection} update`);
-    if (fields.status !== undefined && !HUNT_STATUSES.has(fields.status)) { throw refuse('hunt status'); }
+    if (collection === 'hunts') { checkValues(fields, HUNT_CHECKS, Object.hasOwn(fields, 'status') ? ['status'] : [], 'hunts update'); }
     if (collection === 'detections' && !isObject(fields.triage)) { throw refuse('detections triage'); }
     break;
   }

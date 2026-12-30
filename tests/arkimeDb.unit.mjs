@@ -1171,6 +1171,23 @@ describe('cont3xt db', () => {
     assert.deepEqual((await Db.getMatchingViews(undefined, undefined, true)).map(v => v._id), ['cv1']);
     assert.deepEqual((await views.find()).data.map(h => h.id), ['vv1']);
   });
+
+  test('sqlite moves all of the older docs or none', async () => {
+    const conn = ArkimeUtil.dbConnect(`sqlite://${tmp}/cont3xt-atomic.db`);
+    const old = conn.collection('views');
+    await old.put('cv1', { creator: 'bob' });
+    await old.put('vv1', { user: 'sue' });
+    const coll = conn.collection('cont3xt_views');
+    conn.db.exec("CREATE TRIGGER stop BEFORE DELETE ON views BEGIN SELECT RAISE(ABORT, 'stopped'); END");
+    await assert.rejects(coll.moveFrom(['views'], 'creator'), /stopped/);
+    assert.equal(await coll.count(), 0);
+    assert.equal(await old.count(), 2);
+    conn.db.exec('DROP TRIGGER stop');
+    assert.equal(await coll.moveFrom(['missing', 'views'], 'creator'), 1);
+    assert.deepEqual((await old.find()).data.map(h => h.id), ['vv1']);
+    await old.put('cv2', { creator: 'bob' });
+    assert.equal(await coll.moveFrom(['views'], 'creator'), 0, 'only when it has none');
+  });
 });
 
 describe('ArkimeDb', () => {
@@ -1277,6 +1294,21 @@ describe('ArkimeDb', () => {
       assert.equal(await conn.collection('users', options).count(), 0);
       assert.equal(await plain.collection('users', options).count(), 1);
       await plain.close();
+    });
+
+    test('are found when they are another prefix\'s', async () => {
+      const file = `${tmp}/unprefixed-others.db`;
+      await older(file);
+      const conn = ArkimeDb.connect(`sqlite://${file}`, { prefix: 'arkime_' });
+      conn.collection('users', options);
+      assert.deepEqual(conn.otherPrefixTables('users'), []);
+      const multi = conn.withPrefix('');
+      multi.collection('users', options);
+      assert.deepEqual(multi.otherPrefixTables('users'), ['arkime_users']);
+      await multi.collection('users').put('sue', {});
+      assert.deepEqual(multi.otherPrefixTables('users'), []);
+      assert.deepEqual(conn.withPrefix('x_').otherPrefixTables('users'), ['arkime_users', 'users']);
+      await conn.close();
     });
 
     test('are never taken for a cluster db', async () => {
