@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include "arkime.h"
+#include "arkimefmt.h"
 
 /*
  * PTP (Precision Time Protocol) - IEEE 1588v2

@@ -5,6 +5,7 @@
 #define OPENSSL_SUPPRESS_DEPRECATED
 #include <openssl/sha.h>
 #include "arkime.h"
+#include "arkimefmt.h"
 #include <inttypes.h>
 #include "openssl/objects.h"
 #include <openssl/x509.h>

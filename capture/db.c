@@ -8,6 +8,7 @@
 #define OPENSSL_SUPPRESS_DEPRECATED
 #include <openssl/sha.h>
 #include "arkime.h"
+#include "arkimefmt.h"
 #include "arkimeconfig.h"
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -605,6 +606,26 @@ LOCAL DbInfo_t dbInfo[ARKIME_MAX_PACKET_THREADS];
 
 #define MAX_IPS 2000
 
+// The start of a json key, "name without the closing quote so a suffix can be added
+LOCAL inline void arkime_db_export_name(BSB *bsb, const char *name, int len)
+{
+    BSB_EXPORT_u08(*bsb, '"');
+    BSB_EXPORT_ptr(*bsb, name, len);
+}
+
+#define SAVE_FIELD_NAME(INFO, SUFFIX) \
+do { \
+    arkime_db_export_name(&jbsb, (INFO)->dbField, (INFO)->dbFieldLen); \
+    BSB_EXPORT_cstr(jbsb, SUFFIX); \
+} while (0)
+
+#define SAVE_FIELD_CNT(INFO, SUFFIX, CNT) \
+do { \
+    SAVE_FIELD_NAME(INFO, SUFFIX); \
+    arkime_bsb_export_uint(&jbsb, CNT); \
+    BSB_EXPORT_u08(jbsb, ','); \
+} while (0)
+
 #define SAVE_FIELD_STR_HASH(POS, FLAGS) \
 do { \
     if (config.fields[POS]->type != ARKIME_FIELD_TYPE_STR_HASH) \
@@ -612,12 +633,12 @@ do { \
     const ArkimeStringHashStd_t *shash = session->fields[POS]->shash; \
     ArkimeString_t        *hstring; \
     if (FLAGS & ARKIME_FIELD_FLAG_CNT) { \
-        BSB_EXPORT_sprintf(jbsb, "\"%sCnt\":%d,", config.fields[POS]->dbField, HASH_COUNT(s_, *shash)); \
+        SAVE_FIELD_CNT(config.fields[POS], "Cnt\":", HASH_COUNT(s_, *shash)); \
     } \
     if (FLAGS & ARKIME_FIELD_FLAG_ECS_CNT) { \
-        BSB_EXPORT_sprintf(jbsb, "\"%s-cnt\":%d,", config.fields[POS]->dbField, HASH_COUNT(s_, *shash)); \
+        SAVE_FIELD_CNT(config.fields[POS], "-cnt\":", HASH_COUNT(s_, *shash)); \
     } \
-    BSB_EXPORT_sprintf(jbsb, "\"%s\":[", config.fields[POS]->dbField); \
+    SAVE_FIELD_NAME(config.fields[POS], "\":["); \
     HASH_FORALL2(s_, *shash, hstring) { \
         arkime_db_js0n_str(&jbsb, (uint8_t *)hstring->str, hstring->utf8 || FLAGS & ARKIME_FIELD_FLAG_FORCE_UTF8); \
         BSB_EXPORT_u08(jbsb, ','); \
@@ -672,7 +693,11 @@ void arkime_db_export_tokens_str(BSB *jbsb, const char *str)
     }
 }
 
-#define SAVE_FIELD_TOKENS_BEGIN(POS) BSB_EXPORT_sprintf(jbsb, "\"%s\":[", tokensFieldKey[POS])
+#define SAVE_FIELD_TOKENS_BEGIN(POS) \
+do { \
+    arkime_db_export_name(&jbsb, tokensFieldKey[POS], strlen(tokensFieldKey[POS])); \
+    BSB_EXPORT_cstr(jbsb, "\":["); \
+} while (0)
 #define SAVE_FIELD_TOKENS_END() \
 do { \
     if (*(BSB_WORK_PTR(jbsb) - 1) == ',') { \
@@ -907,28 +932,38 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
     uint64_t timediff;
     if (firstPacketMs <= lastPacketMs) {
         if (arkimeDbVersion >= 85) {
-            BSB_EXPORT_sprintf(jbsb, "\"packetRange\":{\"gte\":%" PRIu64 ",\"lte\":%" PRIu64 "},", firstPacketMs, lastPacketMs);
+            BSB_EXPORT_cstr(jbsb, "\"packetRange\":{\"gte\":");
+            arkime_bsb_export_uint(&jbsb, firstPacketMs);
+            BSB_EXPORT_cstr(jbsb, ",\"lte\":");
+            arkime_bsb_export_uint(&jbsb, lastPacketMs);
+            BSB_EXPORT_cstr(jbsb, "},");
         }
         timediff = lastPacketMs - firstPacketMs;
     } else {
         if (arkimeDbVersion >= 85) {
-            BSB_EXPORT_sprintf(jbsb, "\"packetRange\":{\"gte\":%" PRIu64 ",\"lte\":%" PRIu64 "},", lastPacketMs, firstPacketMs);
+            BSB_EXPORT_cstr(jbsb, "\"packetRange\":{\"gte\":");
+            arkime_bsb_export_uint(&jbsb, lastPacketMs);
+            BSB_EXPORT_cstr(jbsb, ",\"lte\":");
+            arkime_bsb_export_uint(&jbsb, firstPacketMs);
+            BSB_EXPORT_cstr(jbsb, "},");
         }
         timediff = firstPacketMs - lastPacketMs;
     }
-    BSB_EXPORT_sprintf(jbsb,
-                       "\"firstPacket\":%" PRIu64 ","
-                       "\"lastPacket\":%" PRIu64 ","
-                       "\"length\":%" PRIu64 ","
-                       "\"ipProtocol\":%u,",
-                       firstPacketMs,
-                       lastPacketMs,
-                       timediff,
-                       session->ipProtocol);
+    BSB_EXPORT_cstr(jbsb, "\"firstPacket\":");
+    arkime_bsb_export_uint(&jbsb, firstPacketMs);
+    BSB_EXPORT_cstr(jbsb, ",\"lastPacket\":");
+    arkime_bsb_export_uint(&jbsb, lastPacketMs);
+    BSB_EXPORT_cstr(jbsb, ",\"length\":");
+    arkime_bsb_export_uint(&jbsb, timediff);
+    BSB_EXPORT_cstr(jbsb, ",\"ipProtocol\":");
+    arkime_bsb_export_uint(&jbsb, session->ipProtocol);
+    BSB_EXPORT_cstr(jbsb, ",");
 
 
     if (session->ethertype) {
-        BSB_EXPORT_sprintf(jbsb, "\"ethertype\":%u,", session->ethertype);
+        BSB_EXPORT_cstr(jbsb, "\"ethertype\":");
+        arkime_bsb_export_uint(&jbsb, session->ethertype);
+        BSB_EXPORT_cstr(jbsb, ",");
     }
 
     if (sendIndexInDoc) {
@@ -937,46 +972,48 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
     }
 
     if (session->ipProtocol == IPPROTO_TCP) {
-        BSB_EXPORT_sprintf(jbsb,
-                           "\"tcpflags\":{"
-                           "\"syn\":%d,"
-                           "\"syn-ack\":%d,"
-                           "\"ack\":%d,"
-                           "\"psh\":%d,"
-                           "\"fin\":%d,"
-                           "\"rst\":%d,"
-                           "\"urg\":%d,"
-                           "\"ece\":%d,"
-                           "\"cwr\":%d,"
-                           "\"ae\":%d,"
-                           "\"srcZero\":%d,"
-                           "\"dstZero\":%d"
-                           "},",
-                           session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_SYN],
-                           session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_SYN_ACK],
-                           session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_ACK],
-                           session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_PSH],
-                           session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_FIN],
-                           session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_RST],
-                           session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_URG],
-                           session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_ECE],
-                           session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_CWR],
-                           session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_AE],
-                           session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_SRC_ZERO],
-                           session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_DST_ZERO]
-                          );
+        BSB_EXPORT_cstr(jbsb, "\"tcpflags\":{\"syn\":");
+        arkime_bsb_export_uint(&jbsb, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_SYN]);
+        BSB_EXPORT_cstr(jbsb, ",\"syn-ack\":");
+        arkime_bsb_export_uint(&jbsb, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_SYN_ACK]);
+        BSB_EXPORT_cstr(jbsb, ",\"ack\":");
+        arkime_bsb_export_uint(&jbsb, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_ACK]);
+        BSB_EXPORT_cstr(jbsb, ",\"psh\":");
+        arkime_bsb_export_uint(&jbsb, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_PSH]);
+        BSB_EXPORT_cstr(jbsb, ",\"fin\":");
+        arkime_bsb_export_uint(&jbsb, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_FIN]);
+        BSB_EXPORT_cstr(jbsb, ",\"rst\":");
+        arkime_bsb_export_uint(&jbsb, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_RST]);
+        BSB_EXPORT_cstr(jbsb, ",\"urg\":");
+        arkime_bsb_export_uint(&jbsb, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_URG]);
+        BSB_EXPORT_cstr(jbsb, ",\"ece\":");
+        arkime_bsb_export_uint(&jbsb, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_ECE]);
+        BSB_EXPORT_cstr(jbsb, ",\"cwr\":");
+        arkime_bsb_export_uint(&jbsb, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_CWR]);
+        BSB_EXPORT_cstr(jbsb, ",\"ae\":");
+        arkime_bsb_export_uint(&jbsb, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_AE]);
+        BSB_EXPORT_cstr(jbsb, ",\"srcZero\":");
+        arkime_bsb_export_uint(&jbsb, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_SRC_ZERO]);
+        BSB_EXPORT_cstr(jbsb, ",\"dstZero\":");
+        arkime_bsb_export_uint(&jbsb, session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_DST_ZERO]);
+        BSB_EXPORT_cstr(jbsb, "},");
 
         if (session->tcpData.synTime && session->tcpData.ackTime) {
-            BSB_EXPORT_sprintf(jbsb, "\"initRTT\":%u,", ((session->tcpData.ackTime - session->tcpData.synTime) / 2));
+            BSB_EXPORT_cstr(jbsb, "\"initRTT\":");
+            arkime_bsb_export_uint(&jbsb, ((session->tcpData.ackTime - session->tcpData.synTime) / 2));
+            BSB_EXPORT_cstr(jbsb, ",");
         }
 
         if (session->tcpData.synTime || session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_SYN_ACK]) {
             BSB_EXPORT_cstr(jbsb, "\"tcpseq\":{");
             if (session->tcpData.synTime) {
-                BSB_EXPORT_sprintf(jbsb, "\"src\":%u,", session->tcpData.synSeq[0]);
+                BSB_EXPORT_cstr(jbsb, "\"src\":");
+                arkime_bsb_export_uint(&jbsb, session->tcpData.synSeq[0]);
+                BSB_EXPORT_cstr(jbsb, ",");
             }
             if (session->tcpData.tcpFlagCnt[ARKIME_TCPFLAG_SYN_ACK]) {
-                BSB_EXPORT_sprintf(jbsb, "\"dst\":%u", session->tcpData.synSeq[1]);
+                BSB_EXPORT_cstr(jbsb, "\"dst\":");
+                arkime_bsb_export_uint(&jbsb, session->tcpData.synSeq[1]);
             } else {
                 BSB_EXPORT_rewind(jbsb, 1); // Remove src comma
             }
@@ -987,7 +1024,9 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
             BSB_EXPORT_sprintf(jbsb, "\"tcpSynValidated\":%s,", session->tcpData.synValidated ? "true" : "false");
             BSB_EXPORT_sprintf(jbsb, "\"tcpSynAckValidated\":%s,", session->tcpData.synAckValidated ? "true" : "false");
             if (session->tcpData.srcISNCnt) {
-                BSB_EXPORT_sprintf(jbsb, "\"srcISNCnt\":%u,", session->tcpData.srcISNCnt);
+                BSB_EXPORT_cstr(jbsb, "\"srcISNCnt\":");
+                arkime_bsb_export_uint(&jbsb, session->tcpData.srcISNCnt);
+                BSB_EXPORT_cstr(jbsb, ",");
             }
         }
 
@@ -1009,9 +1048,9 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
         BSB_EXPORT_cstr(jbsb, "\",");
     }
 
-    BSB_EXPORT_sprintf(jbsb,
-                       "\"@timestamp\":%" PRIu64 ",",
-                       ((uint64_t)currentTime.tv_sec) * 1000 + ((uint64_t)currentTime.tv_usec) / 1000);
+    BSB_EXPORT_cstr(jbsb, "\"@timestamp\":");
+    arkime_bsb_export_uint(&jbsb, ((uint64_t)currentTime.tv_sec) * 1000 + ((uint64_t)currentTime.tv_usec) / 1000);
+    BSB_EXPORT_cstr(jbsb, ",");
 
     if (session->ipProtocol) {
         if (ARKIME_SESSION_IS_v4(session)) {
@@ -1027,15 +1066,15 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
         arkime_db_geo_lookup6(session, session->addr1, &geo1);
         arkime_db_geo_lookup6(session, session->addr2, &geo2);
 
-        BSB_EXPORT_sprintf(jbsb,
-                           "\"source\":{\"ip\":\"%s\","
-                           "\"port\":%d,"
-                           "\"bytes\":%" PRIu64 ","
-                           "\"packets\":%u,",
-                           ipsrc,
-                           session->port1,
-                           session->bytes[0],
-                           session->packets[0]);
+        BSB_EXPORT_cstr(jbsb, "\"source\":{\"ip\":\"");
+        BSB_EXPORT_ptr(jbsb, ipsrc, strlen(ipsrc));
+        BSB_EXPORT_cstr(jbsb, "\",\"port\":");
+        arkime_bsb_export_uint(&jbsb, session->port1);
+        BSB_EXPORT_cstr(jbsb, ",\"bytes\":");
+        arkime_bsb_export_uint(&jbsb, session->bytes[0]);
+        BSB_EXPORT_cstr(jbsb, ",\"packets\":");
+        arkime_bsb_export_uint(&jbsb, session->packets[0]);
+        BSB_EXPORT_cstr(jbsb, ",");
 
         if (geo1.country || geo1.region || geo1.city) {
             BSB_EXPORT_cstr(jbsb, "\"geo\":{");
@@ -1055,7 +1094,11 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
         }
 
         if (geo1.asn) {
-            BSB_EXPORT_sprintf(jbsb, "\"as\":{\"number\":%u,\"full\":\"AS%u ", geo1.asNum, geo1.asNum);
+            BSB_EXPORT_cstr(jbsb, "\"as\":{\"number\":");
+            arkime_bsb_export_uint(&jbsb, geo1.asNum);
+            BSB_EXPORT_cstr(jbsb, ",\"full\":\"AS");
+            arkime_bsb_export_uint(&jbsb, geo1.asNum);
+            BSB_EXPORT_cstr(jbsb, " ");
             arkime_db_js0n_str_unquoted(&jbsb, (uint8_t *)geo1.asn, geo1.asnLen, TRUE);
             BSB_EXPORT_cstr(jbsb, "\",\"organization\":{\"name\":\"");
             arkime_db_js0n_str_unquoted(&jbsb, (uint8_t *)geo1.asn, geo1.asnLen, TRUE);
@@ -1069,15 +1112,15 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
         BSB_EXPORT_rewind(jbsb, 1); // Remove last comma
         BSB_EXPORT_cstr(jbsb, "},"); // Close source
 
-        BSB_EXPORT_sprintf(jbsb,
-                           "\"destination\":{\"ip\":\"%s\","
-                           "\"port\":%d,"
-                           "\"bytes\":%" PRIu64 ","
-                           "\"packets\":%u,",
-                           ipdst,
-                           session->port2,
-                           session->bytes[1],
-                           session->packets[1]);
+        BSB_EXPORT_cstr(jbsb, "\"destination\":{\"ip\":\"");
+        BSB_EXPORT_ptr(jbsb, ipdst, strlen(ipdst));
+        BSB_EXPORT_cstr(jbsb, "\",\"port\":");
+        arkime_bsb_export_uint(&jbsb, session->port2);
+        BSB_EXPORT_cstr(jbsb, ",\"bytes\":");
+        arkime_bsb_export_uint(&jbsb, session->bytes[1]);
+        BSB_EXPORT_cstr(jbsb, ",\"packets\":");
+        arkime_bsb_export_uint(&jbsb, session->packets[1]);
+        BSB_EXPORT_cstr(jbsb, ",");
 
         if (geo2.country || geo2.region || geo2.city) {
             BSB_EXPORT_cstr(jbsb, "\"geo\":{");
@@ -1097,7 +1140,11 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
         }
 
         if (geo2.asn) {
-            BSB_EXPORT_sprintf(jbsb, "\"as\":{\"number\":%u,\"full\":\"AS%u ", geo2.asNum, geo2.asNum);
+            BSB_EXPORT_cstr(jbsb, "\"as\":{\"number\":");
+            arkime_bsb_export_uint(&jbsb, geo2.asNum);
+            BSB_EXPORT_cstr(jbsb, ",\"full\":\"AS");
+            arkime_bsb_export_uint(&jbsb, geo2.asNum);
+            BSB_EXPORT_cstr(jbsb, " ");
             arkime_db_js0n_str_unquoted(&jbsb, (uint8_t *)geo2.asn, geo2.asnLen, TRUE);
             BSB_EXPORT_cstr(jbsb, "\",\"organization\":{\"name\":\"");
             arkime_db_js0n_str_unquoted(&jbsb, (uint8_t *)geo2.asn, geo2.asnLen, TRUE);
@@ -1117,12 +1164,11 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
         if (geo2.rir)
             BSB_EXPORT_sprintf(jbsb, "\"dstRIR\":\"%s\",", geo2.rir);
     } else {/* ipProtocol */
-        BSB_EXPORT_sprintf(jbsb,
-                           "\"source\":{"
-                           "\"bytes\":%" PRIu64 ","
-                           "\"packets\":%u,",
-                           session->bytes[0],
-                           session->packets[0]);
+        BSB_EXPORT_cstr(jbsb, "\"source\":{\"bytes\":");
+        arkime_bsb_export_uint(&jbsb, session->bytes[0]);
+        BSB_EXPORT_cstr(jbsb, ",\"packets\":");
+        arkime_bsb_export_uint(&jbsb, session->packets[0]);
+        BSB_EXPORT_cstr(jbsb, ",");
 
         if (session->fields[mac1Field]) {
             SAVE_FIELD_STR_HASH(mac1Field, ARKIME_FIELD_FLAG_ECS_CNT);
@@ -1131,12 +1177,11 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
         BSB_EXPORT_rewind(jbsb, 1); // Remove last comma
         BSB_EXPORT_cstr(jbsb, "},"); // Close source
 
-        BSB_EXPORT_sprintf(jbsb,
-                           "\"destination\":{"
-                           "\"bytes\":%" PRIu64 ","
-                           "\"packets\":%u,",
-                           session->bytes[1],
-                           session->packets[1]);
+        BSB_EXPORT_cstr(jbsb, "\"destination\":{\"bytes\":");
+        arkime_bsb_export_uint(&jbsb, session->bytes[1]);
+        BSB_EXPORT_cstr(jbsb, ",\"packets\":");
+        arkime_bsb_export_uint(&jbsb, session->packets[1]);
+        BSB_EXPORT_cstr(jbsb, ",");
 
         if (session->fields[mac2Field]) {
             SAVE_FIELD_STR_HASH(mac2Field, ARKIME_FIELD_FLAG_ECS_CNT);
@@ -1146,11 +1191,10 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
         BSB_EXPORT_cstr(jbsb, "},"); // Close destination
     }
 
-    BSB_EXPORT_sprintf(jbsb,
-                       "\"network\":{\"packets\":%u,"
-                       "\"bytes\":%" PRIu64,
-                       session->packets[0] + session->packets[1],
-                       session->bytes[0] + session->bytes[1]);
+    BSB_EXPORT_cstr(jbsb, "\"network\":{\"packets\":");
+    arkime_bsb_export_uint(&jbsb, session->packets[0] + session->packets[1]);
+    BSB_EXPORT_cstr(jbsb, ",\"bytes\":");
+    arkime_bsb_export_uint(&jbsb, session->bytes[0] + session->bytes[1]);
 
     const uint32_t mflags = mProtocols[session->mProtocol].flags;
     if (mflags & ARKIME_MPROTOCOL_FLAG_COMMUNITYID_ICMP) {
@@ -1165,10 +1209,12 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
 
     if (session->fields[vlanField] && config.fields[vlanField]->type == ARKIME_FIELD_TYPE_INT_ARRAY_UNIQUE) {
         BSB_EXPORT_cstr(jbsb, ",\"vlan\":{");
-        BSB_EXPORT_sprintf(jbsb, "\"id-cnt\":%u,", session->fields[vlanField]->iarray->len);
+        BSB_EXPORT_cstr(jbsb, "\"id-cnt\":");
+        arkime_bsb_export_uint(&jbsb, session->fields[vlanField]->iarray->len);
+        BSB_EXPORT_cstr(jbsb, ",");
         BSB_EXPORT_sprintf(jbsb, "\"id\":[");
         for (uint32_t i = 0; i < session->fields[vlanField]->iarray->len; i++) {
-            BSB_EXPORT_sprintf(jbsb, "%u", g_array_index(session->fields[vlanField]->iarray, uint32_t, i));
+            arkime_bsb_export_uint(&jbsb, g_array_index(session->fields[vlanField]->iarray, uint32_t, i));
             BSB_EXPORT_u08(jbsb, ',');
         }
         BSB_EXPORT_rewind(jbsb, 1); // Remove last comma
@@ -1178,10 +1224,12 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
     BSB_EXPORT_cstr(jbsb, "},"); /* network */
 
 
-    BSB_EXPORT_sprintf(jbsb, "\"client\":{\"bytes\":%" PRIu64 "},",
-                       session->databytes[0]);
-    BSB_EXPORT_sprintf(jbsb, "\"server\":{\"bytes\":%" PRIu64 "},",
-                       session->databytes[1]);
+    BSB_EXPORT_cstr(jbsb, "\"client\":{\"bytes\":");
+    arkime_bsb_export_uint(&jbsb, session->databytes[0]);
+    BSB_EXPORT_cstr(jbsb, "},");
+    BSB_EXPORT_cstr(jbsb, "\"server\":{\"bytes\":");
+    arkime_bsb_export_uint(&jbsb, session->databytes[1]);
+    BSB_EXPORT_cstr(jbsb, "},");
 
     BSB_EXPORT_sprintf(jbsb,
                        "\"totDataBytes\":%" PRIu64 ","
@@ -1210,13 +1258,13 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
             if (fpos < 0) {
                 last = 0;
                 lastgap = 0;
-                BSB_EXPORT_sprintf(jbsb, "%" PRId64, fpos);
+                arkime_bsb_export_int(&jbsb, fpos);
             } else {
                 if (fpos - last == lastgap) {
                     BSB_EXPORT_u08(jbsb, '0');
                 } else {
                     lastgap = fpos - last;
-                    BSB_EXPORT_sprintf(jbsb, "%" PRId64, lastgap);
+                    arkime_bsb_export_int(&jbsb, lastgap);
                 }
                 last = fpos;
             }
@@ -1226,7 +1274,7 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
         for (uint32_t i = 0; i < session->filePosArray->len; i++) {
             if (i != 0)
                 BSB_EXPORT_u08(jbsb, ',');
-            BSB_EXPORT_sprintf(jbsb, "%" PRId64, (int64_t)g_array_index(session->filePosArray, int64_t, i));
+            arkime_bsb_export_int(&jbsb, g_array_index(session->filePosArray, int64_t, i));
         }
     }
     BSB_EXPORT_cstr(jbsb, "],");
@@ -1236,17 +1284,16 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
         for (uint32_t i = 0; i < session->fileLenArray->len; i++) {
             if (i != 0)
                 BSB_EXPORT_u08(jbsb, ',');
-            BSB_EXPORT_sprintf(jbsb, "%u", (uint16_t)g_array_index(session->fileLenArray, uint16_t, i));
+            arkime_bsb_export_uint(&jbsb, g_array_index(session->fileLenArray, uint16_t, i));
         }
         BSB_EXPORT_cstr(jbsb, "],");
     }
 
     BSB_EXPORT_cstr(jbsb, "\"fileId\":[");
     for (uint32_t i = 0; i < session->fileNumArray->len; i++) {
-        if (i == 0)
-            BSB_EXPORT_sprintf(jbsb, "%u", (uint32_t)g_array_index(session->fileNumArray, uint32_t, i));
-        else
-            BSB_EXPORT_sprintf(jbsb, ",%u", (uint32_t)g_array_index(session->fileNumArray, uint32_t, i));
+        if (i != 0)
+            BSB_EXPORT_u08(jbsb, ',');
+        arkime_bsb_export_uint(&jbsb, g_array_index(session->fileNumArray, uint32_t, i));
     }
     BSB_EXPORT_cstr(jbsb, "],");
 
@@ -1280,17 +1327,19 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
             inGroupNum = fieldInfo->dbGroupNum;
 
             if (inGroupNum) {
-                BSB_EXPORT_sprintf(jbsb, "\"%.*s\":{", fieldInfo->dbGroupLen, fieldInfo->dbGroup);
+                arkime_db_export_name(&jbsb, fieldInfo->dbGroup, fieldInfo->dbGroupLen);
+                BSB_EXPORT_cstr(jbsb, "\":{");
             }
         }
 
         switch (fieldInfo->type) {
         case ARKIME_FIELD_TYPE_INT:
-            BSB_EXPORT_sprintf(jbsb, "\"%s\":%d", fieldInfo->dbField, session->fields[pos]->i);
+            SAVE_FIELD_NAME(fieldInfo, "\":");
+            arkime_bsb_export_int(&jbsb, session->fields[pos]->i);
             BSB_EXPORT_u08(jbsb, ',');
             break;
         case ARKIME_FIELD_TYPE_STR:
-            BSB_EXPORT_sprintf(jbsb, "\"%s\":", fieldInfo->dbField);
+            SAVE_FIELD_NAME(fieldInfo, "\":");
             arkime_db_js0n_str(&jbsb,
                                (uint8_t *)session->fields[pos]->str,
                                flags & ARKIME_FIELD_FLAG_FORCE_UTF8);
@@ -1305,17 +1354,18 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
             }
             break;
         case ARKIME_FIELD_TYPE_FLOAT:
-            BSB_EXPORT_sprintf(jbsb, "\"%s\":%f", fieldInfo->dbField, session->fields[pos]->f);
+            SAVE_FIELD_NAME(fieldInfo, "\":");
+            BSB_EXPORT_sprintf(jbsb, "%f", session->fields[pos]->f);
             BSB_EXPORT_u08(jbsb, ',');
             break;
         case ARKIME_FIELD_TYPE_INT_ARRAY:
         case ARKIME_FIELD_TYPE_INT_ARRAY_UNIQUE:
             if (flags & ARKIME_FIELD_FLAG_CNT) {
-                BSB_EXPORT_sprintf(jbsb, "\"%sCnt\":%u,", fieldInfo->dbField, session->fields[pos]->iarray->len);
+                SAVE_FIELD_CNT(fieldInfo, "Cnt\":", session->fields[pos]->iarray->len);
             }
-            BSB_EXPORT_sprintf(jbsb, "\"%s\":[", fieldInfo->dbField);
+            SAVE_FIELD_NAME(fieldInfo, "\":[");
             for (uint32_t i = 0; i < session->fields[pos]->iarray->len; i++) {
-                BSB_EXPORT_sprintf(jbsb, "%u", g_array_index(session->fields[pos]->iarray, uint32_t, i));
+                arkime_bsb_export_uint(&jbsb, g_array_index(session->fields[pos]->iarray, uint32_t, i));
                 BSB_EXPORT_u08(jbsb, ',');
             }
             BSB_EXPORT_rewind(jbsb, 1); // Remove last comma
@@ -1326,9 +1376,9 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
             break;
         case ARKIME_FIELD_TYPE_STR_ARRAY:
             if (flags & ARKIME_FIELD_FLAG_CNT) {
-                BSB_EXPORT_sprintf(jbsb, "\"%sCnt\":%u,", fieldInfo->dbField, session->fields[pos]->sarray->len);
+                SAVE_FIELD_CNT(fieldInfo, "Cnt\":", session->fields[pos]->sarray->len);
             }
-            BSB_EXPORT_sprintf(jbsb, "\"%s\":[", fieldInfo->dbField);
+            SAVE_FIELD_NAME(fieldInfo, "\":[");
             for (uint32_t i = 0; i < session->fields[pos]->sarray->len; i++) {
                 arkime_db_js0n_str(&jbsb,
                                    g_ptr_array_index(session->fields[pos]->sarray, i),
@@ -1365,9 +1415,9 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
         case ARKIME_FIELD_TYPE_STR_GHASH:
             ghash = session->fields[pos]->ghash;
             if (flags & ARKIME_FIELD_FLAG_CNT) {
-                BSB_EXPORT_sprintf(jbsb, "\"%sCnt\":%u,", fieldInfo->dbField, g_hash_table_size(ghash));
+                SAVE_FIELD_CNT(fieldInfo, "Cnt\":", g_hash_table_size(ghash));
             }
-            BSB_EXPORT_sprintf(jbsb, "\"%s\":[", fieldInfo->dbField);
+            SAVE_FIELD_NAME(fieldInfo, "\":[");
             g_hash_table_iter_init(&iter, ghash);
             while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
                 arkime_db_js0n_str(&jbsb, ikey, flags & ARKIME_FIELD_FLAG_FORCE_UTF8);
@@ -1392,11 +1442,11 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
         case ARKIME_FIELD_TYPE_INT_HASH:
             ihash = session->fields[pos]->ihash;
             if (flags & ARKIME_FIELD_FLAG_CNT) {
-                BSB_EXPORT_sprintf(jbsb, "\"%sCnt\":%d,", fieldInfo->dbField, HASH_COUNT(i_, *ihash));
+                SAVE_FIELD_CNT(fieldInfo, "Cnt\":", HASH_COUNT(i_, *ihash));
             }
-            BSB_EXPORT_sprintf(jbsb, "\"%s\":[", fieldInfo->dbField);
+            SAVE_FIELD_NAME(fieldInfo, "\":[");
             HASH_FORALL2(i_, *ihash, hint) {
-                BSB_EXPORT_sprintf(jbsb, "%u", hint->i_hash);
+                arkime_bsb_export_uint(&jbsb, hint->i_hash);
                 BSB_EXPORT_u08(jbsb, ',');
             }
             if (freeField) {
@@ -1411,12 +1461,12 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
         case ARKIME_FIELD_TYPE_INT_GHASH:
             ghash = session->fields[pos]->ghash;
             if (flags & ARKIME_FIELD_FLAG_CNT) {
-                BSB_EXPORT_sprintf(jbsb, "\"%sCnt\":%u,", fieldInfo->dbField, g_hash_table_size(ghash));
+                SAVE_FIELD_CNT(fieldInfo, "Cnt\":", g_hash_table_size(ghash));
             }
-            BSB_EXPORT_sprintf(jbsb, "\"%s\":[", fieldInfo->dbField);
+            SAVE_FIELD_NAME(fieldInfo, "\":[");
             g_hash_table_iter_init(&iter, ghash);
             while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
-                BSB_EXPORT_sprintf(jbsb, "%u", (unsigned int)(long)ikey);
+                arkime_bsb_export_uint(&jbsb, (unsigned int)(long)ikey);
                 BSB_EXPORT_u08(jbsb, ',');
             }
 
@@ -1428,9 +1478,9 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
             break;
         case ARKIME_FIELD_TYPE_FLOAT_ARRAY:
             if (flags & ARKIME_FIELD_FLAG_CNT) {
-                BSB_EXPORT_sprintf(jbsb, "\"%sCnt\":%u,", fieldInfo->dbField, session->fields[pos]->farray->len);
+                SAVE_FIELD_CNT(fieldInfo, "Cnt\":", session->fields[pos]->farray->len);
             }
-            BSB_EXPORT_sprintf(jbsb, "\"%s\":[", fieldInfo->dbField);
+            SAVE_FIELD_NAME(fieldInfo, "\":[");
             for (uint32_t i = 0; i < session->fields[pos]->farray->len; i++) {
                 BSB_EXPORT_sprintf(jbsb, "%f", g_array_index(session->fields[pos]->farray, float, i));
                 BSB_EXPORT_u08(jbsb, ',');
@@ -1444,9 +1494,9 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
         case ARKIME_FIELD_TYPE_FLOAT_GHASH:
             ghash = session->fields[pos]->ghash;
             if (flags & ARKIME_FIELD_FLAG_CNT) {
-                BSB_EXPORT_sprintf(jbsb, "\"%sCnt\":%u,", fieldInfo->dbField, g_hash_table_size(ghash));
+                SAVE_FIELD_CNT(fieldInfo, "Cnt\":", g_hash_table_size(ghash));
             }
-            BSB_EXPORT_sprintf(jbsb, "\"%s\":[", fieldInfo->dbField);
+            SAVE_FIELD_NAME(fieldInfo, "\":[");
             g_hash_table_iter_init(&iter, ghash);
             while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
                 BSB_EXPORT_sprintf(jbsb, "%f", POINTER_TO_FLOAT(ikey));
@@ -1491,7 +1541,9 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
             } else {
                 inet_ntop(AF_INET6, ikey, ipsrc, sizeof(ipsrc));
             }
-            BSB_EXPORT_sprintf(jbsb, "\"%s\":\"%s\",", fieldInfo->dbField, ipsrc);
+            SAVE_FIELD_NAME(fieldInfo, "\":\"");
+            BSB_EXPORT_ptr(jbsb, ipsrc, strlen(ipsrc));
+            BSB_EXPORT_cstr(jbsb, "\",");
 
             if (freeField) {
                 g_free(session->fields[pos]->ip);
@@ -1501,13 +1553,13 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
         case ARKIME_FIELD_TYPE_IP_GHASH: {
             ghash = session->fields[pos]->ghash;
             if (flags & ARKIME_FIELD_FLAG_CNT) {
-                BSB_EXPORT_sprintf(jbsb, "\"%sCnt\":%u,", fieldInfo->dbField, g_hash_table_size(ghash));
+                SAVE_FIELD_CNT(fieldInfo, "Cnt\":", g_hash_table_size(ghash));
             }
 
             ArkimeGeoInfo_t       geos[MAX_IPS];
             uint32_t              cnt = 0;
 
-            BSB_EXPORT_sprintf(jbsb, "\"%s\":[", fieldInfo->dbField);
+            SAVE_FIELD_NAME(fieldInfo, "\":[");
             g_hash_table_iter_init(&iter, ghash);
             while (cnt < MAX_IPS && g_hash_table_iter_next(&iter, &ikey, NULL)) {
                 arkime_db_geo_lookup6(session, *(struct in6_addr *)ikey, &geos[cnt]);
@@ -1538,7 +1590,9 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
             BSB_EXPORT_sprintf(jbsb, "\"%.*sASN\":[", fieldInfo->dbFieldLen - 2, fieldInfo->dbField);
             for (uint32_t i = 0; i < cnt; i++) {
                 if (geos[i].asn) {
-                    BSB_EXPORT_sprintf(jbsb, "\"AS%u ", geos[i].asNum);
+                    BSB_EXPORT_cstr(jbsb, "\"AS");
+                    arkime_bsb_export_uint(&jbsb, geos[i].asNum);
+                    BSB_EXPORT_cstr(jbsb, " ");
                     arkime_db_js0n_str_unquoted(&jbsb, (uint8_t *)geos[i].asn, geos[i].asnLen, TRUE);
                     BSB_EXPORT_cstr(jbsb, "\",");
 
@@ -1571,8 +1625,8 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
             ArkimeFieldObjectSaveFunc saveCB = fieldInfo->object_save;
             ArkimeFieldObjectFreeFunc freeCB = fieldInfo->object_free;
 
-            BSB_EXPORT_sprintf(jbsb, "\"%sCnt\":%d,", fieldInfo->dbField, HASH_COUNT(o_, *ohash));
-            BSB_EXPORT_sprintf(jbsb, "\"%s\":[", fieldInfo->dbField);
+            SAVE_FIELD_CNT(fieldInfo, "Cnt\":", HASH_COUNT(o_, *ohash));
+            SAVE_FIELD_NAME(fieldInfo, "\":[");
 
             ArkimeFieldObject_t *object;
 

@@ -7,7 +7,7 @@ INCLUDE_OTHER = -I../.. -I../../thirdparty \
 
 SRCS=$(wildcard *.c)
 
-../nsmlog.so : $(SRCS) ../../arkime.h ../../hash.h ../../dll.h ../../bsb.h ../../parsers/dns_info.h ../../parsers/certs_info.h
+../nsmlog.so : $(SRCS) ../../arkime.h ../../hash.h ../../dll.h ../../bsb.h ../../arkimefmt.h ../../parsers/dns_info.h ../../parsers/certs_info.h
 	$(CC) -pthread @SHARED_FLAGS@ $(EXTRA_CFLAGS) -o $@ @CFLAGS@ -Wall -Wextra -D_GNU_SOURCE -std=gnu99 -fno-strict-aliasing -g -fPIC $(INCLUDE_PCAP) $(INCLUDE_OTHER) $(SRCS)
 
 all:../nsmlog.so

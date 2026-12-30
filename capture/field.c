@@ -6,6 +6,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include "arkime.h"
+#include "arkimefmt.h"
 #include <stdarg.h>
 #include <arpa/inet.h>
 #include <math.h>
