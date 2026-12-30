@@ -134,7 +134,9 @@ LOCAL const ArkimeSessionsDb_t *arkime_db_ch_sessions_init(const char *sessionsD
     char *hostUrl = NULL;
     char *userpwd = NULL;
     if (!arkime_db_ch_parse_url(sessionsDbUrl, &hostUrl, &userpwd)) {
-        LOG("ERROR - Couldn't parse sessionsDbUrl '%s'", sessionsDbUrl);
+        char *safe = arkime_http_redact_url(sessionsDbUrl);
+        LOG("ERROR - Couldn't parse sessionsDbUrl '%s'", safe);
+        g_free(safe);
         return NULL;
     }
 

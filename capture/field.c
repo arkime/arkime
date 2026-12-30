@@ -147,6 +147,7 @@ LOCAL void arkime_field_free_info(ArkimeFieldInfo_t *info)
     g_free(info->transform);
     g_free(info->aliases);
     g_free(info->friendlyName);
+    g_free(info->requiredRight);
     ARKIME_TYPE_FREE(ArkimeFieldInfo_t, info);
 }
 /******************************************************************************/
@@ -191,6 +192,9 @@ void arkime_field_define_json(const uint8_t *expression, int expression_len, con
         } else if (FIELD_KEY_IS("friendly") || FIELD_KEY_IS("friendlyName")) {
             g_free(info->friendlyName);
             info->friendlyName = g_strndup((char *)data + out[i + 2], out[i + 3]);
+        } else if (FIELD_KEY_IS("requiredRight")) {
+            g_free(info->requiredRight);
+            info->requiredRight = g_strndup((char *)data + out[i + 2], out[i + 3]);
         } else if (FIELD_KEY_IS("disabled")) {
             if (strncmp((char *)data + out[i + 2], "true", 4) == 0) {
                 disabled = 1;
@@ -462,6 +466,7 @@ int arkime_field_define(const char *group, const char *kind, const char *express
     const char *category = NULL;
     const char *transform = NULL;
     const char *aliases = NULL;
+    const char *requiredRight = NULL;
     va_list args;
     va_start(args, flags);
     while (1) {
@@ -474,6 +479,8 @@ int arkime_field_define(const char *group, const char *kind, const char *express
             transform = value;
         } else if (strcmp(field, "aliases") == 0 && value) {
             aliases = value;
+        } else if (strcmp(field, "requiredRight") == 0 && value) {
+            requiredRight = value;
         }
     }
     va_end(args);
@@ -494,6 +501,8 @@ int arkime_field_define(const char *group, const char *kind, const char *express
             minfo->category = g_strdup(category);
         if (transform)
             minfo->transform = g_strdup(transform);
+        if (requiredRight)
+            minfo->requiredRight = g_strdup(requiredRight);
         HASH_ADD(d_, fieldsByDb, minfo->dbField, minfo);
         HASH_ADD(e_, fieldsByExp, minfo->expression, minfo);
 
@@ -551,6 +560,11 @@ int arkime_field_define(const char *group, const char *kind, const char *express
         if (friendlyName && (!minfo->friendlyName || strcmp(friendlyName, minfo->friendlyName) != 0)) {
             LOG("UPDATING - Field friendlyName to '%s' from '%s' for field '%s'", friendlyName, minfo->friendlyName, expression);
             arkime_db_update_field(expression, "friendlyName", friendlyName);
+        }
+        // Only when the db has none, a different one was picked by an admin
+        if (requiredRight && (!minfo->requiredRight || !minfo->requiredRight[0])) {
+            LOG("UPDATING - Field requiredRight to '%s' for field '%s'", requiredRight, expression);
+            arkime_db_update_field(expression, "requiredRight", requiredRight);
         }
     }
 

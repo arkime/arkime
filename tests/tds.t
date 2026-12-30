@@ -1,4 +1,4 @@
-use Test::More tests => 226;
+use Test::More tests => 246;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -33,10 +33,10 @@ sub tds7 {
     tds7(1, "user == testuser");
 
 ################################################################################
-# 25 of the 28 synthetic sessions are TDS. Of the three that are not, two are
+# 30 of the 33 synthetic sessions are TDS. Of the three that are not, two are
 # malformed PRELOGINs on a non standard port, so only content classification
-# sees them, and the third is the short header session at the end of this file.
-    tds(25, "protocols == tds");
+# sees them, and the third is the short header session near the end of this file.
+    tds(30, "protocols == tds");
     tds(3, "protocols != tds");
     tds(0, "protocols == tds && port.src == 51005");   # option list runs off the end
     tds(0, "protocols == tds && port.src == 51006");   # terminator with no options
@@ -51,7 +51,7 @@ sub tds7 {
 ################################################################################
 # tds.version is the product build out of the PRELOGIN VERSION option, and both
 # sides send one
-    tds(19, "tds.version == EXISTS!");
+    tds(21, "tds.version == EXISTS!");
     tds(4, "tds.version == 16.0.1000");      # a client and a server, plus the one sided and MARS sessions
     tds(1, "tds.version == 16.0.4165");      # server answer in 51001
     tds(1, "tds.version == 15.0.4153");      # same value both ways, one entry
@@ -65,9 +65,9 @@ sub tds7 {
 
 ################################################################################
 # tds.encryption
-    tds(20, "tds.encryption == EXISTS!");
+    tds(22, "tds.encryption == EXISTS!");
     tds(5, "tds.encryption == off");
-    tds(14, "tds.encryption == not-supported");
+    tds(16, "tds.encryption == not-supported");
     tds(3, "tds.encryption == on");
     tds(1, "tds.encryption == required");
     tds(1, "tds.encryption == client-cert-off");
@@ -84,7 +84,7 @@ sub tds7 {
 # throughout. ENCRYPT_OFF still puts the LOGIN7 inside TLS and only reverts
 # afterwards, so it gets its own tag. From that answer on only the TLS handshake
 # is read, nothing more is read as TDS.
-    tds(14, "tags == tds:unencrypted");
+    tds(16, "tags == tds:unencrypted");
     tds(2, "tags == tds:login-only-encryption");
     tds(1, "tags == tds:unencrypted && port.src == 51003");
     tds(1, "tags == tds:login-only-encryption && port.src == 51015");
@@ -138,7 +138,7 @@ sub tds7 {
     tds(1, "protocols == tds && port.src == 51011");
     tds(1, "user == splituser");
     tds(0, "tds.version == EXISTS! && port.src == 51011");
-    tds(5, "user == EXISTS!");
+    tds(10, "user == EXISTS!");
 
 ################################################################################
 # No handshake and the server's PRELOGIN answer first, so Arkime has the
@@ -236,3 +236,19 @@ sub tds7 {
 # found. None of these is TDS.
     tds(0, "protocols == tds && port.src == 51028");
     tds(0, "tags == tds:packet-too-long && port.src == 51028");
+
+################################################################################
+# NTLM logins, with and without the PRELOGIN in front. The server's challenge is
+# the first response when there is no PRELOGIN, the client's answer is still to come.
+    tds(4, "protocols == ntlm");
+    tds(4, "ntlm.domain == SQLDOM");
+    tds(1, "user == nopregood && ntlm.host == NPGOOD && ntlm.result == success");
+    tds(1, "user == noprebad && ntlm.host == NPBAD && ntlm.result == failure");
+    tds(1, "user == pregood && ntlm.host == PGOOD && ntlm.result == success");
+    tds(1, "user == prebad && ntlm.host == PBAD && ntlm.result == failure");
+    tds(2, "ntlm.result == success");
+    tds(2, "ntlm.result == failure");
+
+# Nothing is read after a plain result as the first response, the login is over
+    tds(1, "user == plainuser && port.src == 51033");
+    tds(0, "user == ignoreduser");

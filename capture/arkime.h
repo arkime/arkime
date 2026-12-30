@@ -239,6 +239,7 @@ typedef struct arkime_field_info {
     char                     *transform;
     char                     *aliases;
     char                     *friendlyName;
+    char                     *requiredRight;
     char                      strKind;
 
     ArkimeFieldSetFunc        setCb;
@@ -1656,6 +1657,7 @@ int arkime_http_queue_length_best(const void *server);
 uint64_t arkime_http_dropped_count(const void *server);
 void arkime_http_perf_stats(GString *out);
 
+char *arkime_http_redact_url(const char *urls);
 void *arkime_http_create_server(const char *hostnames, int maxConns, int maxOutstandingRequests, int compress);
 void *arkime_http_get_or_create_server(const char *name, const char *hostnames, int maxConns, int maxOutstandingRequests, int compress, int *isNew);
 

@@ -1,7 +1,7 @@
 # Many of these test user/roles start with sac- (skip auto create) because
 # otherwise viewer in regression mode would auto create the user.
 # Some day should remove all autocreate code.
-use Test::More tests => 353;
+use Test::More tests => 365;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -995,6 +995,14 @@ my $uaToken = getTokenCookie('testusersadmin');
 
     $json = viewerGet("/api/buildquery?arkimeRegressionUser=sac-userInheritC&date=-1&expression=$emailExp");
     is($json->{error}, $emailDenied, "sac-userInheritC can not query email fields (no role grants it)");
+
+    foreach my $field ("email.date", "email.folder", "email.in-reply-to", "email.reply", "email.reply-to", "email.smtp-hello") {
+        my $fieldExp = uri_escape("$field == \"foo\"");
+        $json = viewerGet("/api/buildquery?arkimeRegressionUser=sac-userInheritC&date=-1&expression=$fieldExp");
+        is($json->{error}, "$field - permission denied, ask your Arkime admin to give you access using + on Users tab", "$field needs emailSearch");
+        $json = viewerGet("/api/buildquery?arkimeRegressionUser=sac-userInheritAB&date=-1&expression=$fieldExp");
+        ok(!exists $json->{error}, "$field works with emailSearch");
+    }
 
 # Check appversion
     $json = viewerGetToken("/api/appversion", $token);

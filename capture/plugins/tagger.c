@@ -67,6 +67,7 @@ typedef struct tagger_file {
     char                **elements;
     uint32_t              s_hash;
     uint16_t              s_bucket;
+    uint8_t               loading; // waiting for its data, only main thread
 } TaggerFile_t;
 
 typedef struct {
@@ -483,6 +484,8 @@ LOCAL void tagger_load_file_cb(int UNUSED(code), uint8_t *data, int data_len, gp
     TaggerFile_t *file = uw;
     uint32_t out[4 * 100];
 
+    file->loading = 0;
+
     if (file->md5)
         tagger_unload_file(file);
 
@@ -638,9 +641,13 @@ LOCAL void tagger_load_file(TaggerFile_t *file)
     char                key[500];
     int                 key_len;
 
+    // The callback can free file, so only one can be outstanding
+    if (file->loading)
+        return;
+
     key_len = arkime_snprintf_len(key, sizeof(key), "/tagger/_source/%s", file->str);
 
-    arkime_http_send(esServer, "GET", key, key_len, NULL, 0, NULL, FALSE, tagger_load_file_cb, file);
+    file->loading = !arkime_http_send(esServer, "GET", key, key_len, NULL, 0, NULL, FALSE, tagger_load_file_cb, file);
 }
 /******************************************************************************/
 /*

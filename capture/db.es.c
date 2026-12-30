@@ -15,7 +15,7 @@ extern ArkimeConfig_t config;
 LOCAL void          *esServer;
 // esServer unless dbUrl is a different OpenSearch/Elasticsearch
 LOCAL void          *clusterServer;
-LOCAL const char    *clusterServerName;
+LOCAL char          *clusterServerName; // for logging, no user:pass@
 LOCAL int arkime_db_es_version(void *server, const char *prefix);
 
 LOCAL char          *esBulkQuery;
@@ -823,10 +823,11 @@ LOCAL const ArkimeClusterDb_t *arkime_db_es_cluster_init(const char *url)
     if (!httpUrl || (esServer && strcmp(httpUrl, config.elasticsearch) == 0)) {
         g_free(httpUrl);
         clusterServer = esServer;
-        clusterServerName = config.elasticsearch;
+        clusterServerName = arkime_http_redact_url(config.elasticsearch);
     } else {
         clusterServer = arkime_db_create_es_server(httpUrl);
-        clusterServerName = httpUrl;
+        clusterServerName = arkime_http_redact_url(httpUrl);
+        g_free(httpUrl);
     }
 
     if (clusterServer && !config.dryRun)
@@ -976,7 +977,7 @@ LOCAL int arkime_db_es_check()
     const int dbVersion = arkime_db_es_version(esServer, config.prefix);
 
     if (dbVersion == -1)
-        LOGEXIT("ERROR - Couldn't load version information, database (%s) might be down or not initialized.", config.elasticsearch);
+        LOGEXIT("ERROR - Couldn't load version information, database (%s) might be down or not initialized.", arkime_http_redact_url(config.elasticsearch));
     if (dbVersion == -2)
         LOGEXIT("ERROR - Couldn't load version information, database might be down or out of date.  Run \"db/db.pl host:port upgrade\"");
     if (dbVersion == -3)
