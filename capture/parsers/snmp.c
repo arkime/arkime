@@ -6,7 +6,6 @@
 #include "arkime.h"
 
 extern ArkimeConfig_t        config;
-extern uint8_t               arkime_char_to_hexstr[256][3];
 
 LOCAL  int                   versionField;
 LOCAL  int                   communityField;

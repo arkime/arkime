@@ -121,8 +121,7 @@ LOCAL gboolean tcp_ip_options_echoed(const uint8_t *syn, int synLen, const uint8
 LOCAL void tcp_ip_options_evidence(ArkimeDetectionEvidence_t *ev, const char *key, const uint8_t *opts, int len)
 {
     char hex[OPT_MAX_LEN * 2 + 1];
-    for (int i = 0; i < len && i < OPT_MAX_LEN; i++)
-        snprintf(hex + i * 2, 3, "%02x", opts[i]);
+    arkime_sprint_hex_string(hex, opts, CLAMP(len, 0, OPT_MAX_LEN));
     arkime_detection_evidence_str(ev, key, hex, MIN(len, OPT_MAX_LEN) * 2);
 }
 /******************************************************************************/

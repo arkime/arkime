@@ -19,8 +19,6 @@ LOCAL  gchar                 classTag[100];
 
 LOCAL  magic_t               cookie[ARKIME_MAX_PACKET_THREADS];
 
-extern uint8_t               arkime_char_to_hexstr[256][3];
-
 int    userField;
 
 enum ArkimeMagicMode { ARKIME_MAGICMODE_LIBMAGIC, ARKIME_MAGICMODE_BOTH, ARKIME_MAGICMODE_BASIC, ARKIME_MAGICMODE_NONE};

@@ -1980,13 +1980,9 @@ LOCAL void nsmlog_special_items(ZeekItems_t *items, int special, const ZeekRow_t
     case ZS_X509_SERIAL:
         if (cert && cert->serialNumber) {
             char buf[1024];
-            BSB  bsb;
-            BSB_INIT(bsb, buf, sizeof(buf));
-            for (uint32_t k = 0; k < cert->serialNumberLen; k++) {
-                BSB_EXPORT_sprintf(bsb, "%02X", cert->serialNumber[k]);
-            }
-            if (!BSB_IS_ERROR(bsb))
-                nsmlog_items_add(items, buf, BSB_LENGTH(bsb));
+            const uint32_t len = MIN(cert->serialNumberLen, (sizeof(buf) - 1) / 2);
+            arkime_sprint_hex_upper_string(buf, cert->serialNumber, len);
+            nsmlog_items_add(items, buf, len * 2);
         }
         break;
     case ZS_X509_SUBJECT:
@@ -2390,11 +2386,13 @@ LOCAL void nsmlog_ascii_escape(BSB *bsb, const char *str, int len, gboolean inSe
         if (c == '\\') {
             BSB_EXPORT_cstr(*bsb, "\\\\");
         } else if (c < 0x20 || c == 0x7f || (!zeekUtf8 && c >= 0x80)) {
-            BSB_EXPORT_sprintf(*bsb, "\\x%02x", c);
+            BSB_EXPORT_cstr(*bsb, "\\x");
+            arkime_bsb_export_hex8(bsb, c);
         } else if (c >= 0x80) {
             gunichar u = g_utf8_get_char_validated(str + i, len - i);
             if (u == (gunichar) - 1 || u == (gunichar) - 2) {
-                BSB_EXPORT_sprintf(*bsb, "\\x%02x", c);
+                BSB_EXPORT_cstr(*bsb, "\\x");
+                arkime_bsb_export_hex8(bsb, c);
             } else {
                 int slen = g_utf8_skip[c];
                 BSB_EXPORT_ptr(*bsb, str + i, slen);

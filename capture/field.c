@@ -1492,13 +1492,7 @@ void arkime_field_macoui_add(ArkimeSession_t *session, int macField, int ouiFiel
 {
     char str[20];
 
-    snprintf(str, sizeof(str), "%02x:%02x:%02x:%02x:%02x:%02x",
-             mac[0],
-             mac[1],
-             mac[2],
-             mac[3],
-             mac[4],
-             mac[5]);
+    arkime_sprint_hex_colon_string(str, mac, 6);
 
     if (arkime_field_string_add(macField, session, str, 17, TRUE))
         arkime_db_oui_lookup(ouiField, session, mac);
@@ -1511,7 +1505,7 @@ gboolean arkime_field_mac_has(int pos, ArkimeSession_t *session, const uint8_t *
         return FALSE;
 
     char str[20];
-    snprintf(str, sizeof(str), "%02x:%02x:%02x:%02x:%02x:%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    arkime_sprint_hex_colon_string(str, mac, 6);
 
     ArkimeString_t *hstring;
     HASH_FIND_HASH(s_, *(session->fields[pos]->shash), arkime_string_hash_len(str, 17), str, hstring);

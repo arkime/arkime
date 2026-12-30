@@ -26,9 +26,6 @@ LOCAL  int                   ja4RawField;
 
 LOCAL  gboolean              ja4Raw;
 
-
-extern uint8_t    arkime_char_to_hexstr[256][3];
-
 LOCAL int clientHelloEvent;
 LOCAL int serverHelloEvent;
 LOCAL uint32_t tls_process_client_hello_func;
@@ -470,11 +467,7 @@ LOCAL uint32_t tls_process_server_hello(ArkimeSession_t *session, const uint8_t 
         if (skiplen > 0 && BSB_REMAINING(bsb) > skiplen) {
             const uint8_t *ptr = BSB_WORK_PTR(bsb);
             char sessionId[513];
-            for (int i = 0; i < skiplen; i++) {
-                sessionId[i * 2] = arkime_char_to_hexstr[ptr[i]][0];
-                sessionId[i * 2 + 1] = arkime_char_to_hexstr[ptr[i]][1];
-            }
-            sessionId[skiplen * 2] = 0;
+            arkime_sprint_hex_string(sessionId, ptr, skiplen);
             arkime_field_string_add(dstIdField, session, sessionId, skiplen * 2, TRUE);
         }
         BSB_IMPORT_skip(bsb, skiplen);  // Session Id
@@ -766,11 +759,7 @@ LOCAL uint32_t tls_process_client_hello_data(ArkimeSession_t *session, const uin
         if (skiplen > 0 && BSB_REMAINING(cbsb) > skiplen) {
             const uint8_t *ptr = BSB_WORK_PTR(cbsb);
             char sessionId[513];
-            for (int i = 0; i < skiplen; i++) {
-                sessionId[i * 2] = arkime_char_to_hexstr[ptr[i]][0];
-                sessionId[i * 2 + 1] = arkime_char_to_hexstr[ptr[i]][1];
-            }
-            sessionId[skiplen * 2] = 0;
+            arkime_sprint_hex_string(sessionId, ptr, skiplen);
             arkime_field_string_add(srcIdField, session, sessionId, skiplen * 2, TRUE);
         }
         BSB_IMPORT_skip(cbsb, skiplen);  // Session Id
@@ -1003,7 +992,8 @@ LOCAL uint32_t tls_process_client_hello_data(ArkimeSession_t *session, const uin
     qsort(ja4Ciphers, ja4NumCiphers, 2, compare_uint16_t);
     BSB_INIT(tmpBSB, tmpBuf, sizeof(tmpBuf));
     for (int i = 0; i < ja4NumCiphers; i++) {
-        BSB_EXPORT_sprintf(tmpBSB, "%04x,", ja4Ciphers[i]);
+        arkime_bsb_export_hex16(&tmpBSB, ja4Ciphers[i]);
+        BSB_EXPORT_u08(tmpBSB, ',');
     }
     if (ja4NumCiphers > 0) {
         BSB_EXPORT_rewind(tmpBSB, 1); // Remove last ,
@@ -1029,7 +1019,8 @@ LOCAL uint32_t tls_process_client_hello_data(ArkimeSession_t *session, const uin
     qsort(ja4Extensions, ja4NumExtensionsSome, 2, compare_uint16_t);
     BSB_INIT(tmpBSB, tmpBuf, sizeof(tmpBuf));
     for (int i = 0; i < ja4NumExtensionsSome; i++) {
-        BSB_EXPORT_sprintf(tmpBSB, "%04x,", ja4Extensions[i]);
+        arkime_bsb_export_hex16(&tmpBSB, ja4Extensions[i]);
+        BSB_EXPORT_u08(tmpBSB, ',');
     }
     if (ja4NumExtensionsSome > 0) {
         BSB_EXPORT_rewind(tmpBSB, 1); // Remove last ,
@@ -1037,7 +1028,8 @@ LOCAL uint32_t tls_process_client_hello_data(ArkimeSession_t *session, const uin
     if (ja4NumAlgos > 0) {
         BSB_EXPORT_u08(tmpBSB, '_');
         for (int i = 0; i < ja4NumAlgos; i++) {
-            BSB_EXPORT_sprintf(tmpBSB, "%04x,", ja4Algos[i]);
+            arkime_bsb_export_hex16(&tmpBSB, ja4Algos[i]);
+            BSB_EXPORT_u08(tmpBSB, ',');
         }
         BSB_EXPORT_rewind(tmpBSB, 1); // Remove last ,
     }
