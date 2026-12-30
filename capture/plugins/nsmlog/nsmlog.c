@@ -12,6 +12,7 @@
  */
 
 #include "arkime.h"
+#include "arkimefmt.h"
 #include "../../parsers/dns_info.h"
 #include "../../parsers/certs_info.h"
 #include <sys/stat.h>

@@ -7,6 +7,7 @@
  */
 
 #include "arkime.h"
+#include "arkimefmt.h"
 #include "siphash.h"
 #include "gmodule.h"
 #include <pwd.h>

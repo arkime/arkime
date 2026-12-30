@@ -7,6 +7,7 @@
  */
 
 #include "arkime.h"
+#include "arkimefmt.h"
 #include <inttypes.h>
 #include <fcntl.h>
 #include "magic.h"
