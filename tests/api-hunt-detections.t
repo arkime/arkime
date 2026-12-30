@@ -287,9 +287,10 @@ viewerDeleteToken("/api/hunt/$lostHunt?arkimeRegressionUser=anonymous", $token);
 viewerDeleteToken("/api/cron/$lostKey", $token);
 viewerDeleteToken("/api/user/sac-raiser?arkimeRegressionUser=superAdmin", $superToken);
 
-### A live hunt that gives up its turn every 100 sessions (huntLiveMaxSessions) finds what a normal hunt does, nothing twice
+### A live hunt that gives up its turn every 100 sessions (huntLiveMaxSessions) finds what a normal hunt does, nothing twice.
+# The search only matches some of the sessions, every match is several db updates
 my $yNow = time();
-my $yHunt = qq("size":"50","search":"HTTP","searchType":"ascii","type":"raw","src":true,"dst":true,"detection":{"enabled":true},"query":{"startTime":18000,"stopTime":$yNow,"expression":"protocols == http"});
+my $yHunt = qq("size":"50","search":"HTTP/1.0","searchType":"ascii","type":"raw","src":true,"dst":true,"detection":{"enabled":true},"query":{"startTime":18000,"stopTime":$yNow,"expression":"protocols == http"});
 $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", qq({"totalSessions":1,"name":"yield normal",$yHunt}), $token);
 my $yNormal = $json->{hunt}->{id};
 $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", qq({"live":true,"name":"yield live",$yHunt}), $token);
@@ -297,6 +298,7 @@ my $yLive = $json->{hunt}->{id};
 viewerGet("/regressionTests/processHuntJobs");
 my ($yn, $yl) = (storedHunt($yNormal), storedHunt($yLive));
 cmp_ok($yn->{searchedSessions}, '>', 200, "yield: enough sessions for several turns");
+cmp_ok($yn->{matchedSessions}, '>', 10, "yield: enough matches to find any raised twice");
 is($yl->{status}, "waiting", "yield: the live hunt caught up");
 is($yl->{searchedSessions}, $yn->{searchedSessions}, "yield: searched the same sessions");
 is($yl->{matchedSessions}, $yn->{matchedSessions}, "yield: matched the same sessions");

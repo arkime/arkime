@@ -12,7 +12,13 @@ my $otherToken = getTokenCookie('user2');
 my $nonadminToken = getTokenCookie('user3');
 my $json;
 
-
+# The shared hunt from a list of hunts. They sort by the second they were made, so it isn't always in the same place,
+# and its id is hidden from some users
+sub sharedHunt {
+    my ($hunts) = @_;
+    my ($hunt) = grep { $_->{name} eq "shared hunt" } @{$hunts->{data}};
+    return $hunt // {};
+}
 
 # The hunt api tests below only search socks-https-example.pcap and dns-mx.pcap
 # (v6.pcap for coconut), hunting all sessions would also read the 72 encoded
@@ -229,7 +235,6 @@ my $hToken = getTokenCookie('sac-huntuser');
   is ($json->{text}, "You cannot change another user\'s hunt unless you have admin privileges", "Non admin user cannot pause another user's hunt");
 
   viewerGet("/regressionTests/processHuntJobs");
-  sleep(1); # Wait for it to finish processing
 
   $json = viewerDeleteToken("/api/hunt/$id3?arkimeRegressionUser=anonymous", $token);
   is ($json->{text}, "Deleted hunt successfully");
@@ -239,7 +244,6 @@ my $hToken = getTokenCookie('sac-huntuser');
   my $id4 = $json->{hunt}->{id};
 
   viewerGet("/regressionTests/processHuntJobs");
-  sleep(1); # Wait for it to finish processing
 
   $json = viewerDeleteToken("/api/hunt/$id4?arkimeRegressionUser=anonymous", $token);
   is ($json->{text}, "Deleted hunt successfully");
@@ -266,7 +270,6 @@ my $hToken = getTokenCookie('sac-huntuser');
   my $id6 = $json->{hunt}->{id};
 
   viewerGet("/regressionTests/processHuntJobs");
-  sleep(1); # Wait for it to finish processing
 
   $hunts = viewerGet("/api/hunts?all");
   my ($viewHunt, $badHunt);
@@ -286,7 +289,7 @@ my $hToken = getTokenCookie('sac-huntuser');
   is($badHunt->{unrunnable}, 1, "hunt should be unrunnable");
 
 # add a hunt that is shared with another user
-  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"users":"sac-huntuser","totalSessions":1,"name":"test hunt 13~`!@#$%^&*()[]{};<>?/`","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891,"expression":"file == *socks-https-example.pcap || file == *dns-mx.pcap"}}', $token);
+  $json = viewerPostToken("/api/hunt?arkimeRegressionUser=anonymous", '{"users":"sac-huntuser","totalSessions":1,"name":"shared hunt","size":"50","search":"test search text","searchType":"ascii","type":"raw","src":true,"dst":true,"query":{"startTime":18000,"stopTime":1536872891,"expression":"file == *socks-https-example.pcap || file == *dns-mx.pcap"}}', $token);
   is ($json->{hunt}->{users}->[0], "sac-huntuser", "hunt should have a user on creation");
   my $id7 = $json->{hunt}->{id};
   viewerGet("/regressionTests/processHuntJobs");
@@ -353,7 +356,7 @@ my $hToken = getTokenCookie('sac-huntuser');
 
   $hunts = viewerGet("/api/hunts?all");
   is ($hunts->{recordsTotal}, 5, 'Wrong number of hunts');
-  is ($hunts->{data}->[3]->{description}, "awesome new description", "description updated");
+  is (sharedHunt($hunts)->{description}, "awesome new description", "description updated");
 
 # validate that user can't access hunt secret fields because of hunt roles
   $hunts = viewerGetToken("/api/hunts?all&arkimeRegressionUser=user3", $nonadminToken);
@@ -370,30 +373,30 @@ my $hToken = getTokenCookie('sac-huntuser');
   $json = viewerPutToken("/api/hunt/$id7", '{"roles":[]}', $token);
   is ($json->{success}, 1, "can set empty roles");
   $hunts = viewerGetToken("/api/hunts?all&arkimeRegressionUser=user3", $nonadminToken);
-  is ($hunts->{data}->[3]->{id}, "", "empty roles: should hide id");
-  is ($hunts->{data}->[3]->{search}, "", "empty roles: should hide search");
-  is ($hunts->{data}->[3]->{description}, undef, "empty roles: should hide description");
-  ok (defined $hunts->{data}->[3]->{name}, "empty roles: still shows name");
+  is (sharedHunt($hunts)->{id}, "", "empty roles: should hide id");
+  is (sharedHunt($hunts)->{search}, "", "empty roles: should hide search");
+  is (sharedHunt($hunts)->{description}, undef, "empty roles: should hide description");
+  ok (defined sharedHunt($hunts)->{name}, "empty roles: still shows name");
 
 # can update hunt roles
   $json = viewerPutToken("/api/hunt/$id7", '{"roles":["arkimeUser"]}', $token);
   is ($json->{success}, 1, "can update hunt roles");
   $hunts = viewerGet("/api/hunts?all");
   is ($hunts->{recordsTotal}, 5, 'Wrong number of hunts');
-  is ($hunts->{data}->[3]->{roles}->[0], "arkimeUser", "roles updated");
+  is (sharedHunt($hunts)->{roles}->[0], "arkimeUser", "roles updated");
 
 # validate that user can access hunt secrets now that the role is set
   $hunts = viewerGetToken("/api/hunts?all&arkimeRegressionUser=user3", $nonadminToken);
-  ok(exists $hunts->{data}->[3]->{id});
-  isnt($hunts->{data}->[3]->{id}, "", "should have id field");
-  ok(exists $hunts->{data}->[3]->{userId});
-  isnt($hunts->{data}->[3]->{userId}, "", "should have userId field");
-  ok(exists $hunts->{data}->[3]->{search});
-  isnt($hunts->{data}->[3]->{search}, "", "should have search field");
-  ok(exists $hunts->{data}->[3]->{searchType});
-  isnt($hunts->{data}->[3]->{searchType}, "", "should have searchType field");
-  ok(exists $hunts->{data}->[3]->{query});
-  isnt($hunts->{data}->[3]->{query}, undef, "should have query field");
+  ok(exists sharedHunt($hunts)->{id});
+  isnt(sharedHunt($hunts)->{id}, "", "should have id field");
+  ok(exists sharedHunt($hunts)->{userId});
+  isnt(sharedHunt($hunts)->{userId}, "", "should have userId field");
+  ok(exists sharedHunt($hunts)->{search});
+  isnt(sharedHunt($hunts)->{search}, "", "should have search field");
+  ok(exists sharedHunt($hunts)->{searchType});
+  isnt(sharedHunt($hunts)->{searchType}, "", "should have searchType field");
+  ok(exists sharedHunt($hunts)->{query});
+  isnt(sharedHunt($hunts)->{query}, undef, "should have query field");
 
   $hunts = multiGet("/api/hunts?all");
   is ($hunts->{recordsTotal}, 5, 'Wrong number of hunts');

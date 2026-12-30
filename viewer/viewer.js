@@ -310,12 +310,12 @@ if (ArkimeConfig.regressionTests) {
     CronAPIs.processCronQueries();
     setTimeout(async function checkCronFinished () {
       if (CronAPIs.isCronRunning()) {
-        setTimeout(checkCronFinished, 500);
+        setTimeout(checkCronFinished, 50);
       } else {
         await Db.refresh();
         res.send('{}');
       }
-    }, 500);
+    }, 50);
   });
   // Make sure all jobs have run and return
   app.get('/regressionTests/processHuntJobs', async function (req, res) {
@@ -325,13 +325,13 @@ if (ArkimeConfig.regressionTests) {
 
     async function checkHuntFinished () {
       if (HuntAPIs.isHuntJobRunning()) {
-        setTimeout(checkHuntFinished, 1000);
+        setTimeout(checkHuntFinished, 50);
       } else {
         const active = await Db.countHunts({ status: { $in: ['running', 'queued'] } });
         if (active > 0) {
           HuntAPIs.processHuntJobs();
           await Db.refresh();
-          setTimeout(checkHuntFinished, 1000);
+          setTimeout(checkHuntFinished, 50);
         } else {
           await Db.refresh();
           res.send('{}');
@@ -339,7 +339,7 @@ if (ArkimeConfig.regressionTests) {
       }
     }
 
-    setTimeout(checkHuntFinished, 1000);
+    setTimeout(checkHuntFinished, 50);
   });
   app.get('/regressionTests/deleteAllUsers', User.apiDeleteAllUsers);
   app.get('/regressionTests/deleteAllNotifiers', Notifier.apiDeleteAllNotifiers);
@@ -391,7 +391,9 @@ if (ArkimeConfig.regressionTests) {
   }));
   // [{ id, doc }]
   app.post('/regressionTests/clusterDb/:coll/put', clusterDbRoute(async (coll, req) => {
-    await Promise.all(req.body.map(({ id, doc }) => coll.put(id, doc)));
+    // One refresh at the end, a refresh for each doc makes many slow
+    await Promise.all(req.body.map(({ id, doc }) => coll.put(id, doc, { refresh: false })));
+    await coll.refresh();
     if (req.params.coll === 'fields') { await setFieldLocals(); }
     return { count: req.body.length };
   }));
