@@ -127,6 +127,11 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4660 multies can reach a cluster through its viewer instead of its databases, for example several arkstore hosts, with type:viewer in multiESNodes and multiESEndpoint=true on that viewer. The viewer only answers the searches a multi viewer makes, and only lets it change session tags, hunts, detection triage and history
   - #4627 Fix a request multies doesn't support never being answered, which held the viewer's connection open and kept it from shutting down for 20 seconds, it gets a 404 now
   - #4627 Fix the names of a cluster's OpenSearch/Elasticsearch nodes not being saved through multies, and the viewer logging an unhandled rejection when they can't be
+## Parliament
+  - #4674 The cluster form explains that the Cluster URL is what users open and the Local URL is what Parliament itself uses to reach the viewer, without a reverse proxy in the middle
+  - #4674 New Test buttons for a cluster's urls, the Cluster URL opens in a new tab and for the Local URL Parliament connects and shows what is wrong
+  - #4674 Fix clearing a cluster's Local URL stopping Parliament from polling it, instead of using the Cluster URL
+  - #4674 Fix editing a cluster that was just added breaking the page
 ## WISE
   - #4609 WISE --webconfig no longer sends or shows a kept secret when the url around it is edited, like a ? or # put before the @ or a [redacted] moved into the path, and its sources can't read or write the config includes files or the urlinfile/.hiddenconfig file
   - #4624 Changing the WISE banner needs the cookie token, like WISE's other changes, so another web site can't change it through an admin's browser

@@ -1,4 +1,4 @@
-use Test::More tests => 152;
+use Test::More tests => 168;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -71,6 +71,8 @@ eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: No
 $result = parliamentPutToken("/parliament/api/groups/0?arkimeRegressionUser=arkimeUserP", '{}', $arkimeUserToken);
 eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentPostToken("/parliament/api/groups/0/clusters?arkimeRegressionUser=arkimeUserP", '{}', $arkimeUserToken);
+eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
+$result = parliamentPostToken("/parliament/api/clusters/test?arkimeRegressionUser=arkimeUserP", '{"url": "http://localhost:8123"}', $arkimeUserToken);
 eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
 $result = parliamentDeleteToken("/parliament/api/groups/0/clusters/0?arkimeRegressionUser=arkimeUserP", $arkimeUserToken);
 eq_or_diff($result, from_json('{"success": false, "text": "Permission Denied: Not a Parliament admin", "i18n": "api.parliament.notAdmin"}'));
@@ -349,6 +351,33 @@ $result = parliamentGetToken("/parliament/api/parliament?arkimeRegressionUser=ar
 ok (!exists firstCluster($result)->{localUrl}, "non admin doesn't see localUrl");
 is (firstCluster($result)->{url}, "http://localhost:8123", "non admin sees url");
 
+# Test a cluster's urls
+sub testCluster {
+    my ($cluster) = @_;
+    return parliamentPostToken("/parliament/api/clusters/test?arkimeRegressionUser=parliamentAdminP", to_json($cluster), $parliamentAdminToken);
+}
+$result = parliamentPost("/parliament/api/clusters/test?arkimeRegressionUser=parliamentAdminP", '{"url": "http://localhost:8123"}');
+ok (!$result->{success}, "testing a cluster needs a token");
+is (testCluster({})->{i18n}, "api.parliament.clusterUrl", "test needs a url");
+is (testCluster({url => "//evil.com"})->{i18n}, "api.parliament.clusterUrl", "test url can't be protocol-relative");
+is (testCluster({url => "http://localhost:8123", localUrl => "file:///etc/passwd"})->{i18n}, "api.parliament.clusterLocalUrl", "test localUrl must be http");
+is (testCluster({url => "http://localhost:8123", localUrl => ["http://localhost:8123"]})->{i18n}, "api.parliament.clusterLocalUrlString", "test localUrl must be a string");
+is (testCluster({url => "/arkime"})->{i18n}, "api.parliament.clusterTestRelative", "a relative url can't be polled");
+$result = testCluster({url => "http://localhost:8123"});
+ok ($result->{success}, "test polls the url without a localUrl");
+is ($result->{i18n}, "api.parliament.clusterTestOk");
+ok ($result->{i18nParams}->{status}, "test has the db status");
+ok (testCluster({url => "http://localhost:8123", localUrl => ""})->{success}, "test polls the url with an empty localUrl");
+ok (testCluster({url => "/arkime", localUrl => "http://localhost:8123"})->{success}, "test polls the localUrl");
+$result = testCluster({url => "http://localhost:8123", localUrl => "http://127.0.0.1:1"});
+ok (!$result->{success}, "test fails when the localUrl does, even if the url works");
+is ($result->{i18n}, "api.parliament.clusterTestFailed");
+like ($result->{i18nParams}->{error}, qr/ECONNREFUSED/, "test says why it failed");
+
+# An empty localUrl polls the url
+$result = parliamentPutToken("/parliament/api/groups/$firstGroupId/clusters/$firstClusterId?arkimeRegressionUser=parliamentAdminP", '{"title": "cluster 1a", "url": "http://localhost:8123", "localUrl": ""}', $parliamentAdminToken);
+ok ($result->{success}, "localUrl can be empty");
+
 # Stats
 parliamentGet("/regressionTests/updateParliament");
 $result = parliamentGetToken("/parliament/api/parliament/stats", $parliamentAdminToken);
@@ -357,7 +386,7 @@ is (scalar @k, 1);
 my $result = $result->{results}->{$k[0]};
 is ($result->{title}, "cluster 1a");
 is ($result->{id}, $k[0]);
-ok (exists $result->{deltaBPS});
+ok (exists $result->{deltaBPS}, "polled the url with an empty localUrl");
 ok (!exists $result->{url} && !exists $result->{localUrl} && !exists $result->{type}, "stats has no cluster urls or type");
 SKIP: {
     skip "no OpenSearch/Elasticsearch data nodes", 1 if $ArkimeTest::noEs;

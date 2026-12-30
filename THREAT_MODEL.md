@@ -276,7 +276,7 @@ Applies to detections, capture rules and the system shortcuts they use.
   - Any logged-in user can see the dashboard and the issues list.
   - `parliamentUser` can acknowledge, ignore and remove issues. Those actions are shared by everyone.
   - `parliamentAdmin` can change clusters, groups, settings and notifiers.
-- **Cluster URLs.** Only admins add clusters. A cluster's `localUrl` is the polling URL and may hold credentials, so it is removed from the data non-admins get. Leaking it is in scope. Pointing a cluster at a bad URL is an admin choice.
+- **Cluster URLs.** Only admins add clusters. A cluster's `localUrl` is the polling URL and may hold credentials, so it is removed from the data non-admins get. Leaking it is in scope. Pointing a cluster at a bad URL is an admin choice, and so is testing one with the cluster form's Test button, which only an admin can do.
 - **Remote clusters are semi-trusted.** Parliament polls each cluster's viewer for stats and health. A compromised or fake cluster can lie about its own numbers, and that is expected. What it sends must not cause XSS in Parliament's UI, crash Parliament, or affect other clusters' data.
 - **Notifiers.** Issue alerts go to admin-configured notifiers. Text from a cluster (node names, error messages) reaches them. Injecting into the notifier's format is in scope.
 

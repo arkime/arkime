@@ -410,19 +410,29 @@ SPDX-License-Identifier: Apache-2.0
                 tag="label"
                 for="newClusterUrl"
                 class="form-side-label">
-                {{ $t('parliament.clusterUrl') }}<sup class="text-error">*</sup>
+                <span>{{ $t('parliament.clusterUrl') }}<sup class="text-error">*</sup></span>
               </v-col>
               <v-col
                 cols="12"
                 sm="10">
-                <div class="arkime-input-group arkime-input-group--fluid">
-                  <input
-                    type="text"
-                    v-model="group.newClusterUrl"
-                    class="arkime-input-control"
-                    id="newClusterUrl"
-                    :placeholder="$t('parliament.clusterUrlPlaceholder')">
-                </div>
+                <cluster-url-test
+                  :url="group.newClusterUrl"
+                  open>
+                  <div class="arkime-input-group arkime-input-group--fluid">
+                    <input
+                      type="text"
+                      v-model="group.newClusterUrl"
+                      class="arkime-input-control"
+                      id="newClusterUrl"
+                      aria-describedby="newClusterUrlHelp"
+                      :placeholder="$t('parliament.clusterUrlPlaceholder')">
+                  </div>
+                </cluster-url-test>
+                <small
+                  id="newClusterUrlHelp"
+                  class="d-block text-medium-emphasis mb-2">
+                  {{ $t('parliament.clusterUrlHelp') }}
+                </small>
               </v-col>
             </v-row>
             <v-row class="mb-1">
@@ -437,14 +447,25 @@ SPDX-License-Identifier: Apache-2.0
               <v-col
                 cols="12"
                 sm="10">
-                <div class="arkime-input-group arkime-input-group--fluid">
-                  <input
-                    type="text"
-                    v-model="group.newClusterLocalUrl"
-                    class="arkime-input-control"
-                    id="newClusterLocalUrl"
-                    :placeholder="$t('parliament.clusterLocalUrlPlaceholder')">
-                </div>
+                <cluster-url-test
+                  :url="group.newClusterUrl"
+                  :local-url="group.newClusterLocalUrl"
+                  :type="group.newClusterType">
+                  <div class="arkime-input-group arkime-input-group--fluid">
+                    <input
+                      type="text"
+                      v-model="group.newClusterLocalUrl"
+                      class="arkime-input-control"
+                      id="newClusterLocalUrl"
+                      aria-describedby="newClusterLocalUrlHelp"
+                      :placeholder="$t('parliament.clusterLocalUrlPlaceholder')">
+                  </div>
+                </cluster-url-test>
+                <small
+                  id="newClusterLocalUrlHelp"
+                  class="d-block text-medium-emphasis mb-2">
+                  {{ $t('parliament.clusterLocalUrlHelp') }}
+                </small>
               </v-col>
             </v-row>
             <v-row>
@@ -606,7 +627,7 @@ SPDX-License-Identifier: Apache-2.0
                 </p> <!-- /cluster description -->
 
                 <!-- cluster stats -->
-                <template v-if="stats[cluster.id] && (!stats[cluster.id].statsError && cluster.id !== clusterBeingEdited && cluster.type !== 'disabled' && cluster.type !== 'multiviewer') || (cluster.id === clusterBeingEdited && cluster.newType !== 'disabled' && cluster.newType !== 'multiviewer')">
+                <template v-if="stats[cluster.id] && ((!stats[cluster.id].statsError && cluster.id !== clusterBeingEdited && cluster.type !== 'disabled' && cluster.type !== 'multiviewer') || (cluster.id === clusterBeingEdited && cluster.newType !== 'disabled' && cluster.newType !== 'multiviewer'))">
                   <!-- view mode: chips per stat -->
                   <div
                     v-if="cluster.id !== clusterBeingEdited"
@@ -858,27 +879,48 @@ SPDX-License-Identifier: Apache-2.0
                       class="d-block">
                       {{ $t('parliament.clusterUrl') }}<sup class="text-error">*</sup>
                     </label>
-                    <div class="arkime-input-group arkime-input-group--fluid mb-1">
-                      <input
-                        type="text"
-                        v-model="cluster.newUrl"
-                        class="arkime-input-control"
-                        id="newClusterUrl"
-                        :placeholder="$t('parliament.clusterUrlPlaceholder')">
-                    </div>
+                    <cluster-url-test
+                      :url="cluster.newUrl"
+                      open>
+                      <div class="arkime-input-group arkime-input-group--fluid">
+                        <input
+                          type="text"
+                          v-model="cluster.newUrl"
+                          class="arkime-input-control"
+                          id="newClusterUrl"
+                          aria-describedby="newClusterUrlHelp"
+                          :placeholder="$t('parliament.clusterUrlPlaceholder')">
+                      </div>
+                    </cluster-url-test>
+                    <small
+                      id="newClusterUrlHelp"
+                      class="d-block text-medium-emphasis mb-2">
+                      {{ $t('parliament.clusterUrlHelp') }}
+                    </small>
                     <label
                       for="newClusterLocalUrl"
                       class="d-block">
                       {{ $t('parliament.clusterLocalUrl') }}
                     </label>
-                    <div class="arkime-input-group arkime-input-group--fluid mb-1">
-                      <input
-                        type="text"
-                        v-model="cluster.newLocalUrl"
-                        class="arkime-input-control"
-                        id="newClusterLocalUrl"
-                        :placeholder="$t('parliament.clusterLocalUrlPlaceholder')">
-                    </div>
+                    <cluster-url-test
+                      :url="cluster.newUrl"
+                      :local-url="cluster.newLocalUrl"
+                      :type="cluster.newType">
+                      <div class="arkime-input-group arkime-input-group--fluid">
+                        <input
+                          type="text"
+                          v-model="cluster.newLocalUrl"
+                          class="arkime-input-control"
+                          id="newClusterLocalUrl"
+                          aria-describedby="newClusterLocalUrlHelp"
+                          :placeholder="$t('parliament.clusterLocalUrlPlaceholder')">
+                      </div>
+                    </cluster-url-test>
+                    <small
+                      id="newClusterLocalUrlHelp"
+                      class="d-block text-medium-emphasis mb-2">
+                      {{ $t('parliament.clusterLocalUrlHelp') }}
+                    </small>
                     <label
                       for="newClusterType"
                       class="d-block">
@@ -983,8 +1025,11 @@ SPDX-License-Identifier: Apache-2.0
 </template>
 
 <script>
+import { reactive } from 'vue';
+
 import ParliamentService from './parliament.service.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
+import ClusterUrlTest from './ClusterUrlTest.vue';
 import Issue from './Issue.vue';
 import Focus from '@common/Focus.vue';
 import { commaString, humanReadableBits, humanReadableNumber } from '@common/vueFilters.js';
@@ -1001,6 +1046,7 @@ let fallbackTimeout;
 export default {
   name: 'Parliament',
   components: {
+    ClusterUrlTest,
     Issue
   },
   directives: {
@@ -1045,7 +1091,7 @@ export default {
       const parliamentClone = JSON.parse(JSON.stringify(this.parliament));
 
       if (!this.searchTerm || !parliamentClone?.groups) {
-        return parliamentClone;
+        return reactive(parliamentClone);
       }
 
       for (const group of parliamentClone.groups) {
@@ -1055,7 +1101,7 @@ export default {
           });
       }
 
-      return parliamentClone;
+      return reactive(parliamentClone); // the forms keep what is typed on the groups and clusters
     },
     numFilteredClusters () {
       let num = 0;

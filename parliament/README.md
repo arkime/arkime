@@ -172,11 +172,13 @@ The parliament (groups, clusters and settings) is stored in the users DB, use th
   // cluster description (string)
   description: 'Cluster description',
 
-  // cluster external url for links in the UI (string, *required)
-  url: 'https://somewhere.com',
+  // url users open in their browser to reach this Arkime, used for links in the UI,
+  // use the reverse proxy address if there is one (string, *required)
+  url: 'https://arkime.example.com',
 
-  // cluster local url for fetching health/stats data (string, defaults to url if not supplied)
-  localUrl: 'https://localhost:port',
+  // url Parliament itself uses to get health/stats directly from the viewer, without a
+  // reverse proxy in the middle, users never see it (string, defaults to url if empty)
+  localUrl: 'http://viewer-host:8005',
 
   // which type of cluster this is. types include:
   // noAlerts - no alerts, stats, health, link to cluster
