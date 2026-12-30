@@ -103,6 +103,7 @@ Layout:
   - ntp_ms_sntp (1 session, a Windows MS-SNTP request and response with ExtendedAuthenticators)
   - ntp_v5 (1 session, a draft NTPv5 request and response with Server Information)
   - ids_gaps (30 sessions, parser fixes and fields for gaps in what Arkime decoded)
+  - pki_bodies (9 sessions, certificates, CRLs and OCSP over plain HTTP for http.bodymagic)
 
 Run from the tests directory:  python3 gen/gen_arkime_synthetic.py
 main() shifts every section after the legacy() blob so file timestamps never run backwards
@@ -10627,6 +10628,100 @@ def sec_ids_gaps():
     return out
 
 
+def sec_pki_bodies():
+    # The DER bodies PKI sends over plain HTTP, for http.bodymagic. A session for each, 10.9.233.1 -> 10.9.233.2:80
+    #   50860 a v3 certificate and 50861 a v1 one. Expect application/pkix-cert
+    #   50862 a v2 CRL, 50863 a v1 one and 50864 the v2 one cut 150 bytes into its body by a segment.
+    #         Expect application/pkix-crl
+    #   50865 an OCSP request and its response, 50866 one answered with tryLater. Expect
+    #         application/ocsp-request and application/ocsp-response
+    #   50867 a certificate request and 50868 text that starts with 0, the same byte as a DER
+    #         SEQUENCE. Expect no http.bodymagic
+    # The certificates, v2 CRL and OCSP messages were made with openssl and an EC P-256 key
+    TS_START = 1700110000.0
+    CLI_MAC = bytes.fromhex('02aa00023301')
+    SRV_MAC = bytes.fromhex('02aa00023302')
+    CLI, SRV = '10.9.233.1', '10.9.233.2'
+
+    certV3 = bytes.fromhex(
+        '308201563081fca003020102020900c32d2891b02bdf98300a06082a8648ce3d04030230183116301406035504030c0d504b'
+        '4920426f64696573204341301e170d3236313233303137323733395a170d3336313232373137323733395a30183116301406'
+        '035504030c0d504b4920426f646965732043413059301306072a8648ce3d020106082a8648ce3d030107034200049cf00dc0'
+        'a7f040db552a2cf64ba78da57ba267e1ba7827330a41a411edb58c9be8820c4dd73b4961796c359cf93f72b8ccc725d4eeb4'
+        '55b4bfb27ecc1ce13eaba32f302d300c0603551d13040530030101ff301d0603551d0e041604149e22479ee9750850591404'
+        '4c9af7c2f4b60befe9300a06082a8648ce3d0403020349003046022100d90ae30e7bfb7f07848dd6a7b4594767526a6bdfbd'
+        'c15c9acd413136cef5d332022100d17ee8919826bd127bfa4753f557a532daaab4b12c9f7a8f85a9f1b0f30348be')
+    certV1 = bytes.fromhex(
+        '308201193081c102021234300906072a8648ce3d040130183116301406035504030c0d504b4920426f64696573204341301e'
+        '170d3236313233303137323733395a170d3336313232373137323733395a301b3119301706035504030c106c6561662e706b'
+        '692e6578616d706c653059301306072a8648ce3d020106082a8648ce3d03010703420004552336fb9863d4daa683d480eeba'
+        'c129deadeb1b5173c79d59bdcea8772c3192e1a712d0d9dfecb96be11dc11ce3db2c7911333070e4f58f2773199ee73c0d66'
+        '300906072a8648ce3d0401034800304502205b79885b211d7989c55133bb610bbf1b6a0ac36830d8fbe8f3046db243b98865'
+        '022100ef41f80c578c24f11825716b28153b14b08527ba3db33a933492554cdf18442a')
+    crlV2 = bytes.fromhex(
+        '3081d13078020101300a06082a8648ce3d04030230183116301406035504030c0d504b4920426f64696573204341170d3236'
+        '313233303137323733395a170d3237303132393137323733395aa02f302d301f0603551d230418301680149e22479ee97508'
+        '505914044c9af7c2f4b60befe9300a0603551d140403020101300a06082a8648ce3d0403020349003046022100a74fca9f7b'
+        '90fbb9ccf44387f2473d91613dee6a5224d04c20e44cddac0908dc022100fb833429557ad2a8a585f02c07ae358204c08330'
+        '8e97614f972811c64a4dff67')
+    ocspReq = bytes.fromhex(
+        '30433041303f303d303b300906052b0e03021a0500041480e252535ace7517639ea70891a757f9a7de1f7404149e22479ee9'
+        '7508505914044c9af7c2f4b60befe902021234')
+    ocspRes = bytes.fromhex(
+        '308201050a0100a081ff3081fc06092b06010505073001010481ee3081eb308194a11a30183116301406035504030c0d504b'
+        '4920426f64696573204341180f32303236313233303137323733395a30653063303b300906052b0e03021a0500041480e252'
+        '535ace7517639ea70891a757f9a7de1f7404149e22479ee97508505914044c9af7c2f4b60befe9020212348000180f323032'
+        '36313233303137323733395aa011180f32303237303130363137323733395a300906072a8648ce3d04010347003044022021'
+        'e0d1363e48d7e4f6e2fab4b64871bc8dd302c9012235953acc6cc73687db9002202b6f579e711fcc89afb243c3bd5d6a7d52'
+        'abe003f3b8af0b4fb71a05fc6db68e')
+    csr = bytes.fromhex(
+        '3081d6307d020100301b3119301706035504030c106c6561662e706b692e6578616d706c653059301306072a8648ce3d0201'
+        '06082a8648ce3d03010703420004552336fb9863d4daa683d480eebac129deadeb1b5173c79d59bdcea8772c3192e1a712d0'
+        'd9dfecb96be11dc11ce3db2c7911333070e4f58f2773199ee73c0d66a000300a06082a8648ce3d0403020349003046022100'
+        '8882f8388c6781c504353f4e77ded19d269630108bce00225aeeb712771be981022100f9f9539e1337b35790bb01dce387fd'
+        '49add3284e9c1baae3dc59376c584caa4e')
+
+    # A v1 CRL has no version, take the 3 byte INTEGER out of the CertList and fix the lengths
+    # around it. The signature no longer matches, nothing checks it
+    assert crlV2[:2] == b'\x30\x81' and crlV2[3] == 0x30 and crlV2[4] < 0x80 and crlV2[5:8] == b'\x02\x01\x01'
+    crlV1 = b'\x30\x81' + bytes([crlV2[2] - 3, 0x30, crlV2[4] - 3]) + crlV2[8:]
+
+    def session(sport, path, ctype, body, post=None, cut=None):
+        if post is None:
+            req = b'GET %s HTTP/1.1\r\nHost: pki.example\r\n\r\n' % path
+        else:
+            req = b'POST %s HTTP/1.1\r\nHost: pki.example\r\nContent-Type: application/ocsp-request\r\nContent-Length: %d\r\n\r\n' % (path, len(post)) + post
+        hdr = b'HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\n\r\n' % (ctype, len(body))
+        res = [hdr + body] if cut is None else [hdr + body[:cut], body[cut:]]
+        c, s = 1000, 5000
+
+        def cli(seq, ack, flags, payload=b''):
+            return _tcp_frame(CLI, SRV, CLI_MAC, SRV_MAC, sport, 80, seq, ack, flags, payload)
+
+        def srv(seq, ack, flags, payload=b''):
+            return _tcp_frame(SRV, CLI, SRV_MAC, CLI_MAC, 80, sport, seq, ack, flags, payload)
+
+        pkts = [cli(c, 0, 0x02), srv(s, c + 1, 0x12), cli(c + 1, s + 1, 0x10), cli(c + 1, s + 1, 0x18, req)]
+        c += 1 + len(req)
+        s += 1
+        for r in res:
+            pkts.append(srv(s, c, 0x18, r))
+            s += len(r)
+        return pkts + [cli(c, s, 0x11), srv(s, c + 1, 0x11), cli(c + 1, s + 1, 0x10)]
+
+    pkts = []
+    pkts += session(50860, b'/v3.cer', b'application/pkix-cert', certV3)
+    pkts += session(50861, b'/v1.cer', b'application/pkix-cert', certV1)
+    pkts += session(50862, b'/v2.crl', b'application/pkix-crl', crlV2)
+    pkts += session(50863, b'/v1.crl', b'application/pkix-crl', crlV1)
+    pkts += session(50864, b'/cut.crl', b'application/pkix-crl', crlV2, cut=150)
+    pkts += session(50865, b'/ocsp', b'application/ocsp-response', ocspRes, post=ocspReq)
+    pkts += session(50866, b'/trylater', b'application/ocsp-response', bytes.fromhex('30030a0103'), post=ocspReq)
+    pkts += session(50867, b'/leaf.csr', b'application/pkcs10', csr)
+    pkts += session(50868, b'/zero.txt', b'text/plain', b'0, 1, 2 and 3 are not DER\n')
+    return _records_step(pkts, TS_START, 0.01)
+
+
 def _after(blob, tmax):
     # Shift a section's records so they start after tmax, keeping their relative spacing.
     # Sections were written with independent clocks; without this the file runs backwards in
@@ -10752,6 +10847,7 @@ def main():
         sec_ntp_v5(),
         sec_confirm_wrong_side(),
         sec_ids_gaps(),
+        sec_pki_bodies(),
     ]:
         if isinstance(blob, float):
             # A section moved to another pcap, keep the time it took so the sections after it don't move

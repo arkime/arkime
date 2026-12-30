@@ -105,6 +105,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4667 Searching email.date, email.folder, email.in-reply-to, email.reply, email.reply-to and email.smtp-hello needs the emailSearch permission like the other email fields
   - #4667 Fix missing NTLM user, domain, host and result on SQL Server logins without a PRELOGIN
   - #4667 Fix crashes and a hang with unusual directory names, tagger files and long urls
+  - #4671 http.bodymagic, with magicMode basic or both, identifies certificates, CRLs and OCSP requests/responses sent in the clear, as application/pkix-cert, application/pkix-crl, application/ocsp-request and application/ocsp-response
 ## Viewer
   - #4609 A pcapng export waits for a slow client like a pcap export does, instead of reading the next sessions into memory
   - #4609 A periodic query editor needs detectionsCreateRoles to change the name or query of a periodic query that raises detections
