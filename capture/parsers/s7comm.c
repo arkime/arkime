@@ -133,9 +133,7 @@ LOCAL void s7comm_cotp_parse(ArkimeSession_t *session, ArkimeParserBuf_t *buf, u
             // can't overflow the hex buffer
             int tsapLen = MIN(paramLen, 8);
             char tsap[17];
-            for (int i = 0; i < tsapLen; i++) {
-                snprintf(tsap + i * 2, 3, "%02x", hdr[offset + 2 + i]);
-            }
+            arkime_sprint_hex_string(tsap, hdr + offset + 2, tsapLen);
             arkime_field_string_add(paramCode == 0xc1 ? cotpSrcTsapField : cotpDstTsapField,
                                     session, tsap, tsapLen * 2, TRUE);
         }

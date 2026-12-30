@@ -16,7 +16,6 @@
 
 extern ArkimeConfig_t   config;
 extern char            *arkime_char_to_hex;
-extern uint8_t          arkime_char_to_hexstr[256][3];
 extern uint8_t          arkime_hex_to_char[256][256];
 extern uint32_t         pluginsCbs;
 

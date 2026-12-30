@@ -61,8 +61,6 @@ LOCAL void *certCache[ARKIME_MAX_PACKET_THREADS][CERT_PEERS][CERT_SLOTS];
 
 #define MAX_CERTS 100
 
-extern uint8_t    arkime_char_to_hexstr[256][3];
-
 LOCAL uint32_t tls_process_certificate_wInfo_func;
 
 /******************************************************************************/
@@ -141,7 +139,7 @@ LOCAL void certinfo_save(BSB *jbsb, ArkimeFieldObject_t *object, ArkimeSession_t
         uint32_t k;
         BSB_EXPORT_cstr(*jbsb, "\"serial\":\"");
         for (k = 0; k < ci->serialNumberLen; k++) {
-            BSB_EXPORT_sprintf(*jbsb, "%02x", ci->serialNumber[k]);
+            arkime_bsb_export_hex8(jbsb, ci->serialNumber[k]);
         }
         BSB_EXPORT_u08(*jbsb, '"');
         BSB_EXPORT_u08(*jbsb, ',');
@@ -756,8 +754,7 @@ LOCAL void certs_serial_values(ArkimeCertsInfo_t *ci, GPtrArray *array)
         return;
     if (!ci->serialHex) {
         ci->serialHex = g_malloc(ci->serialNumberLen * 2 + 1);
-        for (uint32_t i = 0; i < ci->serialNumberLen; i++)
-            snprintf(ci->serialHex + i * 2, 3, "%02x", ci->serialNumber[i]);
+        arkime_sprint_hex_string(ci->serialHex, ci->serialNumber, ci->serialNumberLen);
     }
     g_ptr_array_add(array, ci->serialHex);
     char *trimmed = ci->serialHex;
@@ -864,19 +861,10 @@ LOCAL int certinfo_process_single_cert(ArkimeSession_t *session, const CertPeer_
     if (complete) {
         uint8_t digest[SHA_DIGEST_LENGTH];
         SHA1(data, clen, digest);
-        for (int i = 0; i < SHA_DIGEST_LENGTH; i++) {
-            certs->hash[i * 3] = arkime_char_to_hexstr[digest[i]][0];
-            certs->hash[i * 3 + 1] = arkime_char_to_hexstr[digest[i]][1];
-            certs->hash[i * 3 + 2] = ':';
-        }
-        certs->hash[59] = 0;
+        arkime_sprint_hex_colon_string((char *)certs->hash, digest, SHA_DIGEST_LENGTH);
         uint8_t digest256[SHA256_DIGEST_LENGTH];
         SHA256(data, clen, digest256);
-        for (int i = 0; i < SHA256_DIGEST_LENGTH; i++) {
-            certs->sha256[i * 2] = arkime_char_to_hexstr[digest256[i]][0];
-            certs->sha256[i * 2 + 1] = arkime_char_to_hexstr[digest256[i]][1];
-        }
-        certs->sha256[64] = 0;
+        arkime_sprint_hex_string(certs->sha256, digest256, SHA256_DIGEST_LENGTH);
     }
 
     /* Certificate */

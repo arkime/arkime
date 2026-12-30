@@ -9,7 +9,6 @@
 //#define DTLSDEBUG 1
 
 extern ArkimeConfig_t        config;
-extern uint8_t               arkime_char_to_hexstr[256][3];
 
 LOCAL uint32_t tls_process_server_certificate_func;
 LOCAL uint32_t tls_process_client_certificate_func;
@@ -284,7 +283,8 @@ LOCAL uint32_t dtls_process_client_hello(ArkimeSession_t *session, const uint8_t
     qsort(ja4Ciphers, ja4NumCiphers, 2, compare_uint16_t);
     BSB_INIT(tmpBSB, tmpBuf, sizeof(tmpBuf));
     for (int i = 0; i < ja4NumCiphers; i++) {
-        BSB_EXPORT_sprintf(tmpBSB, "%04x,", ja4Ciphers[i]);
+        arkime_bsb_export_hex16(&tmpBSB, ja4Ciphers[i]);
+        BSB_EXPORT_u08(tmpBSB, ',');
     }
     if (ja4NumCiphers > 0) {
         BSB_EXPORT_rewind(tmpBSB, 1); // Remove last ,
@@ -310,7 +310,8 @@ LOCAL uint32_t dtls_process_client_hello(ArkimeSession_t *session, const uint8_t
     qsort(ja4Extensions, ja4NumExtensionsSome, 2, compare_uint16_t);
     BSB_INIT(tmpBSB, tmpBuf, sizeof(tmpBuf));
     for (int i = 0; i < ja4NumExtensionsSome; i++) {
-        BSB_EXPORT_sprintf(tmpBSB, "%04x,", ja4Extensions[i]);
+        arkime_bsb_export_hex16(&tmpBSB, ja4Extensions[i]);
+        BSB_EXPORT_u08(tmpBSB, ',');
     }
     if (ja4NumExtensionsSome > 0) {
         BSB_EXPORT_rewind(tmpBSB, 1); // Remove last ,
@@ -318,7 +319,8 @@ LOCAL uint32_t dtls_process_client_hello(ArkimeSession_t *session, const uint8_t
     if (ja4NumAlgos > 0) {
         BSB_EXPORT_u08(tmpBSB, '_');
         for (int i = 0; i < ja4NumAlgos; i++) {
-            BSB_EXPORT_sprintf(tmpBSB, "%04x,", ja4Algos[i]);
+            arkime_bsb_export_hex16(&tmpBSB, ja4Algos[i]);
+            BSB_EXPORT_u08(tmpBSB, ',');
         }
         BSB_EXPORT_rewind(tmpBSB, 1); // Remove last ,
     }

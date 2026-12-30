@@ -75,7 +75,6 @@ LOCAL patricia_tree_t  *newipTree6 = 0;
 LOCAL patricia_tree_t  *ouiTree = 0;
 
 extern char            *arkime_char_to_hex;
-extern uint8_t          arkime_char_to_hexstr[256][3];
 extern uint8_t          arkime_hex_to_char[256][256];
 
 LOCAL uint32_t          nextFileNum;
@@ -240,7 +239,8 @@ void arkime_db_js0n_str(BSB *bsb, uint8_t *in, gboolean utf8)
             break;
         default:
             if (*in < 32) {
-                BSB_EXPORT_sprintf(*bsb, "\\u%04x", *in);
+                BSB_EXPORT_cstr(*bsb, "\\u");
+                arkime_bsb_export_hex16(bsb, *in);
             } else {
                 // invalid or non-utf8 high byte: latin1 -> utf8
                 BSB_EXPORT_u08(*bsb, (0xc0 | (*in >> 6)));
@@ -319,7 +319,8 @@ void arkime_db_js0n_str_unquoted(BSB *bsb, uint8_t *in, int len, gboolean utf8)
             break;
         default:
             if (*in < 32) {
-                BSB_EXPORT_sprintf(*bsb, "\\u%04x", *in);
+                BSB_EXPORT_cstr(*bsb, "\\u");
+                arkime_bsb_export_hex16(bsb, *in);
             } else {
                 // invalid or non-utf8 high byte: latin1 -> utf8
                 BSB_EXPORT_u08(*bsb, (0xc0 | (*in >> 6)));
@@ -995,7 +996,7 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
     if (session->firstBytesLen[0] > 0) {
         BSB_EXPORT_cstr(jbsb, "\"srcPayload8\":\"");
         for (uint32_t i = 0; i < session->firstBytesLen[0]; i++) {
-            BSB_EXPORT_ptr(jbsb, arkime_char_to_hexstr[(uint8_t)session->firstBytes[0][i]], 2);
+            arkime_bsb_export_hex8(&jbsb, session->firstBytes[0][i]);
         }
         BSB_EXPORT_cstr(jbsb, "\",");
     }
@@ -1003,7 +1004,7 @@ void arkime_db_save_session(ArkimeSession_t *session, int final)
     if (session->firstBytesLen[1] > 0) {
         BSB_EXPORT_cstr(jbsb, "\"dstPayload8\":\"");
         for (uint32_t i = 0; i < session->firstBytesLen[1]; i++) {
-            BSB_EXPORT_ptr(jbsb, arkime_char_to_hexstr[(uint8_t)session->firstBytes[1][i]], 2);
+            arkime_bsb_export_hex8(&jbsb, session->firstBytes[1][i]);
         }
         BSB_EXPORT_cstr(jbsb, "\",");
     }

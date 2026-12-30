@@ -1446,6 +1446,41 @@ void  arkime_parsers_classifier_register_port_internal(const char *name, void *u
 void  arkime_print_hex_string(const uint8_t *data, unsigned int length);
 char *arkime_sprint_hex_string(char *buf, const uint8_t *data, unsigned int length);
 
+// Two lower case hex digits for every byte value. Use these instead of a %02x or %04x, which are a lot slower.
+extern uint8_t arkime_char_to_hexstr[256][3];
+
+static inline void arkime_bsb_export_hex8(BSB *bsb, uint8_t val)
+{
+    BSB_EXPORT_ptr(*bsb, arkime_char_to_hexstr[val], 2);
+}
+
+static inline void arkime_bsb_export_hex16(BSB *bsb, uint16_t val)
+{
+    arkime_bsb_export_hex8(bsb, val >> 8);
+    arkime_bsb_export_hex8(bsb, val & 0xff);
+}
+
+// aa:bb:cc, buf must hold length * 3 bytes and length can't be 0
+static inline char *arkime_sprint_hex_colon_string(char *buf, const uint8_t *data, unsigned int length)
+{
+    for (unsigned int i = 0; i < length; i++) {
+        memcpy(buf + i * 3, arkime_char_to_hexstr[data[i]], 2);
+        buf[i * 3 + 2] = ':';
+    }
+    buf[length * 3 - 1] = 0;
+    return buf;
+}
+
+// AABBCC, buf must hold length * 2 + 1 bytes
+static inline char *arkime_sprint_hex_upper_string(char *buf, const uint8_t *data, unsigned int length)
+{
+    arkime_sprint_hex_string(buf, data, length);
+    for (unsigned int i = 0; i < length * 2; i++) {
+        buf[i] = g_ascii_toupper(buf[i]);
+    }
+    return buf;
+}
+
 #define STRLEN(str) (sizeof(str) - 1)
 
 #define CLASSIFY_TCP(name, offset, bytes, cb) arkime_parsers_classifier_register_tcp(name, name, offset, (uint8_t *)bytes, sizeof(bytes) - 1, cb);

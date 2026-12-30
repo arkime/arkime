@@ -1526,17 +1526,14 @@ nsecdone:
                     goto continueerr;
                 }
 
-                // Convert digest to hex string
-                GString *digestHex = g_string_sized_new(digestLen * 2);
-                for (int d = 0; d < digestLen; d++) {
-                    g_string_append_printf(digestHex, "%02X", digestPtr[d]);
-                }
+                char *digestHex = g_malloc(digestLen * 2 + 1);
+                arkime_sprint_hex_upper_string(digestHex, digestPtr, digestLen);
 
                 answer->ds = ARKIME_TYPE_ALLOC0(DNSDSRData_t);
                 answer->ds->keyTag = keyTag;
                 answer->ds->algorithm = algorithm;
                 answer->ds->digestType = digestType;
-                answer->ds->digest = g_string_free(digestHex, FALSE);
+                answer->ds->digest = digestHex;
 
 #ifdef DNSDEBUG
                 LOG("DNSDEBUG: RR_DS keyTag=%u alg=%u digestType=%u digest=%s", keyTag, algorithm, digestType, answer->ds->digest);
