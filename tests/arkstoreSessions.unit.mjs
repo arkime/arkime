@@ -414,8 +414,9 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
       packets: { dbHisto: { histogram: { field: 'packetRange', interval: 3600000, min_doc_count: 1 }, aggregations: sums } },
       map: { mapG1: { terms: { field: 'node', size: 10 } }, ips: { cardinality: { field: 'destination.ip' } }, rtt: { avg: { field: 'initRTT' } } },
       filled: { dbHisto: { histogram: { field: 'lastPacket', interval: 6 * 3600000 } } },
-      // not one the segment cache does, so these are searched one at a time
-      percentile: { dbHisto: { histogram: { field: 'lastPacket', interval: 3600000, min_doc_count: 1 } }, p: { percentiles: { field: 'network.bytes', percents: [95] } } }
+      percentile: { dbHisto: { histogram: { field: 'lastPacket', interval: 3600000, min_doc_count: 1 }, aggregations: { ...sums, p: { percentiles: { field: 'network.bytes', percents: [95] } } } }, p: { percentiles: { field: 'initRTT', percents: [50, 95] } } },
+      // not one the segment cache does for several, so these are searched one at a time
+      apart: { dbHisto: { histogram: { field: 'lastPacket', interval: 3600000, min_doc_count: 1 } }, p: { terms: { field: 'node' }, aggregations: { p: { percentiles: { field: 'network.bytes', percents: [95] } } } } }
     };
     const values = {
       'source.ip': ['10.0.0.1', '10.0.0.2', 'fd00::1', '10.0.0.5', '192.0.2.1'],
@@ -434,7 +435,7 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
           const what = `${kind} ${field} ${JSON.stringify(range)}`;
           const searched = await finished();
           const { responses } = (await together.msearchSessions(IDX, queries.map(q => JSON.stringify(q)))).body;
-          assert.equal(await finished() - searched, kind === 'percentile' ? list.length : 1, what);
+          assert.equal(await finished() - searched, kind === 'apart' ? list.length : 1, what);
           for (let i = 0; i < list.length; i++) {
             const want = await apart.searchSessions(IDX, queries[i]);
             assert.deepEqual(responses[i], want, `${what} ${list[i]}`);
@@ -1070,9 +1071,23 @@ describe('arkstore sessions', { skip: !built && 'arkstore.node not built' }, () 
         manyUnder: { terms: { field: 'source.ip', size: 6 }, aggs: { a: { terms: { field: 'vlan', size: 3 }, aggs: { lo: sums.lo } } } },
         noneUnder: { terms: { field: 'node' }, aggs: { a: { terms: { field: 'http.uri' } } } },
         noneOver: { terms: { field: 'http.uri' }, aggs: { a: { terms: { field: 'node' } } } },
+        nestedTwo: { terms: { field: 'node' }, aggs: { a: { terms: { field: 'destination.port' } }, c: { terms: { field: 'source.ip', size: 3 } } } },
+        // percentiles, alone, under values and in a histogram, of a field some sessions don't have
+        p95: { percentiles: { field: 'network.bytes', percents: [95] } },
+        pMany: { percentiles: { field: 'network.packets', percents: [0, 25, 50, 99.9, 100] } },
+        pNone: { percentiles: { field: 'http.none', percents: [50] } },
+        pUnder: { terms: { field: 'destination.ip', size: 12 }, aggs: { ...sums, p: { percentiles: { field: 'network.bytes', percents: [5, 95] } }, q: { percentiles: { field: 'network.packets', percents: [50] } } } },
+        pUnderBy: { terms: { field: 'source.ip', size: 5, order: { b: 'desc' } }, aggs: { ...sums, p: { percentiles: { field: 'network.bytes', percents: [95] } } } },
+        pUnderMany: { terms: { field: 'vlan', size: 9 }, aggs: { p: { percentiles: { field: 'network.bytes', percents: [50] } } } },
+        pUnderTwo: { terms: { field: 'source.ip', size: 4 }, aggs: { p: { percentiles: { field: 'network.bytes', percents: [95] } }, a: { terms: { field: 'node' }, aggs: { b: sums.b, p: { percentiles: { field: 'network.packets', percents: [95] } } } } } },
+        pHours: { histogram: { field: 'lastPacket', interval: 3600000 }, aggs: { ...sums, p: { percentiles: { field: 'network.bytes', percents: [95] } }, q: { percentiles: { field: 'network.packets', percents: [25, 75] } } } },
+        pDays: { histogram: { field: 'firstPacket', interval: 86400000 }, aggs: { p: { percentiles: { field: 'network.bytes', percents: [95] } } } },
+        pRange: { histogram: { field: 'packetRange', interval: 1800000 }, aggs: { p: { percentiles: { field: 'network.bytes', percents: [50] } } } },
         // not ones it keeps
-        nestedCard: { terms: { field: 'node' }, aggs: { a: { terms: { field: 'destination.port' }, aggs: { c: { cardinality: { field: 'source.ip' } } } } } },
-        nestedTwo: { terms: { field: 'node' }, aggs: { a: { terms: { field: 'destination.port' } }, c: { terms: { field: 'source.ip', size: 3 } } } }
+        pSessionsMany: { percentiles: { field: 'vlan', percents: [50, 95] } },
+        pHistMany: { histogram: { field: 'vlan', interval: 10 }, aggs: { p: { percentiles: { field: 'network.bytes', percents: [50] } } } },
+        pOrder: { terms: { field: 'node', order: { 'p[95.0]': 'desc' } }, aggs: { p: { percentiles: { field: 'network.bytes', percents: [95] } } } },
+        nestedCard: { terms: { field: 'node' }, aggs: { a: { terms: { field: 'destination.port' }, aggs: { c: { cardinality: { field: 'source.ip' } } } } } }
       };
       const queries = [
         () => ({ match_all: {} }),
