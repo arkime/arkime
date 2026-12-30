@@ -300,16 +300,15 @@ SPDX-License-Identifier: Apache-2.0
               <td>{{ fmtTs(r.first) }}</td>
               <td>{{ fmtTs(r.last) }}</td>
               <td>
-                <v-btn
-                  class="detection-sessions-btn"
-                  variant="text"
-                  size="small"
-                  density="comfortable"
-                  prepend-icon="mdi-table"
+                <router-link
+                  class="detection-sessions-link"
                   :title="$t('detections.viewRuleSessions')"
                   :to="ruleSessionsLink(r.rule, r.first, r.last)">
+                  <v-icon
+                    icon="mdi-table"
+                    size="small" />
                   {{ $t('detections.viewSessions') }}
-                </v-btn>
+                </router-link>
               </td>
             </tr>
             <tr v-if="ruleExpanded[r.rule]">
@@ -1030,13 +1029,23 @@ onMounted(() => {
   margin: 0.5rem 0;
   max-width: 100%;
 }
-.detection-sessions :deep(.widget-card--bare > .d-flex .v-btn),
-.detection-sessions-btn {
+.detection-sessions :deep(.widget-card--bare > .d-flex .v-btn) {
   text-transform: none;
   letter-spacing: 0;
   padding-inline: 4px;
   border: none;
   background: transparent;
+}
+.detection-sessions-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.detection-sessions-link:hover {
+  text-decoration: underline;
 }
 .severity-count {
   background: none;
