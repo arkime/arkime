@@ -163,6 +163,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
 ## Contrib
   - #4610 tzsp_forwarder destinations can each have their own port, hostname:port, 37008 when left off
   - #4611 tzsp_forwarder's default filter also leaves out the fragments it sends, and it refuses interfaces that aren't Ethernet
+  - #4675 New tzsp_forwarder_install.sh sets up tzsp_forwarder on UniFi, OpenWrt, Firewalla, ASUS Merlin and other Linux routers, with static builds for x86, ARM and MIPS
 
 7.0.0-rc3 2026/12/18
 ## Breaking
