@@ -361,6 +361,7 @@ void arkime_parser_init()
                                       "email.folder", "Folder", "email.folder",
                                       "Email folder/mailbox name",
                                       ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                      "requiredRight", "emailSearch",
                                       (char *)NULL);
 
     arkime_parsers_classifier_register_tcp("imap", NULL, 0, (const uint8_t *)"* OK ", 5, imap_classify);

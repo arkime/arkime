@@ -303,6 +303,10 @@ if (ArkimeConfig.regressionTests) {
   app.get('/regressionTests/processCronQueries', async function (req, res) {
     internals.cronTimeout = 0;
     await Db.refresh();
+    // A run already going may have read the queries before the test saved its own, and would make this one a no-op
+    while (CronAPIs.isCronRunning()) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
     CronAPIs.processCronQueries();
     setTimeout(async function checkCronFinished () {
       if (CronAPIs.isCronRunning()) {

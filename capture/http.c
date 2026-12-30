@@ -86,6 +86,7 @@ LOCAL uint64_t connectionsSet[2048];
 typedef struct {
     ArkimeHttpServer_t  *server;
     char                *name;
+    char                *logName; // name without user:pass@
     time_t               allowedAtSeconds;
 } ArkimeHttpServerName_t;
 
@@ -193,6 +194,16 @@ uint8_t *arkime_http_send_sync(void *serverV, const char *method, const char *ke
     if (return_len)
         *return_len = 0;
 
+    if (key_len == -1)
+        key_len = strlen(key);
+
+    if (key_len > 1000) {
+        LOG("ERROR - Dropping request, URL too long: %.*s", key_len, key);
+        if (code)
+            *code = 0;
+        return NULL;
+    }
+
     CURL *easy;
 
     if (headers) {
@@ -266,16 +277,6 @@ uint8_t *arkime_http_send_sync(void *serverV, const char *method, const char *ke
         curl_easy_setopt(easy, CURLOPT_AWS_SIGV4, server->aws_sigv4);
     }
 
-    if (key_len == -1)
-        key_len = strlen(key);
-
-    if (key_len > 1000) {
-        LOG("ERROR - Dropping request, URL too long: %.*s", key_len, key);
-        if (code)
-            *code = 0;
-        return NULL;
-    }
-
     memcpy(server->syncRequest.key, key, key_len);
     server->syncRequest.key[key_len] = 0;
     server->syncRequest.retries = server->maxRetries;
@@ -293,11 +294,11 @@ uint8_t *arkime_http_send_sync(void *serverV, const char *method, const char *ke
                 struct timeval now;
                 gettimeofday(&now, NULL);
                 server->snames[server->syncRequest.snamePos].allowedAtSeconds = now.tv_sec + 30;
-                LOG("Retry %s error '%s'", server->syncRequest.url, curl_easy_strerror(res));
+                LOG("Retry %s%s error '%s'", server->snames[server->syncRequest.snamePos].logName, server->syncRequest.key, curl_easy_strerror(res));
                 server->syncRequest.retries--;
                 continue;
             }
-            LOG("libcurl failure %s error '%s'", server->syncRequest.url, curl_easy_strerror(res));
+            LOG("libcurl failure %s%s error '%s'", server->snames[server->syncRequest.snamePos].logName, server->syncRequest.key, curl_easy_strerror(res));
             ARKIME_UNLOCK(server->syncRequest);
 
             if (headerList) {
@@ -334,10 +335,11 @@ uint8_t *arkime_http_send_sync(void *serverV, const char *method, const char *ke
         curl_easy_getinfo(easy, CURLINFO_SIZE_UPLOAD, &uploadSize);
         curl_easy_getinfo(easy, CURLINFO_SIZE_DOWNLOAD, &downloadSize);
 
-        LOG("%d/%d SYNC %ld %s %.0lf/%.0lf %.0lfms %.0lfms",
+        LOG("%d/%d SYNC %ld %s%s %.0lf/%.0lf %.0lfms %.0lfms",
             1, 1,
             responseCode,
-            server->syncRequest.url,
+            server->snames[server->syncRequest.snamePos].logName,
+            server->syncRequest.key,
             uploadSize,
             downloadSize,
             connectTime * 1000,
@@ -422,11 +424,12 @@ LOCAL void arkime_http_curlm_check_multi_info(ArkimeHttpServer_t *server)
                 curl_easy_getinfo(easy, CURLINFO_SIZE_UPLOAD, &uploadSize);
                 curl_easy_getinfo(easy, CURLINFO_SIZE_DOWNLOAD, &downloadSize);
 
-                LOG("%d/%d ASYNC %ld %s %.0lf/%.0lf %.0lfms %.0lfms",
+                LOG("%d/%d ASYNC %ld %s%s %.0lf/%.0lf %.0lfms %.0lfms",
                     request->server->outstanding,
                     request->server->connections,
                     responseCode,
-                    request->url,
+                    server->snames[request->snamePos].logName,
+                    request->key,
                     uploadSize,
                     downloadSize,
                     connectTime * 1000,
@@ -441,7 +444,7 @@ LOCAL void arkime_http_curlm_check_multi_info(ArkimeHttpServer_t *server)
                 if (msg->data.result == CURLE_OPERATION_TIMEDOUT) {
                     double totalTime;
                     curl_easy_getinfo(easy, CURLINFO_TOTAL_TIME, &totalTime);
-                    LOG("WARNING - %s timed out after %.0fs, retrying", request->url, totalTime);
+                    LOG("WARNING - %s%s timed out after %.0fs, retrying", server->snames[request->snamePos].logName, request->key, totalTime);
                 }
                 curl_multi_remove_handle(server->multi, easy);
 
@@ -478,7 +481,7 @@ LOCAL void arkime_http_curlm_check_multi_info(ArkimeHttpServer_t *server)
                     // whole thing. CURLE_WRITE_ERROR is the read callback stopping on purpose.
                     long cbCode = responseCode;
                     if (request->rfunc && msg->data.result != CURLE_OK && msg->data.result != CURLE_WRITE_ERROR) {
-                        LOG("ERROR - Transfer of %s failed: %s", request->url, curl_easy_strerror(msg->data.result));
+                        LOG("ERROR - Transfer of %s%s failed: %s", server->snames[request->snamePos].logName, request->key, curl_easy_strerror(msg->data.result));
                         cbCode = 0;
                     }
                     request->func(cbCode, request->dataIn, request->used, request->uw);
@@ -647,7 +650,7 @@ LOCAL gboolean arkime_http_curl_watch_open_callback(int fd, GIOCondition conditi
         LOG("Connected %d/%d - %s   %d->%s:%d - fd:%d",
             server->outstanding,
             server->connections,
-            sname->name,
+            sname->logName,
             localPort,
             remoteIp,
             remotePort,
@@ -705,7 +708,7 @@ LOCAL int arkime_http_curl_close_callback(void *snameV, curl_socket_t fd)
 
     if ((unsigned)fd >= ARRAY_LEN(connectionsSet) * 64 || ! BIT_ISSET(fd, connectionsSet)) {
         long ev = (long)g_hash_table_lookup(server->fd2ev, (void *)(long)fd);
-        LOG("Couldn't connect %s (%d, %ld) ", sname->name, fd, ev);
+        LOG("Couldn't connect %s (%d, %ld) ", sname->logName, fd, ev);
         close(fd);
         GSource *source = g_main_context_find_source_by_id(NULL, ev);
         if (source)
@@ -785,7 +788,7 @@ LOCAL int arkime_http_curl_close_callback(void *snameV, curl_socket_t fd)
         LOG("Close %d/%d - %s   %d->%s:%d fd:%d removed: %s",
             server->outstanding,
             server->connections,
-            sname->name,
+            sname->logName,
             localPort,
             remoteIp,
             remotePort,
@@ -1058,15 +1061,11 @@ void arkime_http_perf_stats(GString *out)
     for (guint i = 0; i < allServers->len; i++) {
         const ArkimeHttpServer_t *server = g_ptr_array_index(allServers, i);
 
-        // Label by the first host, without the scheme or any user:pass@ so creds don't end up in pasted output
-        const char *host = server->snamesCnt ? server->snames[0].name : "-";
+        // Label by the first host, without the scheme
+        const char *host = server->snamesCnt ? server->snames[0].logName : "-";
         const char *scheme = strstr(host, "://");
         if (scheme)
             host = scheme + 3;
-        const char *at = strchr(host, '@');
-        const char *slash = strchr(host, '/');
-        if (at && (!slash || at < slash))
-            host = at + 1;
 
         g_string_append_printf(out, "%-24s %11u %14u %6u %6u %9u %5u %8u %10" PRIu64 " %5d %8s\n",
                                host,
@@ -1175,6 +1174,7 @@ void arkime_http_free_server(void *serverV)
 
     for (int i = 0; i < server->snamesCnt; i++) {
         g_free(server->snames[i].name);
+        g_free(server->snames[i].logName);
     }
     free(server->snames);
 
@@ -1316,6 +1316,32 @@ LOCAL int arkime_http_loopback_url(const char *url)
     return result;
 }
 /******************************************************************************/
+// A copy of a url, or a comma separated list of them, without any user:pass@ so it can be logged
+char *arkime_http_redact_url(const char *urls)
+{
+    char   **parts = g_strsplit(urls, ",", 0);
+    GString *result = g_string_new(NULL);
+
+    for (int i = 0; parts[i]; i++) {
+        const char *scheme = strstr(parts[i], "://");
+        const char *authority = scheme ? scheme + 3 : parts[i];
+        const char *host = authority;
+
+        // The last @ before the path, like curl, a password can have one that isn't encoded
+        for (const char *p = authority; *p && *p != '/' && *p != '?' && *p != '#'; p++) {
+            if (*p == '@')
+                host = p + 1;
+        }
+
+        if (i > 0)
+            g_string_append_c(result, ',');
+        g_string_append_len(result, parts[i], authority - parts[i]);
+        g_string_append(result, host);
+    }
+    g_strfreev(parts);
+    return g_string_free(result, FALSE);
+}
+/******************************************************************************/
 void *arkime_http_create_server(const char *hostnames, int maxConns, int maxOutstandingRequests, int compress)
 {
     ArkimeHttpServer_t *server = ARKIME_TYPE_ALLOC0(ArkimeHttpServer_t);
@@ -1339,13 +1365,14 @@ void *arkime_http_create_server(const char *hostnames, int maxConns, int maxOuts
             continue;
         server->snames[server->snamesCnt].server            = server;
         server->snames[server->snamesCnt].name              = g_strdup(names[i]);
+        server->snames[server->snamesCnt].logName           = arkime_http_redact_url(names[i]);
         server->snames[server->snamesCnt].allowedAtSeconds  = 0;
         server->snamesCnt++;
     }
     g_strfreev(names);
 
     if (server->snamesCnt == 0) {
-        LOGEXIT("ERROR - No valid endpoints in string '%s'", hostnames);
+        LOGEXIT("ERROR - No valid endpoints in string '%s'", arkime_http_redact_url(hostnames));
     }
 
     server->insecure = config.insecure; // Default to global setting
@@ -1364,7 +1391,9 @@ void *arkime_http_create_server(const char *hostnames, int maxConns, int maxOuts
             loopback = TRUE;
         }
         if (loopback) {
-            LOG("WARNING - Using insecure mode for %s", hostnames);
+            char *safe = arkime_http_redact_url(hostnames);
+            LOG("WARNING - Using insecure mode for %s", safe);
+            g_free(safe);
             server->insecure = 1;
         }
     }

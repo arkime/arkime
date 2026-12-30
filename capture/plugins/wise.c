@@ -178,9 +178,11 @@ LOCAL void wise_load_fields()
 
     if (ver < 0 || ver > 1) {
         if (wiseURL) {
+            char *safe = arkime_http_redact_url(wiseURL);
             LOG("ERROR - Verify wiseURL value of `%s` version: %d - %s",
-                wiseURL, ver,
+                safe, ver,
                 (ver == -1 ? "Couldn't connect to WISE" : "Unsupported version"));
+            g_free(safe);
         } else {
             LOG("ERROR - Verify wiseHost:wisePort value of `%s:%d` version: %d - %s",
                 wiseHost, wisePort, ver,

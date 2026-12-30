@@ -393,11 +393,12 @@ LOCAL int tds_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
                         info->tls = arkime_parser_buf_create2(2048, 65535);
                         return 0;
                     }
-                } else if (!(tds->flags & TDS_FLAG_PRELOGIN_CLI)) {
+                } else if (!(tds->flags & TDS_FLAG_PRELOGIN_CLI) && !(pktLen > 8 && ptr[pos + 8] == 0xed)) {
                     // A result set as the first response, and no PRELOGIN from
                     // the client either, means the login happened before the
                     // capture started so there is nothing left to wait for.
-                    // After a client PRELOGIN the LOGIN7 is still to come.
+                    // After a client PRELOGIN the LOGIN7 is still to come, and
+                    // after an SSPI challenge the client's NTLM answer is.
                     return ARKIME_PARSER_UNREGISTER;
                 }
             }

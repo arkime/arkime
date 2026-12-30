@@ -40,6 +40,9 @@ S3ItemHead *s3Items;
 LOCAL ARKIME_LOCK_DEFINE(waiting);
 LOCAL ARKIME_LOCK_DEFINE(waitingdir);
 
+// How many times to ask when S3 says the region is wrong
+#define S3_REGION_TRIES 3
+
 /* S3Request is used to pass information from the scheme thread to the http thread */
 typedef struct s3_request {
     ArkimeSchemeAction_t  *actions;
@@ -411,11 +414,12 @@ LOCAL void *scheme_s3_make_server(const char *schemehostport, const char *region
 {
     int isNew;
     void *server = arkime_http_get_or_create_server(schemehostport, schemehostport, 2, 2, TRUE, &isNew);
-    if (isNew) {
-        char aws_sigv4[256];
-        snprintf(aws_sigv4, sizeof(aws_sigv4), "aws:amz:%s:s3", region);
-        arkime_http_set_aws_sigv4(server, aws_sigv4);
+    // Every time, with s3Host a wrong region is retried on the same server
+    char aws_sigv4[256];
+    snprintf(aws_sigv4, sizeof(aws_sigv4), "aws:amz:%s:s3", region);
+    arkime_http_set_aws_sigv4(server, aws_sigv4);
 
+    if (isNew) {
         arkime_http_set_timeout(server, 0);
         arkime_http_set_stall_timeout(server, 60);
     }
@@ -542,8 +546,17 @@ LOCAL int scheme_s3_load_dir(const char *dir, ArkimeSchemeFlags flags, ArkimeSch
     void *server;
     char  hostport[256];
     const char *region;
+    int   tries = 0;
 
     do {
+        if (tries++ >= S3_REGION_TRIES) {
+            LOG("ERROR - Giving up listing %s, S3 keeps saying the region is wrong", dir);
+            scheme_s3_list_failed();
+            g_free(prefix);
+            g_strfreev(uris);
+            return 1;
+        }
+
         region = g_hash_table_lookup(bucket2Region, uris[2]);
         if (!region) {
             region = s3Region;
@@ -762,7 +775,14 @@ LOCAL int scheme_s3_load(const char *uri, ArkimeSchemeFlags flags, ArkimeSchemeA
     };
 
     int rc = 0;
+    int tries = 0;
     do {
+        if (tries++ >= S3_REGION_TRIES) {
+            LOG("ERROR - Giving up on %s, S3 keeps saying the region is wrong", uri);
+            rc = 1;
+            break;
+        }
+
         const char *region = g_hash_table_lookup(bucket2Region, uris[2]);
         if (!region) {
             region = s3Region;

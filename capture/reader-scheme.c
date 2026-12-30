@@ -212,11 +212,13 @@ LOCAL void arkime_reader_scheme_load_thread(const char *uri, ArkimeSchemeFlags f
         } else {
             LOG("Quitting, skipping rest of %s", uri);
         }
-        if (lastDidBatch) {
-            arkime_packet_batch_end_of_file(readerState.readerPos);
-        }
         rcl = 1;
     }
+
+    // The rest of the file couldn't be read, the packets before that are kept and the slot must
+    // drain before it can be reused
+    if (rcl != 0 && lastDidBatch)
+        arkime_packet_batch_end_of_file(readerState.readerPos);
 
     gboolean notifyHandedOff = FALSE;
     // An empty or header-less file never claims a slot, readerPos is still the previous file's
@@ -693,6 +695,7 @@ LOCAL int arkime_reader_scheme_processNG(const char *uri, uint8_t *data, int len
 {
     ArkimePacketBatch_t   batch;
     arkime_packet_batch_init(&batch);
+    int rc = 0;
 
     reader_scheme_pause();
 
@@ -764,7 +767,8 @@ LOCAL int arkime_reader_scheme_processNG(const char *uri, uint8_t *data, int len
 
             if (unlikely(blockHeader->block_total_length < 12)) {
                 LOG("ERROR - Invalid block_total_length %u in pcapNG file '%s'", blockHeader->block_total_length, uri);
-                return 1;
+                rc = 1;
+                goto processNG;
             }
 
             // A single block larger than INT32_MAX is never legitimate; treat the
@@ -772,7 +776,8 @@ LOCAL int arkime_reader_scheme_processNG(const char *uri, uint8_t *data, int len
             // otherwise overflow the signed blockSize and corrupt the parser).
             if (unlikely(blockHeader->block_total_length > INT32_MAX)) {
                 LOG("ERROR - block_total_length %u too large in pcapNG file '%s'", blockHeader->block_total_length, uri);
-                return 1;
+                rc = 1;
+                goto processNG;
             }
 
             readerState.blockSize = blockHeader->block_total_length - 8;
@@ -788,7 +793,8 @@ LOCAL int arkime_reader_scheme_processNG(const char *uri, uint8_t *data, int len
             if (blockHeader->block_type == 6) {
                 if (readerState.blockSize < 24) {
                     LOG("ERROR - Invalid EPB block size %d in pcapNG file '%s'", readerState.blockSize, uri);
-                    return 1;
+                    rc = 1;
+                    goto processNG;
                 }
                 readerState.state = ARKIME_SCHEME_NG_PACKET_HEADER;
             } else if (blockHeader->block_type == 3) {
@@ -796,7 +802,8 @@ LOCAL int arkime_reader_scheme_processNG(const char *uri, uint8_t *data, int len
             } else if (blockHeader->block_type == 1) {
                 if (readerState.blockSize < 8) {
                     LOG("ERROR - Invalid IDB block size %d in pcapNG file '%s'", readerState.blockSize, uri);
-                    return 1;
+                    rc = 1;
+                    goto processNG;
                 }
                 readerState.state = ARKIME_SCHEME_NG_INTERFACE;
             } else if (blockHeader->block_type == 0x0A0D0D0A) {
@@ -1107,7 +1114,7 @@ processNG:
         fileInfo[readerState.readerPos].didBatch = 1;
         arkime_packet_batch_flush(&batch);
     }
-    return 0;
+    return rc;
 }
 /******************************************************************************/
 SUPPRESS_ALIGNMENT

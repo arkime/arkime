@@ -3087,8 +3087,9 @@ void arkime_db_init()
                         "type2", "date",
                         (char *)NULL);
 
-    numRegex = g_regex_new("#NUM#", 0, 0, 0);
-    numHexRegex = g_regex_new("#NUMHEX#", 0, 0, 0);
+    // RAW since a file name might not be valid utf-8
+    numRegex = g_regex_new("#NUM#", G_REGEX_RAW, 0, 0);
+    numHexRegex = g_regex_new("#NUMHEX#", G_REGEX_RAW, 0, 0);
 }
 /******************************************************************************/
 void arkime_db_exit()

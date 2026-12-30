@@ -1683,12 +1683,14 @@ void arkime_parser_init()
                                      "email.reply", "Server Reply", "email.reply",
                                      "SMTP server reply lines to MAIL, RCPT and DATA",
                                      ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                     "requiredRight", "emailSearch",
                                      (char *)NULL);
 
     helloField = arkime_field_define("email", "lotermfield",
                                      "email.smtp-hello", "SMTP Hello", "email.smtpHello",
                                      "SMTP HELO/EHLO",
                                      ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                     "requiredRight", "emailSearch",
                                      (char *)NULL);
 
     HASH_INIT(s_, emailHeaders, arkime_string_hash, arkime_string_cmp);
@@ -1712,6 +1714,7 @@ void arkime_parser_init()
                                         "email.date", "Date", "email.date",
                                         "Email Date header",
                                         ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                        "requiredRight", "emailSearch",
                                         (char *)NULL);
         arkime_config_add_header(&emailHeaders, "date", dateField);
     }
@@ -1722,6 +1725,7 @@ void arkime_parser_init()
                                            "email.reply-to", "Reply-To", "email.replyTo",
                                            "Email Reply-To address",
                                            ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                           "requiredRight", "emailSearch",
                                            (char *)NULL);
         arkime_config_add_header(&emailHeaders, "reply-to", replyToField);
     }
@@ -1732,6 +1736,7 @@ void arkime_parser_init()
                                              "email.in-reply-to", "In-Reply-To", "email.inReplyTo",
                                              "Email In-Reply-To header",
                                              ARKIME_FIELD_TYPE_STR_HASH, ARKIME_FIELD_FLAG_CNT,
+                                             "requiredRight", "emailSearch",
                                              (char *)NULL);
         arkime_config_add_header(&emailHeaders, "in-reply-to", inReplyToField);
     }
