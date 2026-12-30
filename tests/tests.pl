@@ -910,14 +910,22 @@ my ($cmd) = @_;
             return sprintf(" [%dms]", ($parser->end_time - $parser->start_time) * 1000);
         };
     }
-    my $harness = TAP::Harness->new({ verbosity => ($ENV{HARNESS_VERBOSE} ? 1 : 0), timer => (($ENV{HARNESS_TIMER} // 1) ? 1 : 0) });
-
     my @tests = @ARGV;
     @tests = glob ("*.t") if ($#tests == -1);
     # esProxy only knows one prefix
     @tests = grep { !/^esProxy/ } @tests if ($ENV{ARKIME_TEST_SPLIT});
     # These only test OpenSearch/Elasticsearch, esProxy and db.pl
     @tests = grep { !/^(esProxy|dbpl|db-template|api-esadmin)/ } @tests if ($NOES);
+    # These don't use the services or db the other tests change, so they run one after another beside the rest
+    my %alone = map { ("$_.t" => 1) } qw(auth-config command-socket config config-validate decode detections detections-default drops
+                                         lua nsmlog pcapng-time python rir rulesdir rulesv2 shutdown user-empty-roles zeekintel);
+    my @alone = grep { $alone{$_} } @tests;
+    my $beside = $main::jobs > 1 && @alone && @alone < @tests;
+    my $harness = TAP::Harness->new({
+        verbosity => ($ENV{HARNESS_VERBOSE} ? 1 : 0),
+        timer => (($ENV{HARNESS_TIMER} // 1) ? 1 : 0),
+        $beside ? (jobs => 2, rules => { par => [{ seq => \@alone }, { seq => '*' }] }) : ()
+    });
     $harness->callback(parser_args => sub { lockProgress($_[1]->[0]) });
     my $parser = $harness->runtests(@tests);
 
@@ -1064,7 +1072,8 @@ if ($main::cmd eq "--fix") {
     print "  --debug                Turn on debugging\n";
     print "  --valgrind             Use valgrind on capture\n";
     print "  --macleaks             Use the macOS leaks tool on capture, reports are saved as <pcap>.leaks\n";
-    print "  --jobs <n>             Run up to n captures at once for the pcap tests (default 4)\n";
+    print "  --jobs <n>             Run up to n captures at once for the pcap tests (default 4),\n";
+    print "                         1 also runs the viewer tests one at a time\n";
     print "  --splitprefix          Give the cluster db indices their own <prefix>cl_ prefix\n";
     print "\n";
     print "Commands:\n";

@@ -214,7 +214,7 @@ LOCAL void writer_s3_complete_cb(int code, uint8_t *data, int len, gpointer uw)
         LOG("WARNING - completing s3 upload of %s failed, code %d, trying again", file->outputFileName, code);
         // Still in progress while waiting, so exit waits for it
         ARKIME_THREAD_INCR(inprogress);
-        g_timeout_add_seconds(file->completeTries, writer_s3_complete_retry, file);
+        g_timeout_add(file->completeTries * (config.regressionTests ? 100 : 1000), writer_s3_complete_retry, file);
         ARKIME_UNLOCK(fileQ);
         return;
     }

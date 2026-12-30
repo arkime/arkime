@@ -229,7 +229,6 @@ my $hToken = getTokenCookie('sac-huntuser');
   is ($json->{text}, "You cannot change another user\'s hunt unless you have admin privileges", "Non admin user cannot pause another user's hunt");
 
   viewerGet("/regressionTests/processHuntJobs");
-  sleep(1); # Wait for it to finish processing
 
   $json = viewerDeleteToken("/api/hunt/$id3?arkimeRegressionUser=anonymous", $token);
   is ($json->{text}, "Deleted hunt successfully");
@@ -239,7 +238,6 @@ my $hToken = getTokenCookie('sac-huntuser');
   my $id4 = $json->{hunt}->{id};
 
   viewerGet("/regressionTests/processHuntJobs");
-  sleep(1); # Wait for it to finish processing
 
   $json = viewerDeleteToken("/api/hunt/$id4?arkimeRegressionUser=anonymous", $token);
   is ($json->{text}, "Deleted hunt successfully");
@@ -266,7 +264,6 @@ my $hToken = getTokenCookie('sac-huntuser');
   my $id6 = $json->{hunt}->{id};
 
   viewerGet("/regressionTests/processHuntJobs");
-  sleep(1); # Wait for it to finish processing
 
   $hunts = viewerGet("/api/hunts?all");
   my ($viewHunt, $badHunt);

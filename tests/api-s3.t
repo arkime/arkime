@@ -29,6 +29,15 @@ END {
     sessionsDeleteByNode("tests2_sessions3-*", "s3-test", "sqs-test");
 }
 
+# Put bt-tcp.pcap in the mock without starting the aws cli, which takes most of a second. The key is as sent, so already encoded
+sub putPcap {
+my ($path) = @_;
+    open(my $fh, '<:raw', "pcap/bt-tcp.pcap") or die "Can't read pcap/bt-tcp.pcap";
+    my $data = do { local $/; <$fh> };
+    my $response = $ArkimeTest::userAgent->put("http://localhost:4566/$path", 'Content-Type' => 'application/vnd.tcpdump.pcap', Content => $data);
+    die "Couldn't put $path: " . $response->status_line if (!$response->is_success);
+}
+
 sub run {
 my ($tag, $compression, $extension, $gap, $input) = @_;
 
@@ -107,7 +116,7 @@ my $specialKey = "$specialDir/a?b&c d+e#f%g'h.pcap";
 my $encodedKey = "$specialDir/a%3Fb%26c%20d%2Be%23f%25g%27h.pcap";
 
 # From a bucket listing (XML escaped keys)
-timedSystem(qq(AWS_ACCESS_KEY_ID=foo AWS_SECRET_ACCESS_KEY=foo $aws s3 cp pcap/bt-tcp.pcap "s3://testbucket/$specialKey" > /dev/null 2>&1));
+putPcap("testbucket/$encodedKey");
 my $listtag = "s3list-$sqsvalue";
 timedSystem("../capture/capture $ArkimeTest::es -o disablePython=true -c config.test.ini -n sqs-test --tag $listtag -r s3http://127.0.0.1:4566/testbucket/$specialDir/ > /tmp/arkime.capture.s3list.log 2>&1");
 countTest2($expected, "date=-1&expression=" . uri_escape("tags=$listtag"));
@@ -118,7 +127,7 @@ is ($fjson->{hits}->{total}, 1, "files record name has the encoded key");
 is ($fjson->{hits}->{hits}->[0]->{_source}->{extra}->{path}, "/$specialKey", "files record extra.path has the raw key");
 
 # A listing prefix with special characters
-timedSystem(qq(AWS_ACCESS_KEY_ID=foo AWS_SECRET_ACCESS_KEY=foo $aws s3 cp pcap/bt-tcp.pcap "s3://testbucket/pre fix&$sqsvalue/x.pcap" > /dev/null 2>&1));
+putPcap("testbucket/pre%20fix%26$sqsvalue/x.pcap");
 my $prefixtag = "s3prefix-$sqsvalue";
 timedSystem("../capture/capture $ArkimeTest::es -o disablePython=true -c config.test.ini -n sqs-test --tag $prefixtag -r 's3http://127.0.0.1:4566/testbucket/pre%20fix%26$sqsvalue/' > /tmp/arkime.capture.s3prefix.log 2>&1");
 countTest2($expected, "date=-1&expression=" . uri_escape("tags=$prefixtag"));
@@ -131,7 +140,7 @@ countTest2($expected, "date=-1&expression=" . uri_escape("tags=$sqsspecialtag"))
 
 # A key with .. segments must not reach another bucket
 my $travtag = "sqstrav-$sqsvalue";
-timedSystem(qq(AWS_ACCESS_KEY_ID=foo AWS_SECRET_ACCESS_KEY=foo $aws s3 cp pcap/bt-tcp.pcap "s3://testbucket/$specialDir/plain.pcap" > /dev/null 2>&1));
+putPcap("testbucket/$specialDir/plain.pcap");
 timedSystem("curl -s -X POST 'http://localhost:4566/_sqs_enqueue/000000000000/sqsqueue?bucket=sqsbucket&key=" . uri_escape("x/../../testbucket/$specialDir/plain.pcap") . "' > /dev/null");
 timedSystem("../capture/capture $ArkimeTest::es -o disablePython=true -c config.test.ini -n sqs-test --tag $travtag -r sqshttp://127.0.0.1:4566/000000000000/sqsqueue > /tmp/arkime.capture.sqstrav.log 2>&1");
 countTest2(0, "date=-1&expression=" . uri_escape("tags=$travtag"));
@@ -198,7 +207,7 @@ is (timedSystem("grep -q 's3UseECSEnv is no longer needed' /tmp/arkime.capture.e
 
 # s3 reader through the aws credentials chain
 my $ekskey = "eks-$eksvalue.pcap";
-timedSystem("AWS_ACCESS_KEY_ID=foo AWS_SECRET_ACCESS_KEY=foo $aws s3 cp pcap/bt-tcp.pcap s3://testbucket/$ekskey > /dev/null 2>&1");
+putPcap("testbucket/$ekskey");
 
 sub eksReader {
 my ($name, $env, $opts, $key, $token) = @_;
@@ -214,7 +223,7 @@ eksReader("irsa", "$irsaEnv=/tmp/arkime.eks.web", $blankOpts, "ASIAMINIIRSA", "m
 
 # The s3 writer's s3AccessKeyId and the sqs reader's sqsAccessKeyId are kept apart, even though the writer starts first
 my $sqsekstag = "ekssqs-$eksvalue";
-timedSystem("AWS_ACCESS_KEY_ID=foo AWS_SECRET_ACCESS_KEY=foo $aws s3 cp pcap/bt-tcp.pcap s3://sqsbucket/$sqsekstag.pcap > /dev/null 2>&1");
+putPcap("sqsbucket/$sqsekstag.pcap");
 authSeen(1);
 timedSystem("$eksBase ../capture/capture $ArkimeTest::es -o disablePython=true -c config.test.ini -n s3-test -o sqsAccessKeyId=AKIAMINISQS -o sqsSecretAccessKey=mini/sqs+secret= --copy --tag $sqsekstag -r sqshttp://127.0.0.1:4566/000000000000/sqsqueue > /tmp/arkime.capture.$sqsekstag.log 2>&1");
 $seen = authSeen();
@@ -250,7 +259,7 @@ my ($name, $fault, $logged) = @_;
     my $count = clusterSearch(8124, "files", $filesQuery)->{hits}->{total};
 
     s3Fault($fault);
-    timedSystem("../capture/capture $ArkimeTest::es -o disablePython=true -c config.test.ini -n s3-test --copy -r pcap/socks-http-pass.pcap --tag $tag --flush > $log 2>&1");
+    timedSystem("../capture/capture --regressionTests $ArkimeTest::es -o disablePython=true -c config.test.ini -n s3-test --copy -r pcap/socks-http-pass.pcap --tag $tag --flush > $log 2>&1");
     my $seen = from_json($ArkimeTest::userAgent->get("http://localhost:4566/_s3_fault")->content);
     s3Fault();
 
@@ -278,7 +287,7 @@ my ($name, $fault, $tries) = @_;
     my $log = "/tmp/arkime.capture.$name.log";
 
     s3Fault($fault);
-    timedSystem("../capture/capture $ArkimeTest::es -o disablePython=true -c config.test.ini -n s3-test --copy -r pcap/socks-http-pass.pcap --tag $tag --flush > $log 2>&1");
+    timedSystem("../capture/capture --regressionTests $ArkimeTest::es -o disablePython=true -c config.test.ini -n s3-test --copy -r pcap/socks-http-pass.pcap --tag $tag --flush > $log 2>&1");
     my $seen = from_json($ArkimeTest::userAgent->get("http://localhost:4566/_s3_fault")->content);
     s3Fault();
 
@@ -297,7 +306,7 @@ savedUpload("etagweak", "weak=1", 1);
 # --- s3Expire (issue #4099): force expire via regressionTests endpoint ---
 # Only what writer-s3 stored under the node's own folder may be deleted from S3
 my $keep = "keep-$sqsvalue";
-timedSystem("AWS_ACCESS_KEY_ID=foo AWS_SECRET_ACCESS_KEY=foo $aws s3 cp pcap/bt-tcp.pcap s3://testbucket/$keep/$_.pcap > /dev/null 2>&1") foreach ("other", "dots", "scheme");
+putPcap("testbucket/$keep/$_.pcap") foreach ("other", "dots", "scheme");
 clusterPut(8124, "files", "s3-test-900001", {num => 900001, name => "s3://us-east-1/testbucket/$keep/other.pcap", first => 1, node => "s3-test", filesize => 1, locked => 0});
 clusterPut(8124, "files", "s3-test-900002", {num => 900002, name => "s3://us-east-1/testbucket/s3-test/../$keep/dots.pcap", first => 1, node => "s3-test", filesize => 1, locked => 0});
 # What capture -r s3://bucket/key --nolockpcap saves, more than one search returns and older than the rest
