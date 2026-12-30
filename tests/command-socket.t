@@ -269,9 +269,9 @@ SKIP: {
 
     $sock2->autoflush(1);
     my $sel2 = IO::Select->new($sock2);
-    print $sock2 "file-status\n";
-    my $status4 = read_line($sock2, $sel2, 5);
-    is($status4, "file-status done\n", "capture still responsive after exit");
+    # file-done is sent just before the file leaves the status, so it can still be listed at first
+    my $status4 = wait_idle($sock2, $sel2);
+    like($status4, qr/(?:\A|file-status done\n)file-status done\n\z/, "capture still responsive after exit");
 
     # Shutdown
     print $sock2 "shutdown\n";
