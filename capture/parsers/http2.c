@@ -106,9 +106,9 @@ void *http_common_multipart_start(int isRes, const char *contentType, int len, i
 void http_common_multipart_feed(ArkimeSession_t *session, void *mp, int isRes, const char *data, int len);
 void http_common_multipart_free(void *mp);
 void http_common_disposition(ArkimeSession_t *session, const char *value, int len, char **filename);
-void *http_common_decode_start(ArkimeSession_t *session, const char *encoding, int len, uint64_t *totals);
+void *http_common_decode_start(ArkimeSession_t *session, int isRes, const char *encoding, int len, uint64_t *totals);
 gboolean http_common_decode_big(const void *uw);
-void http_common_decode_feed(void *uw, const char *data, int len);
+void http_common_body_data(ArkimeSession_t *session, void *uw, int isRes, int reqNum, uint32_t offset, const char *data, int len);
 void http_common_decode_done(ArkimeSession_t *session, void *uw, HTTPBody_t *body);
 void http_common_body_done(ArkimeSession_t *session, MD5_CTX *md5Ctx, GChecksum *sha256, const char *magic, HTTPBody_t *body);
 void http_common_decode_free(void *uw);
@@ -400,7 +400,7 @@ LOCAL void http2_parse_header_block(ArkimeSession_t *session, HTTP2Info_t *http2
                     stream->multipart[which] = http_common_multipart_start(side, (const char *)nv.value, nv.valuelen, sideEvents, &stream->filename[which]);
                 else if (stream && !stream->decode[which] && nv.namelen == 16 && memcmp(nv.name, "content-encoding", 16) == 0 &&
                          (http2_decode_ok(http2) || !arkime_memcasestr((const char *)nv.value, nv.valuelen, "zstd", 4)))
-                    stream->decode[which] = http_common_decode_start(session, (const char *)nv.value, nv.valuelen, http2->decodeTotals);
+                    stream->decode[which] = http_common_decode_start(session, side, (const char *)nv.value, nv.valuelen, http2->decodeTotals);
                 else if (nv.namelen == 19 && memcmp(nv.name, "content-disposition", 19) == 0)
                     http_common_disposition(session, (const char *)nv.value, nv.valuelen, stream ? &stream->filename[which] : NULL);
 
@@ -549,12 +549,9 @@ LOCAL void http2_parse_frame_data(ArkimeSession_t *session, HTTP2Info_t *http2, 
         http2->isEnd[which] = (flags & NGHTTP2_FLAG_END_STREAM) != 0;
     }
 
-    // If last packet in frame subtract saved padding
-    if (http2->dataNeeded[which] == 0) {
-        if (http2->dataPadding[which] > inlen)
-            return;
-        inlen -= http2->dataPadding[which];
-    }
+    // Leave out the padding at the end of the frame, it can start in an earlier packet than it ends
+    if (http2->dataPadding[which] > http2->dataNeeded[which])
+        inlen = MAX(0, inlen - (http2->dataPadding[which] - http2->dataNeeded[which]));
 
     int spos = http2_spos_get(http2, streamId, FALSE);
     if (spos == -1) {
@@ -576,21 +573,26 @@ LOCAL void http2_parse_frame_data(ArkimeSession_t *session, HTTP2Info_t *http2, 
         }
     }
 
+    HTTP2Stream_t *stream = &http2->streams[spos];
+    const int      isRes = which + 1 != stream->reqWhich;
+    const gboolean events = http2_event_side_ok(stream, which, isRes) && !(stream->ended & (1 << which));
+    http_common_body_data(session, stream->decode[which], isRes, events ? stream->num : 0, stream->bodyLen[which], (const char *)in, inlen);
+
     http2->streams[spos].bodyLen[which] += inlen;
-    if (http2->streams[spos].decode[which])
-        http_common_decode_feed(http2->streams[spos].decode[which], (const char *)in, inlen);
     if (http2->streams[spos].multipart[which])
-        http_common_multipart_feed(session, http2->streams[spos].multipart[which], which + 1 != http2->streams[spos].reqWhich, (const char *)in, inlen);
+        http_common_multipart_feed(session, http2->streams[spos].multipart[which], isRes, (const char *)in, inlen);
     MD5_Update(&http2->streams[spos].md5Ctx[which], in, inlen);
     if (config.supportSha256) {
         g_checksum_update(http2->streams[spos].sha256[which], (guchar *)in, inlen);
     }
 }
 /******************************************************************************/
-LOCAL int http2_parse_frame(ArkimeSession_t *session, HTTP2Info_t *http2, int which)
+// Parse the frame at pos, which moves past it.  more is when the packet has data that didn't fit yet.
+// Returns 1 when the frame needs more data.
+LOCAL int http2_parse_frame(ArkimeSession_t *session, HTTP2Info_t *http2, int which, int *pos, gboolean more)
 {
     BSB bsb;
-    BSB_INIT(bsb, http2->data[which], http2->used[which]);
+    BSB_INIT(bsb, http2->data[which] + *pos, http2->used[which] - *pos);
 
     uint32_t            len = 0;
     nghttp2_frame_type  type = 0;
@@ -611,17 +613,23 @@ LOCAL int http2_parse_frame(ArkimeSession_t *session, HTTP2Info_t *http2, int wh
             arkime_session_add_tag(session, "http2:data-frame-too-large");
             return 1;
         }
+        // Start a body with as much of it as fits, not what was left at the end of the buffer
+        if (more && *pos > 0 && len > BSB_REMAINING(bsb))
+            return 1;
+        // How much padding there is comes first
+        if ((flags & NGHTTP2_FLAG_PADDED) && len > 0 && BSB_REMAINING(bsb) == 0)
+            return 1;
         int dataLen = MIN((int)len, BSB_REMAINING(bsb));
         http2->dataStreamId[which] = streamId;
         if (len > BSB_REMAINING(bsb)) {
-            http2->used[which] = 0;
+            *pos = http2->used[which];
             http2->dataNeeded[which] = len - BSB_REMAINING(bsb);
         } else {
             http2->dataNeeded[which] = 0;
         }
         http2_parse_frame_data(session, http2, which, flags, streamId, BSB_WORK_PTR(bsb), dataLen, TRUE);
 
-        // Don't need to memmove below
+        // The rest of the frame isn't kept
         if (http2->dataNeeded[which] != 0)
             return 0;
     }
@@ -666,9 +674,7 @@ LOCAL int http2_parse_frame(ArkimeSession_t *session, HTTP2Info_t *http2, int wh
     }
 
 cleanup:
-    http2->used[which] -= (9 + len);
-    memmove(http2->data[which], http2->data[which] + 9 + len, http2->used[which]);
-
+    *pos += 9 + len;
     return 0;
 }
 /******************************************************************************/
@@ -683,39 +689,45 @@ LOCAL int http2_parse(ArkimeSession_t *session, void *uw, const uint8_t *data, i
     LOG("HTTPDEBUG which: %d used: %d len: %d", which, http2->used[which], len);
 #endif
 
+    // A packet can be larger than the buffer, network cards merge them
+    while (len > 0) {
+        if (http2->dataNeeded[which] > 0) {
+            int used = MIN(http2->dataNeeded[which], len);
+            http2->dataNeeded[which] -= used;
+            http2_parse_frame_data(session, http2, which, 0, http2->dataStreamId[which], data, used, FALSE);
+            if (http2->dataNeeded[which] == 0 && http2->isEnd[which])
+                http2_stream_end(session, http2, http2->dataStreamId[which], which);
+            data += used;
+            len -= used;
+            continue;
+        }
 
-    if (http2->dataNeeded[which] > 0) {
-        int used = MIN(http2->dataNeeded[which], len);
-        http2->dataNeeded[which] -= used;
-        http2_parse_frame_data(session, http2, which, 0, http2->dataStreamId[which], data, used, FALSE);
-        if (http2->dataNeeded[which] == 0 && http2->isEnd[which])
-            http2_stream_end(session, http2, http2->dataStreamId[which], which);
-        if (used == len)
-            return 0;
-
-        data += used;
-        len -= used;
-    }
-
-    if (len > MAX_HTTP2_SIZE - http2->used[which]) {
+        const int add = MIN(len, MAX_HTTP2_SIZE - http2->used[which]);
+        if (add == 0) {
 #ifdef HTTPDEBUG
-        arkime_print_hex_string(http2->data[which], http2->used[which]);
-        LOG("TOO MUCH DATA");
+            arkime_print_hex_string(http2->data[which], http2->used[which]);
+            LOG("FRAME TOO LARGE");
 #endif
-        return ARKIME_PARSER_UNREGISTER;
-    }
-    memcpy(http2->data[which] + http2->used[which], data, len);
-    http2->used[which] += len;
+            return ARKIME_PARSER_UNREGISTER;
+        }
+        memcpy(http2->data[which] + http2->used[which], data, add);
+        http2->used[which] += add;
+        data += add;
+        len -= add;
 
-    if (http2->used[which] > 24 && http2->data[which][0] == 'P' && memcmp(http2->data[which], "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n", 24) == 0) {
-        http2->which = which; // only the client sends the preface
-        http2->used[which] -= 24;
-        memmove(http2->data[which], http2->data[which] + 24, http2->used[which]);
-    }
+        int pos = 0;
+        if (http2->used[which] > 24 && http2->data[which][0] == 'P' && memcmp(http2->data[which], "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n", 24) == 0) {
+            http2->which = which; // only the client sends the preface
+            pos = 24;
+        }
 
-    while (http2->used[which] >= 9) {
-        if (http2_parse_frame(session, http2, which))
-            break;
+        while (http2->used[which] - pos >= 9) {
+            if (http2_parse_frame(session, http2, which, &pos, len > 0))
+                break;
+        }
+
+        http2->used[which] -= pos;
+        memmove(http2->data[which], http2->data[which] + pos, http2->used[which]);
     }
 
     return 0;

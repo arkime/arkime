@@ -37,6 +37,8 @@ LOCAL AllEvent_t allEvents[] = {
     {.name = "http.response.header", .spec = "name:s,value:s"},
     {.name = "http.request.part_header", .spec = "name:s,value:s,part:i"},
     {.name = "http.response.part_header", .spec = "name:s,value:s,part:i"},
+    {.name = "http.request.body", .spec = "data:b,offset:i,num:i"},
+    {.name = "http.response.body", .spec = "data:b,offset:i,num:i"},
     {.name = "http.request.done", .spec = "bodylen_src:i,num:i,md5:s,sha256:s,bodymagic:s,filename:s"},
     {.name = "http.response.done", .spec = "statuscode:i,bodylen_dst:i,num:i,md5:s,sha256:s,bodymagic:s,filename:s"},
     {.name = "dns.query", .spec = "query_host:s,query_type:s,query_class:s,opcode:s"},

@@ -125,6 +125,7 @@ def on(event: str, **filters: Any) -> Callable[[EventCb], EventCb]:
         http.request: method, target, uri_path, host_http, version, num
         http.request.header, http.response.header: name, value
         http.request.part_header, http.response.part_header: name, value, part
+        http.request.body, http.response.body: data, offset, num
         http.request.done: bodylen_src, num
         http.response: statuscode, version, num, statusmsg
         http.response.done: statuscode, bodylen_dst, num
@@ -147,6 +148,10 @@ def on(event: str, **filters: Any) -> Callable[[EventCb], EventCb]:
     was sent, HTTP/2 sends them lowercase, and a filter on it ignores case. target is the
     request target as sent, path and query. num counts the requests of the session,
     or of the stream on SCTP, a response has the num of its request.
+    The body events fire for each piece of a body as it arrives, data is its bytes, which can't
+    be filtered on, and offset is where in the body they are. A compressed body is decompressed
+    first, whatever httpDecompressBodies is, one that can't be is as sent. The pieces stop early
+    when a body decompresses to too much, the done event is after the last piece.
     dns.answer fires for each record of the answer section, value is the address, name or
     first text, and answers counts them. notbefore and notafter are ms like the fields.
     tls.certificate fires for each certificate of the server's chain in order, hash is its

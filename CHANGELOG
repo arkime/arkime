@@ -107,6 +107,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4667 Fix crashes and a hang with unusual directory names, tagger files and long urls
   - #4671 http.bodymagic, with magicMode basic or both, identifies certificates, CRLs and OCSP requests/responses sent in the clear, as application/pkix-cert, application/pkix-crl, application/ocsp-request and application/ocsp-response
   - #4673 Fix a session sometimes not being saved when capture exits, such as the last one when reading a pcap
+  - #4679 Lua, Python and C detections and plugins get the bytes of http bodies, decompressed, with the new http.request.body and http.response.body events
+  - #4679 Fix HTTP/2 parsing stopping for the rest of a session after a packet with more than 20,000 bytes, which network cards make by merging packets, and wrong http.md5 and http.sha256 when a frame's padding is split between packets
 ## Viewer
   - #4609 A pcapng export waits for a slow client like a pcap export does, instead of reading the next sessions into memory
   - #4609 A periodic query editor needs detectionsCreateRoles to change the name or query of a periodic query that raises detections

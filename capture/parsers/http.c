@@ -53,7 +53,11 @@ typedef struct {
     uint64_t            len;
     uint64_t            inLen;
     uint64_t           *totals;       // In and out for the session
+    int                 bodyEvent;    // Gets what it decompresses to, 0 for none
+    int                 reqNum;       // Which request the body is of, or is the response to, the body event's num
     uint8_t             stopped;      // Not valid, or decompresses to too much
+    uint8_t             asSent;       // Wasn't compressed after all, the body event gets it as it is
+    uint8_t             hashes;       // httpDecompressBodies, not just for the body event
     uint8_t             zstd;
 } HTTPDecode_t;
 
@@ -157,6 +161,7 @@ LOCAL  int requestEvent;
 LOCAL  int responseEvent;
 LOCAL  int headerEvents[2];          // 0 request, 1 response
 LOCAL  int partHeaderEvents[2];      // 0 request, 1 response
+LOCAL  int bodyEvents[2];            // 0 request, 1 response
 LOCAL  int doneEvents[2];            // 0 request, 1 response
 
 /******************************************************************************/
@@ -524,12 +529,12 @@ LOCAL gboolean http_decode_too_much(const uint64_t *totals)
 }
 /******************************************************************************/
 // encoding is the content-encoding header, NULL when it isn't one that is decompressed
-void *http_common_decode_start(ArkimeSession_t *session, const char *encoding, int len, uint64_t *totals)
+void *http_common_decode_start(ArkimeSession_t *session, int isRes, const char *encoding, int len, uint64_t *totals)
 {
     if (http_decode_too_much(totals))
         return NULL;
 
-    if (!httpDecompressBodies)
+    if (!httpDecompressBodies && !ARKIME_EVENT_HAS_LISTENERS(bodyEvents[isRes]))
         return NULL;
 
     ArkimeDecompress_t *decompress = arkime_decompress_new(encoding, len);
@@ -541,8 +546,9 @@ void *http_common_decode_start(ArkimeSession_t *session, const char *encoding, i
     decode->totals = totals;
     decode->decompress = decompress;
     decode->zstd = arkime_memcasestr(encoding, len, "zstd", 4) != NULL;
+    decode->hashes = httpDecompressBodies;
     MD5_Init(&decode->md5Ctx);
-    if (config.supportSha256)
+    if (config.supportSha256 && decode->hashes)
         decode->sha256 = g_checksum_new(G_CHECKSUM_SHA256);
     return decode;
 }
@@ -558,14 +564,20 @@ LOCAL gboolean http_decode_cb(const uint8_t *data, int len, void *uw)
 {
     HTTPDecode_t *decode = uw;
 
-    if (decode->len == 0)
+    if (decode->len == 0 && decode->hashes)
         decode->magicString = arkime_parsers_magic(decode->session, magicField, (const char *)data, len);
 
+    const uint64_t offset = decode->len;
     decode->len += len;
     decode->totals[1] += len;
     if (http_decode_too_much(decode->totals) || decode->len > (uint64_t)httpMaxDecompressedSize ||
         (decode->len > HTTP_RATIO_FREE && decode->len / HTTP_MAX_RATIO > decode->inLen))
         return FALSE;
+
+    ARKIME_EVENT_FIRE(decode->bodyEvent, decode->session, ARKIME_EVENT_BYTES(data, len), ARKIME_EVENT_INT(offset), ARKIME_EVENT_INT(decode->reqNum));
+
+    if (!decode->hashes)
+        return TRUE;
 
     MD5_Update(&decode->md5Ctx, data, len);
     if (decode->sha256)
@@ -573,10 +585,8 @@ LOCAL gboolean http_decode_cb(const uint8_t *data, int len, void *uw)
     return TRUE;
 }
 /******************************************************************************/
-void http_common_decode_feed(void *uw, const char *data, int len)
+LOCAL void http_decode_feed(HTTPDecode_t *decode, const char *data, int len)
 {
-    HTTPDecode_t *decode = uw;
-
     if (decode->stopped)
         return;
 
@@ -587,6 +597,30 @@ void http_common_decode_feed(void *uw, const char *data, int len)
         arkime_decompress_free(decode->decompress);
         decode->decompress = NULL;
     }
+}
+/******************************************************************************/
+// A piece of a body for the body event and the hashes of what it decompresses to, uw is its decode or
+// NULL, offset where in the body as sent it is.  reqNum is the body event's num, 0 when this side doesn't fire events.
+void http_common_body_data(ArkimeSession_t *session, void *uw, int isRes, int reqNum, uint32_t offset, const char *data, int len)
+{
+    HTTPDecode_t *decode = uw;
+
+    if (len <= 0)
+        return;
+
+    if (decode && !decode->asSent) {
+        decode->bodyEvent = reqNum ? bodyEvents[isRes] : 0;
+        decode->reqNum = reqNum;
+        const gboolean first = decode->inLen == 0;
+        http_decode_feed(decode, data, len);
+        // Says it is compressed but the start of it isn't
+        if (!first || !decode->stopped || decode->len > 0)
+            return;
+        decode->asSent = 1;
+    }
+
+    if (reqNum)
+        ARKIME_EVENT_FIRE(bodyEvents[isRes], session, ARKIME_EVENT_BYTES(data, len), ARKIME_EVENT_INT(offset), ARKIME_EVENT_INT(reqNum));
 }
 /******************************************************************************/
 // Sets the hash fields once all of a body was seen, sha256 is NULL when not supported
@@ -610,7 +644,7 @@ void http_common_decode_done(ArkimeSession_t *session, void *uw, HTTPBody_t *bod
 {
     HTTPDecode_t *decode = uw;
 
-    if (!decode->stopped && decode->len > 0 && arkime_decompress_finished(decode->decompress)) {
+    if (decode->hashes && !decode->stopped && decode->len > 0 && arkime_decompress_finished(decode->decompress)) {
         http_common_body_done(session, &decode->md5Ctx, decode->sha256, decode->magicString, body);
     }
     http_common_decode_free(decode);
@@ -804,7 +838,7 @@ LOCAL void http_event_header_done(ArkimeSession_t *session, HTTPInfo_t *http, in
                              http_event_side_ok(http, isRes) && ARKIME_EVENT_HAS_LISTENERS(partHeaderEvents[isRes]), &http->filename[http->which]);
 
     if (http->evEncoding & bit && !http->decode[http->which])
-        http->decode[http->which] = http_common_decode_start(session, value->str, value->len, http->decodeTotals);
+        http->decode[http->which] = http_common_decode_start(session, isRes, value->str, value->len, http->decodeTotals);
 
     if (http->evDisposition & bit)
         http_common_disposition(session, value->str, value->len, &http->filename[http->which]);
@@ -988,17 +1022,19 @@ LOCAL int arkime_hp_cb_on_body(http_parser *parser, const char *at, size_t lengt
 
     }
 
+    const int isRes = parser->status_code != 0;
+    if (http->decode[http->which] || ARKIME_EVENT_HAS_LISTENERS(bodyEvents[isRes]))
+        http_common_body_data(session, http->decode[http->which], isRes, !http_event_side_ok(http, isRes) ? 0 : isRes ? http->resEventNum : http->reqNum,
+                              http->bodyLen[http->which], at, length);
+
     http->bodyLen[http->which] += length;
     MD5_Update(&http->md5Ctx[http->which], at, length);
     if (config.supportSha256) {
         g_checksum_update(http->sha256[http->which], (guchar *)at, length);
     }
 
-    if (http->decode[http->which])
-        http_common_decode_feed(http->decode[http->which], at, length);
-
     if (http->multipart[http->which])
-        http_multipart_feed(session, http->multipart[http->which], partHeaderEvents[parser->status_code != 0], at, length);
+        http_multipart_feed(session, http->multipart[http->which], partHeaderEvents[isRes], at, length);
 
     if (pluginsCbs & ARKIME_PLUGIN_HP_OB)
         arkime_plugins_cb_hp_ob(session, parser, at, length);
@@ -1764,6 +1800,8 @@ void arkime_parser_init()
     headerEvents[1]     = arkime_event_define("http.response.header", "name:s,value:s");
     partHeaderEvents[0] = arkime_event_define("http.request.part_header", "name:s,value:s,part:i");
     partHeaderEvents[1] = arkime_event_define("http.response.part_header", "name:s,value:s,part:i");
+    bodyEvents[0]       = arkime_event_define("http.request.body", "data:b,offset:i,num:i");
+    bodyEvents[1]       = arkime_event_define("http.response.body", "data:b,offset:i,num:i");
     doneEvents[0]       = arkime_event_define("http.request.done", "bodylen_src:i,num:i,md5:s,sha256:s,bodymagic:s,filename:s");
     doneEvents[1]       = arkime_event_define("http.response.done", "statuscode:i,bodylen_dst:i,num:i,md5:s,sha256:s,bodymagic:s,filename:s");
 
