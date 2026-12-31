@@ -93,6 +93,85 @@
       },
       {
         "id": "w9",
+        "viewMode": "markdown",
+        "width": 2,
+        "height": 2,
+        "title": "NIST and NSA status",
+        "text": "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither"
+      },
+      {
+        "id": "w10",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "NIST acceptable",
+        "percent": true,
+        "percentOf": "crypto.kex == EXISTS!",
+        "compare": "week",
+        "expression": "(tls.group == [MLKEM512, MLKEM768, MLKEM1024, SecP256r1MLKEM512, MLKEM512X25519, SecP256r1MLKEM768, X25519MLKEM768, SecP384r1MLKEM1024, curveSM2MLKEM768, MLKEM1024X448, secp384r1, secp521r1, ffdhe2048, ffdhe3072, ffdhe4096, ffdhe6144, ffdhe8192] || ssh.kex == [mlkem*, ecdh-sha2-nistp384, ecdh-sha2-nistp521, diffie-hellman-group14-sha256, diffie-hellman-group15-sha512, diffie-hellman-group16-sha512, diffie-hellman-group17-sha512, diffie-hellman-group18-sha512] || (isakmp.dh-group == ml-kem-* && crypto.kex == [pqc, hybrid]) || (isakmp.dh-group == [ecp384, ecp521, modp2048, modp3072, modp4096, modp6144, modp8192] && isakmp.dh-group != [modp768, modp1024, modp1536, modp1024s160, modp2048s224, modp2048s256, ecp192, ecp224, ecp256, brainpoolp*, curve25519, curve448, gost3410-*])) && crypto.kex == EXISTS!"
+      },
+      {
+        "id": "w11",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Deprecated or disallowed",
+        "compare": "week",
+        "expression": "tls.group == [secp256r1, secp224r1, x25519, x448, secp1*, secp224k1, secp256k1, sect*, brainpool*, GC*, curveSM2, bign-*, *Kyber*, arbitrary_explicit_*] || tls.cipher == TLS_RSA_WITH_* || ssh.kex == [curve25519-*, curve448-*, ecdh-sha2-nistp256, diffie-hellman-group1-sha1, diffie-hellman-group14-sha1, diffie-hellman-group-exchange-sha1, sntrup*] || (isakmp.dh-group == [modp768, modp1024, modp1536, modp1024s160, modp2048s224, modp2048s256, ecp192, ecp224, ecp256, brainpoolp*, curve25519, curve448, gost3410-*] && crypto.kex != [pqc, hybrid])"
+      },
+      {
+        "id": "w12",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Mitigate immediately",
+        "compare": "week",
+        "expression": "isakmp.dh-group == [modp768, modp1024, modp1536, modp1024s160, modp2048s224, modp2048s256] || ssh.kex == diffie-hellman-group1-sha1 || isakmp.auth-method == dss-sig || ssh.hostKeyAlg == ssh-dss* || cert.publicAlgorithm == DSA || cert.signatureAlgorithm == dsa*",
+        "gaugeCrit": 1
+      },
+      {
+        "id": "w13",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "Deprecated signature keys",
+        "compare": "week",
+        "expression": "cert.curve == [prime256v1, secp224r1, prime192v1, secp256k1, brainpool*] || cert.publicAlgorithm == [ED25519, DSA] || cert.signatureAlgorithm == dsa* || ssh.hostKeyAlg == [*ed25519*, *nistp256*, ssh-dss*]"
+      },
+      {
+        "id": "w14",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers on a deprecated or disallowed key exchange",
+        "expression": "tls.group == [secp256r1, secp224r1, x25519, x448, secp1*, secp224k1, secp256k1, sect*, brainpool*, GC*, curveSM2, bign-*, *Kyber*, arbitrary_explicit_*] || tls.cipher == TLS_RSA_WITH_* || ssh.kex == [curve25519-*, curve448-*, ecdh-sha2-nistp256, diffie-hellman-group1-sha1, diffie-hellman-group14-sha1, diffie-hellman-group-exchange-sha1, sntrup*] || (isakmp.dh-group == [modp768, modp1024, modp1536, modp1024s160, modp2048s224, modp2048s256, ecp192, ecp224, ecp256, brainpoolp*, curve25519, curve448, gost3410-*] && crypto.kex != [pqc, hybrid])"
+      },
+      {
+        "id": "w15",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers to mitigate immediately",
+        "expression": "isakmp.dh-group == [modp768, modp1024, modp1536, modp1024s160, modp2048s224, modp2048s256] || ssh.kex == diffie-hellman-group1-sha1 || isakmp.auth-method == dss-sig || ssh.hostKeyAlg == ssh-dss* || cert.publicAlgorithm == DSA || cert.signatureAlgorithm == dsa*"
+      },
+      {
+        "id": "w16",
         "field": "crypto.kex",
         "viewMode": "pie",
         "width": 2,
@@ -102,7 +181,7 @@
         "title": "Negotiated key exchange"
       },
       {
-        "id": "w10",
+        "id": "w17",
         "field": "crypto.kex.offer",
         "viewMode": "bar",
         "width": 2,
@@ -111,7 +190,7 @@
         "title": "What clients offered"
       },
       {
-        "id": "w11",
+        "id": "w18",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -127,7 +206,7 @@
         "expression": "crypto.kex.offer == [pqc, hybrid] && crypto.kex == classical"
       },
       {
-        "id": "w12",
+        "id": "w19",
         "field": "ip.src",
         "viewMode": "table",
         "width": 2,
@@ -143,7 +222,7 @@
         "expression": "crypto.kex.offer == classical && crypto.kex.offer != [pqc, hybrid, unknown]"
       },
       {
-        "id": "w13",
+        "id": "w20",
         "field": "tls.group",
         "viewMode": "pie",
         "width": 2,
@@ -153,7 +232,7 @@
         "title": "TLS and QUIC groups selected"
       },
       {
-        "id": "w14",
+        "id": "w21",
         "field": "ssh.kex",
         "viewMode": "pie",
         "width": 2,
@@ -163,7 +242,7 @@
         "title": "SSH key exchange methods"
       },
       {
-        "id": "w15",
+        "id": "w22",
         "field": "isakmp.dh-group",
         "viewMode": "pie",
         "width": 2,
@@ -173,7 +252,7 @@
         "title": "IKE key exchange methods (offered and selected)"
       },
       {
-        "id": "w16",
+        "id": "w23",
         "field": "tls.group.src",
         "viewMode": "bar",
         "width": 2,
@@ -182,7 +261,7 @@
         "title": "TLS and QUIC groups offered by clients"
       },
       {
-        "id": "w17",
+        "id": "w24",
         "field": "ip.dst:port",
         "viewMode": "table",
         "width": 2,
@@ -198,7 +277,7 @@
         "expression": "crypto.kex == [pqc, hybrid]"
       },
       {
-        "id": "w18",
+        "id": "w25",
         "field": "host.http",
         "viewMode": "table",
         "width": 2,
@@ -208,7 +287,7 @@
         "expression": "crypto.kex == classical"
       },
       {
-        "id": "w19",
+        "id": "w26",
         "field": "cert.signatureAlgorithm",
         "viewMode": "pie",
         "width": 2,
@@ -218,7 +297,7 @@
         "title": "Certificate signature algorithms"
       },
       {
-        "id": "w20",
+        "id": "w27",
         "field": "cert.publicAlgorithm",
         "viewMode": "pie",
         "width": 2,
@@ -228,7 +307,7 @@
         "title": "Certificate public key algorithms"
       },
       {
-        "id": "w21",
+        "id": "w28",
         "field": "stoptime",
         "fields": [
           "stoptime",
@@ -261,6 +340,14 @@
       "Classical sessions": "Klassische Sitzungen",
       "Server chose classical": "Server wählte klassisch",
       "Client offered only classical": "Client bot nur klassisch an",
+      "NIST and NSA status": "NIST- und NSA-Status",
+      "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither": "Wo jeder Schlüsselaustausch in den [Übergangszeitplänen](https://csrc.nist.gov/projects/crypto-transitions/timelines) des NIST und in der gemeinsamen Erklärung der US-Regierung zur Post-Quanten-Kryptografie steht, beide vom 30. Dezember 2026\n\n- **Akzeptabel**: ML-KEM allein oder in einem Hybrid, P-384, P-521 und Safe-Prime-Diffie-Hellman-Gruppen mit 2048 Bit oder mehr\n- **Veraltet oder nicht zugelassen**: P-256, X25519, X448, Brainpool und andere Kurven, die Kyber-Entwürfe, sntrup761, RSA-Schlüsseltransport, SHA-1 und kleinere Diffie-Hellman-Gruppen\n- **Sofort beheben**: DSA, die IKE-Gruppen 22 bis 24 und Diffie-Hellman-Gruppen unter 2048 Bit\n- Bei einer klassischen IKE-Sitzung zählen die angebotenen Gruppen ebenso wie die gewählte. TLS 1.2 DHE und der SSH-Gruppenaustausch nennen ihre Gruppe nicht und stehen daher in keiner der beiden Listen",
+      "NIST acceptable": "Laut NIST akzeptabel",
+      "Deprecated or disallowed": "Veraltet oder nicht zugelassen",
+      "Mitigate immediately": "Sofort beheben",
+      "Deprecated signature keys": "Veraltete Signaturschlüssel",
+      "Servers on a deprecated or disallowed key exchange": "Server mit veraltetem oder nicht zugelassenem Schlüsselaustausch",
+      "Servers to mitigate immediately": "Sofort zu behebende Server",
       "Negotiated key exchange": "Ausgehandelter Schlüsselaustausch",
       "What clients offered": "Was Clients angeboten haben",
       "Servers that chose classical over an offered post-quantum exchange": "Server, die trotz angebotenem Post-Quanten-Austausch klassisch wählten",
@@ -287,6 +374,14 @@
       "Classical sessions": "Sesiones clásicas",
       "Server chose classical": "El servidor eligió clásico",
       "Client offered only classical": "El cliente solo ofreció clásico",
+      "NIST and NSA status": "Estado según NIST y NSA",
+      "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither": "Situación de cada intercambio de claves en los [plazos de transición](https://csrc.nist.gov/projects/crypto-transitions/timelines) del NIST y en la declaración conjunta del gobierno de EE. UU. sobre criptografía poscuántica, ambos del 30 de diciembre de 2026\n\n- **Aceptable**: ML-KEM solo o en un híbrido, P-384, P-521 y grupos Diffie-Hellman de primo seguro de 2048 bits o más\n- **Obsoleto o no permitido**: P-256, X25519, X448, Brainpool y otras curvas, los borradores de Kyber, sntrup761, el transporte de claves RSA, SHA-1 y los grupos Diffie-Hellman más pequeños\n- **Mitigar de inmediato**: DSA, los grupos IKE 22 a 24 y los grupos Diffie-Hellman de menos de 2048 bits\n- En una sesión IKE clásica cuentan los grupos ofrecidos además del seleccionado. TLS 1.2 DHE y el intercambio de grupo de SSH no nombran su grupo, por lo que no están en ninguna de las dos listas",
+      "NIST acceptable": "Aceptable según NIST",
+      "Deprecated or disallowed": "Obsoleto o no permitido",
+      "Mitigate immediately": "Mitigar de inmediato",
+      "Deprecated signature keys": "Claves de firma obsoletas",
+      "Servers on a deprecated or disallowed key exchange": "Servidores con un intercambio de claves obsoleto o no permitido",
+      "Servers to mitigate immediately": "Servidores que mitigar de inmediato",
       "Negotiated key exchange": "Intercambio de claves negociado",
       "What clients offered": "Lo que ofrecieron los clientes",
       "Servers that chose classical over an offered post-quantum exchange": "Servidores que eligieron clásico frente a un intercambio poscuántico ofrecido",
@@ -313,6 +408,14 @@
       "Classical sessions": "Klassikalised seansid",
       "Server chose classical": "Server valis klassikalise",
       "Client offered only classical": "Klient pakkus ainult klassikalist",
+      "NIST and NSA status": "NIST-i ja NSA staatus",
+      "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither": "Iga võtmevahetuse seis NIST-i [ülemineku ajakavades](https://csrc.nist.gov/projects/crypto-transitions/timelines) ja USA valitsuse ühisavalduses kvantjärgse krüptograafia kohta, mõlemad 30. detsembrist 2026\n\n- **Vastuvõetav**: ML-KEM üksi või hübriidis, P-384, P-521 ja turvalise algarvuga Diffie-Hellmani rühmad alates 2048 bitist\n- **Iganenud või keelatud**: P-256, X25519, X448, Brainpool ja muud kõverad, Kyberi mustandid, sntrup761, RSA võtmetransport, SHA-1 ja väiksemad Diffie-Hellmani rühmad\n- **Leevendage kohe**: DSA, IKE rühmad 22 kuni 24 ja alla 2048-bitised Diffie-Hellmani rühmad\n- Klassikalise IKE seansi puhul loetakse nii pakutud kui ka valitud rühmi. TLS 1.2 DHE ja SSH rühmavahetus ei nimeta oma rühma, seega pole need kummaski loendis",
+      "NIST acceptable": "NIST-i järgi vastuvõetav",
+      "Deprecated or disallowed": "Iganenud või keelatud",
+      "Mitigate immediately": "Leevendage kohe",
+      "Deprecated signature keys": "Iganenud allkirjavõtmed",
+      "Servers on a deprecated or disallowed key exchange": "Iganenud või keelatud võtmevahetusega serverid",
+      "Servers to mitigate immediately": "Kohe leevendamist vajavad serverid",
       "Negotiated key exchange": "Kokkulepitud võtmevahetus",
       "What clients offered": "Mida kliendid pakkusid",
       "Servers that chose classical over an offered post-quantum exchange": "Serverid, mis valisid pakutud kvantjärgse vahetuse asemel klassikalise",
@@ -339,6 +442,14 @@
       "Classical sessions": "Sessions classiques",
       "Server chose classical": "Le serveur a choisi classique",
       "Client offered only classical": "Le client n'a proposé que du classique",
+      "NIST and NSA status": "Statut NIST et NSA",
+      "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither": "Où se situe chaque échange de clés dans les [calendriers de transition](https://csrc.nist.gov/projects/crypto-transitions/timelines) du NIST et dans la déclaration conjointe du gouvernement américain sur la cryptographie post-quantique, tous deux du 30 décembre 2026\n\n- **Acceptable** : ML-KEM seul ou dans un hybride, P-384, P-521 et les groupes Diffie-Hellman à nombre premier sûr de 2048 bits ou plus\n- **Obsolète ou interdit** : P-256, X25519, X448, Brainpool et les autres courbes, les brouillons Kyber, sntrup761, le transport de clés RSA, SHA-1 et les groupes Diffie-Hellman plus petits\n- **À corriger immédiatement** : DSA, les groupes IKE 22 à 24 et les groupes Diffie-Hellman de moins de 2048 bits\n- Une session IKE classique compte les groupes proposés en plus de celui sélectionné. TLS 1.2 DHE et l'échange de groupe SSH ne nomment pas leur groupe, ils ne sont donc dans aucune des deux listes",
+      "NIST acceptable": "Acceptable selon le NIST",
+      "Deprecated or disallowed": "Obsolète ou interdit",
+      "Mitigate immediately": "À corriger immédiatement",
+      "Deprecated signature keys": "Clés de signature obsolètes",
+      "Servers on a deprecated or disallowed key exchange": "Serveurs avec un échange de clés obsolète ou interdit",
+      "Servers to mitigate immediately": "Serveurs à corriger immédiatement",
       "Negotiated key exchange": "Échange de clés négocié",
       "What clients offered": "Ce que les clients ont proposé",
       "Servers that chose classical over an offered post-quantum exchange": "Serveurs ayant choisi classique malgré un échange post-quantique proposé",
@@ -365,6 +476,14 @@
       "Classical sessions": "従来型のセッション",
       "Server chose classical": "サーバーが従来型を選択",
       "Client offered only classical": "クライアントは従来型のみ提示",
+      "NIST and NSA status": "NIST と NSA のステータス",
+      "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither": "各鍵交換が NIST の[移行タイムライン](https://csrc.nist.gov/projects/crypto-transitions/timelines)と耐量子暗号に関する米国政府の共同声明（いずれも 2026 年 12 月 30 日付）でどう位置づけられているか\n\n- **許容**: ML-KEM 単独またはハイブリッド、P-384、P-521、2048 ビット以上の安全素数 Diffie-Hellman グループ\n- **非推奨または不許可**: P-256、X25519、X448、Brainpool などの曲線、Kyber ドラフト、sntrup761、RSA 鍵転送、SHA-1、より小さい Diffie-Hellman グループ\n- **直ちに対処**: DSA、IKE グループ 22～24、2048 ビット未満の Diffie-Hellman グループ\n- 従来型の IKE セッションは選択されたグループに加えて提示されたグループも数えます。TLS 1.2 DHE と SSH グループ交換はグループ名を示さないため、どちらにも含まれません",
+      "NIST acceptable": "NIST 許容",
+      "Deprecated or disallowed": "非推奨または不許可",
+      "Mitigate immediately": "直ちに対処",
+      "Deprecated signature keys": "非推奨の署名鍵",
+      "Servers on a deprecated or disallowed key exchange": "非推奨または不許可の鍵交換を使うサーバー",
+      "Servers to mitigate immediately": "直ちに対処すべきサーバー",
       "Negotiated key exchange": "ネゴシエートされた鍵交換",
       "What clients offered": "クライアントが提示したもの",
       "Servers that chose classical over an offered post-quantum exchange": "耐量子の提示に対して従来型を選択したサーバー",
@@ -391,6 +510,14 @@
       "Classical sessions": "기존 방식 세션",
       "Server chose classical": "서버가 기존 방식 선택",
       "Client offered only classical": "클라이언트가 기존 방식만 제안",
+      "NIST and NSA status": "NIST 및 NSA 상태",
+      "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither": "각 키 교환이 NIST의 [전환 일정](https://csrc.nist.gov/projects/crypto-transitions/timelines)과 양자 내성 암호에 관한 미국 정부 공동 성명(모두 2026년 12월 30일자)에서 어떤 위치에 있는지 보여줍니다\n\n- **허용**: ML-KEM 단독 또는 하이브리드, P-384, P-521 및 2048비트 이상의 안전 소수 Diffie-Hellman 그룹\n- **사용 중단 또는 불허**: P-256, X25519, X448, Brainpool 및 기타 곡선, Kyber 초안, sntrup761, RSA 키 전송, SHA-1 및 더 작은 Diffie-Hellman 그룹\n- **즉시 조치**: DSA, IKE 그룹 22~24 및 2048비트 미만의 Diffie-Hellman 그룹\n- 기존 방식의 IKE 세션은 선택된 그룹뿐 아니라 제안된 그룹도 셉니다. TLS 1.2 DHE와 SSH 그룹 교환은 그룹 이름을 밝히지 않으므로 어느 쪽에도 포함되지 않습니다",
+      "NIST acceptable": "NIST 허용",
+      "Deprecated or disallowed": "사용 중단 또는 불허",
+      "Mitigate immediately": "즉시 조치",
+      "Deprecated signature keys": "사용 중단된 서명 키",
+      "Servers on a deprecated or disallowed key exchange": "사용 중단 또는 불허된 키 교환을 쓰는 서버",
+      "Servers to mitigate immediately": "즉시 조치할 서버",
       "Negotiated key exchange": "협상된 키 교환",
       "What clients offered": "클라이언트가 제안한 것",
       "Servers that chose classical over an offered post-quantum exchange": "양자 내성 교환 제안에도 기존 방식을 선택한 서버",
@@ -417,6 +544,14 @@
       "Classical sessions": "Sessões clássicas",
       "Server chose classical": "O servidor escolheu clássico",
       "Client offered only classical": "O cliente ofereceu apenas clássico",
+      "NIST and NSA status": "Status segundo NIST e NSA",
+      "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither": "Situação de cada troca de chaves nos [cronogramas de transição](https://csrc.nist.gov/projects/crypto-transitions/timelines) do NIST e na declaração conjunta do governo dos EUA sobre criptografia pós-quântica, ambos de 30 de dezembro de 2026\n\n- **Aceitável**: ML-KEM sozinho ou em um híbrido, P-384, P-521 e grupos Diffie-Hellman de primo seguro de 2048 bits ou mais\n- **Obsoleto ou não permitido**: P-256, X25519, X448, Brainpool e outras curvas, os rascunhos do Kyber, sntrup761, transporte de chaves RSA, SHA-1 e grupos Diffie-Hellman menores\n- **Mitigar imediatamente**: DSA, os grupos IKE 22 a 24 e grupos Diffie-Hellman com menos de 2048 bits\n- Em uma sessão IKE clássica contam os grupos oferecidos além do selecionado. TLS 1.2 DHE e a troca de grupo do SSH não informam o grupo, portanto não estão em nenhuma das duas listas",
+      "NIST acceptable": "Aceitável segundo o NIST",
+      "Deprecated or disallowed": "Obsoleto ou não permitido",
+      "Mitigate immediately": "Mitigar imediatamente",
+      "Deprecated signature keys": "Chaves de assinatura obsoletas",
+      "Servers on a deprecated or disallowed key exchange": "Servidores com troca de chaves obsoleta ou não permitida",
+      "Servers to mitigate immediately": "Servidores a mitigar imediatamente",
       "Negotiated key exchange": "Troca de chaves negociada",
       "What clients offered": "O que os clientes ofereceram",
       "Servers that chose classical over an offered post-quantum exchange": "Servidores que escolheram clássico diante de uma troca pós-quântica oferecida",
@@ -443,6 +578,14 @@
       "Classical sessions": "传统会话",
       "Server chose classical": "服务器选择了传统",
       "Client offered only classical": "客户端仅提供传统",
+      "NIST and NSA status": "NIST 和 NSA 状态",
+      "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither": "每种密钥交换在 NIST [过渡时间表](https://csrc.nist.gov/projects/crypto-transitions/timelines)和美国政府后量子密码学联合声明（均为 2026 年 12 月 30 日）中的状态\n\n- **可接受**：单独或混合使用的 ML-KEM、P-384、P-521 以及 2048 位或以上的安全素数 Diffie-Hellman 组\n- **已弃用或不允许**：P-256、X25519、X448、Brainpool 及其他曲线、Kyber 草案、sntrup761、RSA 密钥传输、SHA-1 以及更小的 Diffie-Hellman 组\n- **立即缓解**：DSA、IKE 组 22 至 24 以及低于 2048 位的 Diffie-Hellman 组\n- 传统的 IKE 会话除所选组外还统计提供的组。TLS 1.2 DHE 和 SSH 组交换不指明其组，因此两者都不属于",
+      "NIST acceptable": "NIST 可接受",
+      "Deprecated or disallowed": "已弃用或不允许",
+      "Mitigate immediately": "立即缓解",
+      "Deprecated signature keys": "已弃用的签名密钥",
+      "Servers on a deprecated or disallowed key exchange": "使用已弃用或不允许密钥交换的服务器",
+      "Servers to mitigate immediately": "需立即缓解的服务器",
       "Negotiated key exchange": "协商的密钥交换",
       "What clients offered": "客户端提供的内容",
       "Servers that chose classical over an offered post-quantum exchange": "面对提供的后量子交换仍选择传统的服务器",
@@ -469,6 +612,14 @@
       "Classical sessions": "Assicalclay essionssay",
       "Server chose classical": "Erversay osechay assicalclay",
       "Client offered only classical": "Ientclay offeredway onlyway assicalclay",
+      "NIST and NSA status": "ISTnay andway Ansay atusstay",
+      "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither": "Erewhay eachway eykay exchangeway andsstay inway ISTnay'say [ansitiontray imelinestay](https://csrc.nist.gov/projects/crypto-transitions/timelines) andway ethay USway overnmentgay ointjay atementstay onway ostpay-uantumqay ographycryptay, othbay ofway Ecemberday 30, 2026\n\n- **Acceptableway**: MLay-EMkay aloneway orway inway away idhybray, Pay-384, Pay-521 andway afesay-imepray Iffieday-Ellmanhay oupsgray ofway 2048 itsbay orway oremay\n- **Eprecatedday orway isallowedday**: Pay-256, Xay25519, Xay448, Ainpoolbray andway otherway urvescay, ethay Erkybay aftsdray, upsntray761, Arsay eykay ansporttray, Ashay-1 andway allersmay Iffieday-Ellmanhay oupsgray\n- **Itigatemay immediatelyway**: Adsay, IKEway oupsgray 22 otay 24 andway Iffieday-Ellmanhay oupsgray underway 2048 itsbay\n- Away assicalclay IKEway essionsay ountscay ethay oupsgray offeredway asway ellway asway ethay oneway electedsay. TLSay 1.2 Edhay andway SSHay oupgray exchangeway onday'tay amenay eirthay oupgray, osay eythay areway inway eithernay",
+      "NIST acceptable": "ISTnay acceptableway",
+      "Deprecated or disallowed": "Eprecatedday orway isallowedday",
+      "Mitigate immediately": "Itigatemay immediatelyway",
+      "Deprecated signature keys": "Eprecatedday ignaturesay eyskay",
+      "Servers on a deprecated or disallowed key exchange": "Erverssay onway away eprecatedday orway isallowedday eykay exchangeway",
+      "Servers to mitigate immediately": "Erverssay otay itigatemay immediatelyway",
       "Negotiated key exchange": "Egotiatednay eykay exchangeway",
       "What clients offered": "Atwhay ientsclay offeredway",
       "Servers that chose classical over an offered post-quantum exchange": "Erverssay atthay osechay assicalclay overway anway offeredway ostpay-uantumqay exchangeway",

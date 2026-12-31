@@ -778,6 +778,46 @@ PQ_NEGOTIATED = 'crypto.kex == EXISTS!'  # every session that agreed on one, wha
 PQ_NOTE = "**Sessions hybrid or PQC**: the percent of key exchanges that were post-quantum or hybrid for: TLS, QUIC, SSH, IKE\n\n- **Server chose classical**: upgrade the server\n- **Client offered only classical**: upgrade the client\n- Only sessions captured by Arkime 7.0 or later appear"
 PQ_REFUSED = 'crypto.kex.offer == [pqc, hybrid] && crypto.kex == classical'  # the server is what holds it back
 PQ_NOT_OFFERED = 'crypto.kex.offer == classical && crypto.kex.offer != [pqc, hybrid, unknown]'  # the client is
+# Where a key exchange stands with NIST today, from the method's own name. From
+# NIST's Cryptographic Algorithm Transitions catalog (dataset 0.1.0 of
+# 2026-12-30, csrc.nist.gov/projects/crypto-transitions/timelines) and the US
+# government joint statement on post-quantum cryptography of the same day:
+# - acceptable: ML-KEM alone or as one input of a hybrid, ECDH on P-384 and
+#   P-521 and finite-field DH with a safe-prime group of 2048 bits or more
+# - deprecated (disallowed after 2027) or disallowed: ECDH on every other curve
+#   (the catalog approves no X25519, X448 or Brainpool key agreement), smaller
+#   and FIPS 186-type DH groups, RSA key transport, SHA-1 key exchanges, and a
+#   hybrid whose post-quantum half isn't ML-KEM (the Kyber drafts, sntrup761)
+# TLS 1.2 DHE, SSH group exchange and GSS methods don't name their group, so
+# they are in neither. Update the lists when NIST's dates pass or its catalog changes
+def any_of(field, values): return f'{field} == [{", ".join(values)}]'
+def none_of(field, values): return f'{field} != [{", ".join(values)}]'
+NIST_TLS_OK = ['MLKEM512', 'MLKEM768', 'MLKEM1024', 'SecP256r1MLKEM512', 'MLKEM512X25519', 'SecP256r1MLKEM768', 'X25519MLKEM768',
+               'SecP384r1MLKEM1024', 'curveSM2MLKEM768', 'MLKEM1024X448', 'secp384r1', 'secp521r1',
+               'ffdhe2048', 'ffdhe3072', 'ffdhe4096', 'ffdhe6144', 'ffdhe8192']
+NIST_TLS_BAD = ['secp256r1', 'secp224r1', 'x25519', 'x448', 'secp1*', 'secp224k1', 'secp256k1', 'sect*', 'brainpool*', 'GC*',
+                'curveSM2', 'bign-*', '*Kyber*', 'arbitrary_explicit_*']
+NIST_SSH_OK = ['mlkem*', 'ecdh-sha2-nistp384', 'ecdh-sha2-nistp521', 'diffie-hellman-group14-sha256', 'diffie-hellman-group15-sha512',
+               'diffie-hellman-group16-sha512', 'diffie-hellman-group17-sha512', 'diffie-hellman-group18-sha512']
+NIST_SSH_BAD = ['curve25519-*', 'curve448-*', 'ecdh-sha2-nistp256', 'diffie-hellman-group1-sha1', 'diffie-hellman-group14-sha1',
+                'diffie-hellman-group-exchange-sha1', 'sntrup*']
+NIST_IKE_OK = ['ecp384', 'ecp521', 'modp2048', 'modp3072', 'modp4096', 'modp6144', 'modp8192']
+# what the joint statement says to mitigate immediately: IKE groups 22 to 24,
+# and the groups under 2048 bits NIST disallows with them
+NIST_IKE_WEAK = ['modp768', 'modp1024', 'modp1536', 'modp1024s160', 'modp2048s224', 'modp2048s256']
+NIST_IKE_BAD = NIST_IKE_WEAK + ['ecp192', 'ecp224', 'ecp256', 'brainpoolp*', 'curve25519', 'curve448', 'gost3410-*']
+# isakmp.dh-group has the groups offered as well as the ones selected. A session
+# that agreed on ML-KEM, alone or with a classical group beside it, is acceptable
+# whatever else is there. Any other is acceptable only when no group in it is
+# deprecated or disallowed
+NIST_IKE_PQ = f'isakmp.dh-group == ml-kem-* && {PQ}'
+NIST_OK = f'{any_of("tls.group", NIST_TLS_OK)} || {any_of("ssh.kex", NIST_SSH_OK)} || ({NIST_IKE_PQ}) || ({any_of("isakmp.dh-group", NIST_IKE_OK)} && {none_of("isakmp.dh-group", NIST_IKE_BAD)})'
+NIST_BAD = f'{any_of("tls.group", NIST_TLS_BAD)} || tls.cipher == TLS_RSA_WITH_* || {any_of("ssh.kex", NIST_SSH_BAD)} || ({any_of("isakmp.dh-group", NIST_IKE_BAD)} && crypto.kex != [pqc, hybrid])'
+# DSA wherever it shows: certificates, SSH host keys and IKEv1 authentication
+NIST_URGENT = f'{any_of("isakmp.dh-group", NIST_IKE_WEAK)} || ssh.kex == diffie-hellman-group1-sha1 || isakmp.auth-method == dss-sig || ssh.hostKeyAlg == ssh-dss* || cert.publicAlgorithm == DSA || cert.signatureAlgorithm == dsa*'
+# the signatures the statement names: ECDSA on curves under 384 bits, Ed25519 and DSA
+NIST_SIG_BAD = 'cert.curve == [prime256v1, secp224r1, prime192v1, secp256k1, brainpool*] || cert.publicAlgorithm == [ED25519, DSA] || cert.signatureAlgorithm == dsa* || ssh.hostKeyAlg == [*ed25519*, *nistp256*, ssh-dss*]'
+NIST_NOTE = "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither"
 D['pqc'] = plain('Post-Quantum', 'Key exchanges that are post-quantum, hybrid or classical across TLS, QUIC, SSH and IKE, and which side holds each session back', [
     nav(),
     markdown(PQ_NOTE, title='About this dashboard'),
@@ -788,6 +828,13 @@ D['pqc'] = plain('Post-Quantum', 'Key exchanges that are post-quantum, hybrid or
     metric('Classical sessions', expression=PQ_CLASSICAL, compare='week'),
     metric('Server chose classical', expression=PQ_REFUSED, compare='week'),
     metric('Client offered only classical', expression=PQ_NOT_OFFERED, compare='week'),
+    markdown(NIST_NOTE, w=2, h=2, title='NIST and NSA status'),
+    metric('NIST acceptable', expression=f'({NIST_OK}) && {PQ_NEGOTIATED}', percent=True, percentOf=PQ_NEGOTIATED, compare='week'),
+    metric('Deprecated or disallowed', expression=NIST_BAD, compare='week'),
+    metric('Mitigate immediately', expression=NIST_URGENT, compare='week', crit=1),
+    metric('Deprecated signature keys', expression=NIST_SIG_BAD, compare='week'),
+    table('ip.dst:port', title='Servers on a deprecated or disallowed key exchange', metrics=['sessions', 'bytes'], sortMetric='sessions', expression=NIST_BAD),
+    table('ip.dst:port', title='Servers to mitigate immediately', metrics=['sessions', 'bytes'], sortMetric='sessions', expression=NIST_URGENT),
     pie('crypto.kex', length=5, title='Negotiated key exchange', other=False), bar('crypto.kex.offer', length=5, h=2, title='What clients offered'),
     table('ip.dst:port', title='Servers that chose classical over an offered post-quantum exchange', metrics=['sessions', 'bytes'], sortMetric='sessions', expression=PQ_REFUSED),
     table('ip.src', title='Clients that only offer classical', metrics=['sessions', 'bytes'], sortMetric='sessions', expression=PQ_NOT_OFFERED),
@@ -7447,6 +7494,14 @@ I18N["pqc"] = {
         "Server names still classical": "Servernamen, die noch klassisch sind",
         "Certificate signature algorithms": "Signaturalgorithmen der Zertifikate",
         "Certificate public key algorithms": "Public-Key-Algorithmen der Zertifikate",
+        "NIST and NSA status": "NIST- und NSA-Status",
+        "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither": "Wo jeder Schlüsselaustausch in den [Übergangszeitplänen](https://csrc.nist.gov/projects/crypto-transitions/timelines) des NIST und in der gemeinsamen Erklärung der US-Regierung zur Post-Quanten-Kryptografie steht, beide vom 30. Dezember 2026\n\n- **Akzeptabel**: ML-KEM allein oder in einem Hybrid, P-384, P-521 und Safe-Prime-Diffie-Hellman-Gruppen mit 2048 Bit oder mehr\n- **Veraltet oder nicht zugelassen**: P-256, X25519, X448, Brainpool und andere Kurven, die Kyber-Entwürfe, sntrup761, RSA-Schlüsseltransport, SHA-1 und kleinere Diffie-Hellman-Gruppen\n- **Sofort beheben**: DSA, die IKE-Gruppen 22 bis 24 und Diffie-Hellman-Gruppen unter 2048 Bit\n- Bei einer klassischen IKE-Sitzung zählen die angebotenen Gruppen ebenso wie die gewählte. TLS 1.2 DHE und der SSH-Gruppenaustausch nennen ihre Gruppe nicht und stehen daher in keiner der beiden Listen",
+        "NIST acceptable": "Laut NIST akzeptabel",
+        "Deprecated or disallowed": "Veraltet oder nicht zugelassen",
+        "Mitigate immediately": "Sofort beheben",
+        "Deprecated signature keys": "Veraltete Signaturschlüssel",
+        "Servers on a deprecated or disallowed key exchange": "Server mit veraltetem oder nicht zugelassenem Schlüsselaustausch",
+        "Servers to mitigate immediately": "Sofort zu behebende Server",
     },
     "es": {
         "Post-Quantum": "Poscuántico",
@@ -7473,6 +7528,14 @@ I18N["pqc"] = {
         "Server names still classical": "Nombres de servidor que siguen siendo clásicos",
         "Certificate signature algorithms": "Algoritmos de firma de los certificados",
         "Certificate public key algorithms": "Algoritmos de clave pública de los certificados",
+        "NIST and NSA status": "Estado según NIST y NSA",
+        "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither": "Situación de cada intercambio de claves en los [plazos de transición](https://csrc.nist.gov/projects/crypto-transitions/timelines) del NIST y en la declaración conjunta del gobierno de EE. UU. sobre criptografía poscuántica, ambos del 30 de diciembre de 2026\n\n- **Aceptable**: ML-KEM solo o en un híbrido, P-384, P-521 y grupos Diffie-Hellman de primo seguro de 2048 bits o más\n- **Obsoleto o no permitido**: P-256, X25519, X448, Brainpool y otras curvas, los borradores de Kyber, sntrup761, el transporte de claves RSA, SHA-1 y los grupos Diffie-Hellman más pequeños\n- **Mitigar de inmediato**: DSA, los grupos IKE 22 a 24 y los grupos Diffie-Hellman de menos de 2048 bits\n- En una sesión IKE clásica cuentan los grupos ofrecidos además del seleccionado. TLS 1.2 DHE y el intercambio de grupo de SSH no nombran su grupo, por lo que no están en ninguna de las dos listas",
+        "NIST acceptable": "Aceptable según NIST",
+        "Deprecated or disallowed": "Obsoleto o no permitido",
+        "Mitigate immediately": "Mitigar de inmediato",
+        "Deprecated signature keys": "Claves de firma obsoletas",
+        "Servers on a deprecated or disallowed key exchange": "Servidores con un intercambio de claves obsoleto o no permitido",
+        "Servers to mitigate immediately": "Servidores que mitigar de inmediato",
     },
     "et": {
         "Post-Quantum": "Kvantjärgne",
@@ -7499,6 +7562,14 @@ I18N["pqc"] = {
         "Server names still classical": "Serverinimed, mis on endiselt klassikalised",
         "Certificate signature algorithms": "Sertifikaatide allkirjaalgoritmid",
         "Certificate public key algorithms": "Sertifikaatide avaliku võtme algoritmid",
+        "NIST and NSA status": "NIST-i ja NSA staatus",
+        "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither": "Iga võtmevahetuse seis NIST-i [ülemineku ajakavades](https://csrc.nist.gov/projects/crypto-transitions/timelines) ja USA valitsuse ühisavalduses kvantjärgse krüptograafia kohta, mõlemad 30. detsembrist 2026\n\n- **Vastuvõetav**: ML-KEM üksi või hübriidis, P-384, P-521 ja turvalise algarvuga Diffie-Hellmani rühmad alates 2048 bitist\n- **Iganenud või keelatud**: P-256, X25519, X448, Brainpool ja muud kõverad, Kyberi mustandid, sntrup761, RSA võtmetransport, SHA-1 ja väiksemad Diffie-Hellmani rühmad\n- **Leevendage kohe**: DSA, IKE rühmad 22 kuni 24 ja alla 2048-bitised Diffie-Hellmani rühmad\n- Klassikalise IKE seansi puhul loetakse nii pakutud kui ka valitud rühmi. TLS 1.2 DHE ja SSH rühmavahetus ei nimeta oma rühma, seega pole need kummaski loendis",
+        "NIST acceptable": "NIST-i järgi vastuvõetav",
+        "Deprecated or disallowed": "Iganenud või keelatud",
+        "Mitigate immediately": "Leevendage kohe",
+        "Deprecated signature keys": "Iganenud allkirjavõtmed",
+        "Servers on a deprecated or disallowed key exchange": "Iganenud või keelatud võtmevahetusega serverid",
+        "Servers to mitigate immediately": "Kohe leevendamist vajavad serverid",
     },
     "fr": {
         "Post-Quantum": "Post-quantique",
@@ -7525,6 +7596,14 @@ I18N["pqc"] = {
         "Server names still classical": "Noms de serveur encore classiques",
         "Certificate signature algorithms": "Algorithmes de signature des certificats",
         "Certificate public key algorithms": "Algorithmes de clé publique des certificats",
+        "NIST and NSA status": "Statut NIST et NSA",
+        "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither": "Où se situe chaque échange de clés dans les [calendriers de transition](https://csrc.nist.gov/projects/crypto-transitions/timelines) du NIST et dans la déclaration conjointe du gouvernement américain sur la cryptographie post-quantique, tous deux du 30 décembre 2026\n\n- **Acceptable** : ML-KEM seul ou dans un hybride, P-384, P-521 et les groupes Diffie-Hellman à nombre premier sûr de 2048 bits ou plus\n- **Obsolète ou interdit** : P-256, X25519, X448, Brainpool et les autres courbes, les brouillons Kyber, sntrup761, le transport de clés RSA, SHA-1 et les groupes Diffie-Hellman plus petits\n- **À corriger immédiatement** : DSA, les groupes IKE 22 à 24 et les groupes Diffie-Hellman de moins de 2048 bits\n- Une session IKE classique compte les groupes proposés en plus de celui sélectionné. TLS 1.2 DHE et l'échange de groupe SSH ne nomment pas leur groupe, ils ne sont donc dans aucune des deux listes",
+        "NIST acceptable": "Acceptable selon le NIST",
+        "Deprecated or disallowed": "Obsolète ou interdit",
+        "Mitigate immediately": "À corriger immédiatement",
+        "Deprecated signature keys": "Clés de signature obsolètes",
+        "Servers on a deprecated or disallowed key exchange": "Serveurs avec un échange de clés obsolète ou interdit",
+        "Servers to mitigate immediately": "Serveurs à corriger immédiatement",
     },
     "ja": {
         "Post-Quantum": "耐量子",
@@ -7551,6 +7630,14 @@ I18N["pqc"] = {
         "Server names still classical": "まだ従来型のサーバー名",
         "Certificate signature algorithms": "証明書の署名アルゴリズム",
         "Certificate public key algorithms": "証明書の公開鍵アルゴリズム",
+        "NIST and NSA status": "NIST と NSA のステータス",
+        "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither": "各鍵交換が NIST の[移行タイムライン](https://csrc.nist.gov/projects/crypto-transitions/timelines)と耐量子暗号に関する米国政府の共同声明（いずれも 2026 年 12 月 30 日付）でどう位置づけられているか\n\n- **許容**: ML-KEM 単独またはハイブリッド、P-384、P-521、2048 ビット以上の安全素数 Diffie-Hellman グループ\n- **非推奨または不許可**: P-256、X25519、X448、Brainpool などの曲線、Kyber ドラフト、sntrup761、RSA 鍵転送、SHA-1、より小さい Diffie-Hellman グループ\n- **直ちに対処**: DSA、IKE グループ 22～24、2048 ビット未満の Diffie-Hellman グループ\n- 従来型の IKE セッションは選択されたグループに加えて提示されたグループも数えます。TLS 1.2 DHE と SSH グループ交換はグループ名を示さないため、どちらにも含まれません",
+        "NIST acceptable": "NIST 許容",
+        "Deprecated or disallowed": "非推奨または不許可",
+        "Mitigate immediately": "直ちに対処",
+        "Deprecated signature keys": "非推奨の署名鍵",
+        "Servers on a deprecated or disallowed key exchange": "非推奨または不許可の鍵交換を使うサーバー",
+        "Servers to mitigate immediately": "直ちに対処すべきサーバー",
     },
     "ko": {
         "Post-Quantum": "양자 내성",
@@ -7577,6 +7664,14 @@ I18N["pqc"] = {
         "Server names still classical": "아직 기존 방식인 서버 이름",
         "Certificate signature algorithms": "인증서 서명 알고리즘",
         "Certificate public key algorithms": "인증서 공개 키 알고리즘",
+        "NIST and NSA status": "NIST 및 NSA 상태",
+        "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither": "각 키 교환이 NIST의 [전환 일정](https://csrc.nist.gov/projects/crypto-transitions/timelines)과 양자 내성 암호에 관한 미국 정부 공동 성명(모두 2026년 12월 30일자)에서 어떤 위치에 있는지 보여줍니다\n\n- **허용**: ML-KEM 단독 또는 하이브리드, P-384, P-521 및 2048비트 이상의 안전 소수 Diffie-Hellman 그룹\n- **사용 중단 또는 불허**: P-256, X25519, X448, Brainpool 및 기타 곡선, Kyber 초안, sntrup761, RSA 키 전송, SHA-1 및 더 작은 Diffie-Hellman 그룹\n- **즉시 조치**: DSA, IKE 그룹 22~24 및 2048비트 미만의 Diffie-Hellman 그룹\n- 기존 방식의 IKE 세션은 선택된 그룹뿐 아니라 제안된 그룹도 셉니다. TLS 1.2 DHE와 SSH 그룹 교환은 그룹 이름을 밝히지 않으므로 어느 쪽에도 포함되지 않습니다",
+        "NIST acceptable": "NIST 허용",
+        "Deprecated or disallowed": "사용 중단 또는 불허",
+        "Mitigate immediately": "즉시 조치",
+        "Deprecated signature keys": "사용 중단된 서명 키",
+        "Servers on a deprecated or disallowed key exchange": "사용 중단 또는 불허된 키 교환을 쓰는 서버",
+        "Servers to mitigate immediately": "즉시 조치할 서버",
     },
     "pt-BR": {
         "Post-Quantum": "Pós-quântico",
@@ -7603,6 +7698,14 @@ I18N["pqc"] = {
         "Server names still classical": "Nomes de servidor ainda clássicos",
         "Certificate signature algorithms": "Algoritmos de assinatura dos certificados",
         "Certificate public key algorithms": "Algoritmos de chave pública dos certificados",
+        "NIST and NSA status": "Status segundo NIST e NSA",
+        "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither": "Situação de cada troca de chaves nos [cronogramas de transição](https://csrc.nist.gov/projects/crypto-transitions/timelines) do NIST e na declaração conjunta do governo dos EUA sobre criptografia pós-quântica, ambos de 30 de dezembro de 2026\n\n- **Aceitável**: ML-KEM sozinho ou em um híbrido, P-384, P-521 e grupos Diffie-Hellman de primo seguro de 2048 bits ou mais\n- **Obsoleto ou não permitido**: P-256, X25519, X448, Brainpool e outras curvas, os rascunhos do Kyber, sntrup761, transporte de chaves RSA, SHA-1 e grupos Diffie-Hellman menores\n- **Mitigar imediatamente**: DSA, os grupos IKE 22 a 24 e grupos Diffie-Hellman com menos de 2048 bits\n- Em uma sessão IKE clássica contam os grupos oferecidos além do selecionado. TLS 1.2 DHE e a troca de grupo do SSH não informam o grupo, portanto não estão em nenhuma das duas listas",
+        "NIST acceptable": "Aceitável segundo o NIST",
+        "Deprecated or disallowed": "Obsoleto ou não permitido",
+        "Mitigate immediately": "Mitigar imediatamente",
+        "Deprecated signature keys": "Chaves de assinatura obsoletas",
+        "Servers on a deprecated or disallowed key exchange": "Servidores com troca de chaves obsoleta ou não permitida",
+        "Servers to mitigate immediately": "Servidores a mitigar imediatamente",
     },
     "zh": {
         "Post-Quantum": "后量子",
@@ -7629,6 +7732,14 @@ I18N["pqc"] = {
         "Server names still classical": "仍为传统的服务器名称",
         "Certificate signature algorithms": "证书签名算法",
         "Certificate public key algorithms": "证书公钥算法",
+        "NIST and NSA status": "NIST 和 NSA 状态",
+        "Where each key exchange stands in NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the US government joint statement on post-quantum cryptography, both of December 30, 2026\n\n- **Acceptable**: ML-KEM alone or in a hybrid, P-384, P-521 and safe-prime Diffie-Hellman groups of 2048 bits or more\n- **Deprecated or disallowed**: P-256, X25519, X448, Brainpool and other curves, the Kyber drafts, sntrup761, RSA key transport, SHA-1 and smaller Diffie-Hellman groups\n- **Mitigate immediately**: DSA, IKE groups 22 to 24 and Diffie-Hellman groups under 2048 bits\n- A classical IKE session counts the groups offered as well as the one selected. TLS 1.2 DHE and SSH group exchange don't name their group, so they are in neither": "每种密钥交换在 NIST [过渡时间表](https://csrc.nist.gov/projects/crypto-transitions/timelines)和美国政府后量子密码学联合声明（均为 2026 年 12 月 30 日）中的状态\n\n- **可接受**：单独或混合使用的 ML-KEM、P-384、P-521 以及 2048 位或以上的安全素数 Diffie-Hellman 组\n- **已弃用或不允许**：P-256、X25519、X448、Brainpool 及其他曲线、Kyber 草案、sntrup761、RSA 密钥传输、SHA-1 以及更小的 Diffie-Hellman 组\n- **立即缓解**：DSA、IKE 组 22 至 24 以及低于 2048 位的 Diffie-Hellman 组\n- 传统的 IKE 会话除所选组外还统计提供的组。TLS 1.2 DHE 和 SSH 组交换不指明其组，因此两者都不属于",
+        "NIST acceptable": "NIST 可接受",
+        "Deprecated or disallowed": "已弃用或不允许",
+        "Mitigate immediately": "立即缓解",
+        "Deprecated signature keys": "已弃用的签名密钥",
+        "Servers on a deprecated or disallowed key exchange": "使用已弃用或不允许密钥交换的服务器",
+        "Servers to mitigate immediately": "需立即缓解的服务器",
     },
 }
 I18N["tunnels"] = {
