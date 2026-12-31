@@ -13,7 +13,7 @@
 # * install arkime if --install
 
 
-YARA=4.5.8
+YARA=4.6.0
 DAQ=2.0.7
 KAFKA=2.15.1
 
