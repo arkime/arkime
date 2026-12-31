@@ -236,6 +236,24 @@ SPDX-License-Identifier: Apache-2.0
               </div>
             </v-col> <!-- /graph sort select -->
 
+            <!-- capture restarts, the dashboard view has no graphs to show them on -->
+            <v-col
+              cols="auto"
+              v-if="statsTab === 'captureGraphs' || (statsTab === 'captureStats' && statsView === 'table')">
+              <v-checkbox
+                id="statsCapRestarts"
+                density="compact"
+                hide-details
+                :model-value="showCapRestarts"
+                :label="$t('vis.capRestarts')"
+                @update:model-value="showCapRestartsChange" />
+              <v-tooltip
+                activator="parent"
+                location="bottom">
+                {{ $t('vis.capRestartsTip') }}
+              </v-tooltip>
+            </v-col> <!-- /capture restarts -->
+
             <!-- page size select -->
             <v-col
               cols="auto"
@@ -668,11 +686,13 @@ SPDX-License-Identifier: Apache-2.0
           :graph-interval="graphInterval"
           :graph-hide="graphHide"
           :graph-sort="graphSort"
+          :show-cap-restarts="showCapRestarts"
           :cluster="cluster"
           :user="user" />
         <capture-stats
           v-else-if="statsTab === 'captureStats'"
           :graph-hide="graphHide"
+          :show-cap-restarts="showCapRestarts"
           :refresh-data="refreshData"
           :search-term="searchTerm"
           :data-interval="dataInterval"
@@ -836,6 +856,7 @@ export default {
       graphInterval: parseInt(this.$route.query.gtime, 10) || 5,
       graphHide: this.$route.query.hide || 'none',
       graphSort: this.$route.query.sort || 'asc',
+      showCapRestarts: localStorage['stats-cap-times'] === 'true',
       recoveryShow: this.$route.query.recoveryShow || 'notdone',
       shardsShow: this.$route.query.shardsShow || 'notstarted',
       dataInterval: parseInt(this.$route.query.refreshInterval, 10) || 15000,
@@ -930,6 +951,10 @@ export default {
     },
     graphHideChange: function () {
       this.$router.push({ query: { ...this.$route.query, hide: this.graphHide } });
+    },
+    showCapRestartsChange: function (show) {
+      this.showCapRestarts = show;
+      localStorage['stats-cap-times'] = show;
     },
     shardsShowChange: function () {
       this.$router.push({ query: { ...this.$route.query, shardsShow: this.shardsShow } });

@@ -1340,6 +1340,10 @@ SPDX-License-Identifier: Apache-2.0
           Need graafikud on 1440 pikslit laiad (4 tundi andmeid 10-sekundiliste intervallidega).
           Parimaks vaatamiseks tee brauseriaken vähemalt 1500 piksli laiuseks, muidu kuvatakse horisontaalne kerimisriba (väkk).
         </p>
+        <p>
+          „Püügi taaskäivitused“ joonistab graafikutele katkendjoone iga kord, kui püügisõlm käivitus; aja nägemiseks hõljuta kursorit selle kohal.
+          See on olemas ka vahekaardil Püügi statistika nende graafikute jaoks, mis kuvatakse tabeli rea avamisel.
+        </p>
         <h6>
           <v-icon icon="mdi-speedometer" />&nbsp;
           Püügi statistika

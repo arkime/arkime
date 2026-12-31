@@ -59,11 +59,14 @@ import ArkimePaging from '@common/Pagination.vue';
 import ArkimeError from '../utils/Error.vue';
 import ArkimeLoading from '../utils/Loading.vue';
 import StatsService from './StatsService.js';
+import { drawCapRestarts } from './capRestartMarks.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 let oldD3, cubism; // lazy load old d3 and cubism
 
 let reqPromise; // promise returned from setInterval for recurring requests
 let initialized; // whether the graph has been initialized
+
+const CAP_RESTARTS_TTL = 60000; // how often to look for new restarts while the graphs are shown
 
 export default {
   name: 'NodeStats',
@@ -99,6 +102,10 @@ export default {
     cluster: {
       type: String,
       default: ''
+    },
+    showCapRestarts: {
+      type: Boolean,
+      default: false
     }
   },
   components: { ArkimePaging, ArkimeError, ArkimeLoading },
@@ -168,6 +175,9 @@ export default {
       if (this.refreshData) {
         this.loadData();
       }
+    },
+    showCapRestarts: function () {
+      this.updateCapRestarts();
     }
   },
   mounted: function () {
@@ -217,6 +227,7 @@ export default {
         this.loading = false;
         this.initialLoading = false;
         this.stats = response;
+        this.statsFetchedAt = Date.now();
 
         if (!this.stats) { return; }
 
@@ -243,7 +254,11 @@ export default {
     },
     makeStatsGraph (metricName, interval) {
       const self = this;
-      if (self.context) { self.context.stop(); } // Stop old context
+      if (self.context) { // Stop old context
+        self.context.stop();
+        // stop leaves a change that is already scheduled
+        self.context.on('change.capRestarts', null);
+      }
 
       self.context = cubism.context()
         .step(interval * 1000)
@@ -321,8 +336,43 @@ export default {
                 .tickFormat(timeFormat)
                 .focusFormat(timeFormat)
             );
+
+          // after the graphs, on calls the listener right away too
+          context.on('change.capRestarts', () => { self.updateCapRestarts(); });
         }
       });
+    },
+    drawCapRestarts () {
+      if (!this.context) { return; }
+      // the graphs are in the same order as the nodes they were made from
+      document.querySelectorAll('#statsGraph .horizon').forEach((horizon, i) => {
+        const node = this.stats?.data[i];
+        if (!node) { return; }
+        drawCapRestarts(horizon, this.context, this.showCapRestarts ? node.startTimes ?? [node.startTime] : [], {
+          nodeName: node.nodeName,
+          timezone: this.user.settings?.timezone,
+          $t: this.$t
+        });
+      });
+    },
+    // the graphs only ask for the nodes once, so restarts since then are fetched here
+    async updateCapRestarts () {
+      this.drawCapRestarts();
+      if (!this.showCapRestarts || !this.stats || Date.now() - this.statsFetchedAt < CAP_RESTARTS_TTL) { return; }
+
+      this.statsFetchedAt = Date.now();
+      const stats = this.stats;
+      try {
+        const response = await StatsService.getStats(this.query);
+        if (stats !== this.stats) { return; } // the graphs were remade while waiting
+        const nodes = new Map(response.data.map((node) => [node.id, node]));
+        for (const node of stats.data) {
+          node.startTimes = nodes.get(node.id)?.startTimes ?? node.startTimes;
+        }
+        this.drawCapRestarts();
+      } catch (error) {
+        console.log('Error fetching capture restarts:', error);
+      }
     },
     // stop the requests if the user is not looking at the stats page,
     // otherwise start the requests
@@ -341,6 +391,10 @@ export default {
 
     if (this.context) {
       this.context.stop(); // stop cubism context from continuing to issue reqs
+      // stop leaves a change that is already scheduled, and restarts can still be
+      // loading, neither may draw on the graphs of the next visit to this tab
+      this.context.on('change.capRestarts', null);
+      this.context = null;
     }
 
     const wrap = document.getElementById('statsGraph');

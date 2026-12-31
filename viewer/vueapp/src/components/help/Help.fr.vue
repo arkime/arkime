@@ -1340,6 +1340,10 @@ SPDX-License-Identifier: Apache-2.0
           Ces graphiques font 1440 pixels de large (4 heures de données à intervalles de 10 secondes).
           Élargissez la fenêtre de votre navigateur à au moins 1500 pixels pour un affichage optimal, sinon une barre de défilement horizontale apparaîtra (beurk).
         </p>
+        <p>
+          « Redémarrages de capture » trace une ligne en pointillés sur les graphiques à chaque démarrage du nœud de capture ; survolez-la pour voir l'heure.
+          L'option existe aussi dans l'onglet Statistiques de capture, pour les graphiques affichés à l'ouverture d'une ligne du tableau.
+        </p>
         <h6>
           <v-icon icon="mdi-speedometer" />&nbsp;
           Statistiques de capture

@@ -1340,6 +1340,10 @@ SPDX-License-Identifier: Apache-2.0
           These graphs are 1440 pixels wide (4 hours of data at 10 second intervals).
           Expand your browser window to at least 1500 pixels wide for best viewing or you will be shown a horizontal scroll bar (ew).
         </p>
+        <p>
+          "Cap Restarts" draws a dashed line on the graphs each time the capture node started, hover over it for the time.
+          It is also on the Capture Statistics tab, for the graphs shown when a row of the table is opened.
+        </p>
         <h6>
           <v-icon icon="mdi-speedometer" />&nbsp;
           Capture Statistics

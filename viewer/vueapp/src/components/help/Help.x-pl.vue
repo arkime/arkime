@@ -1340,6 +1340,10 @@ SPDX-License-Identifier: Apache-2.0
           Esethay aphsgray areway 1440 ixelspay ideway (4 ourshay ofway ataday atway 10 econdsay intervalsway).
           Expandway ouryay owserbray indowway otay atway eastlay 1500 ixelspay ideway orfay estbay iewingvay orway ouyay illway ebay ownshay a orizontalhay ollscray arbay (ewway).
         </p>
+        <p>
+          "Apcay Estartsray" awsdray a ashedday inelay onway ethay aphsgray eachway imetay ethay apturecay odenay artedstay, overhay overway itway orfay ethay imetay.
+          Itway isway alsoway onway ethay Apturecay Atisticsstay abtay, orfay ethay aphsgray ownshay enwhay a owray ofway ethay abletay isway openedway.
+        </p>
         <h6>
           <v-icon icon="mdi-speedometer" />&nbsp;
           Apturecay Atisticsstay

@@ -1340,6 +1340,10 @@ SPDX-License-Identifier: Apache-2.0
           Diese Graphen sind 1440 Pixel breit (4 Stunden Daten in 10-Sekunden-Intervallen).
           Vergrößern Sie Ihr Browserfenster für die beste Darstellung auf mindestens 1500 Pixel Breite, sonst erscheint eine horizontale Bildlaufleiste (igitt).
         </p>
+        <p>
+          „Erfassungsneustarts“ zeichnet in den Graphen jedes Mal eine gestrichelte Linie, wenn der Erfassungsknoten gestartet wurde; bewegen Sie den Mauszeiger darüber, um die Zeit zu sehen.
+          Die Option gibt es auch auf der Registerkarte „Erfassungsstatistik“, für die Graphen, die beim Öffnen einer Tabellenzeile erscheinen.
+        </p>
         <h6>
           <v-icon icon="mdi-speedometer" />&nbsp;
           Erfassungsstatistik

@@ -1340,6 +1340,10 @@ SPDX-License-Identifier: Apache-2.0
           Estos gráficos tienen 1440 píxeles de ancho (4 horas de datos en intervalos de 10 segundos).
           Amplía la ventana de tu navegador a por lo menos 1500 píxeles de ancho para verlos mejor, o se te mostrará una barra de desplazamiento horizontal (puaj).
         </p>
+        <p>
+          "Reinicios de Captura" dibuja una línea discontinua en los gráficos cada vez que se inició el nodo de captura; pasa el cursor sobre ella para ver la hora.
+          También está en la pestaña Estadísticas de captura, para los gráficos que se muestran al abrir una fila de la tabla.
+        </p>
         <h6>
           <v-icon icon="mdi-speedometer" />&nbsp;
           Estadísticas de captura

@@ -89,6 +89,7 @@ import NodeDashboard from './NodeDashboard.vue';
 import ArkimeLoading from '../utils/Loading.vue';
 import ArkimePaging from '@common/Pagination.vue';
 import StatsService from './StatsService.js';
+import { drawCapRestarts } from './capRestartMarks.js';
 import { targetBandColor } from './resourceColor.js';
 import { round, roundCommaString, timezoneDateString, humanReadableBytes, humanReadableBits, readableTime, readableTimeCompact } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
@@ -134,6 +135,10 @@ export default {
     cluster: {
       type: String,
       default: ''
+    },
+    showCapRestarts: {
+      type: Boolean,
+      default: false
     },
     statsView: {
       type: String,
@@ -292,9 +297,17 @@ export default {
       if (this.statsView === 'dashboard') {
         this.loadData();
       }
+    },
+    showCapRestarts: function () {
+      this.drawAllCapRestarts();
+    },
+    stats: function () {
+      this.drawAllCapRestarts();
     }
   },
   created: function () {
+    this.detailContexts = new Map(); // node id -> the cubism context of its opened row
+
     // the table component triggers the initial load on mount; in dashboard view
     // there's no table, so load here
     if (this.statsView === 'dashboard') {
@@ -500,11 +513,46 @@ export default {
           div.append('div')
             .attr('class', 'rule')
             .call(dcontext.rule());
+
+          self.detailContexts.set(stat.id, dcontext);
+          dcontext.on('change.capRestarts', () => {
+            if (self.detailContexts.get(stat.id) === dcontext) { self.drawCapRestarts(stat.id); }
+          });
         }
       });
+    },
+    drawCapRestarts: function (id) {
+      const wrap = document.getElementById('moreInfo-' + id);
+      if (!wrap) { // the row was closed
+        this.detailContexts.delete(id);
+        return;
+      }
+
+      const node = this.stats?.find((item) => item.id === id);
+      if (!node) { return; }
+
+      wrap.querySelectorAll('.horizon').forEach((horizon) => {
+        drawCapRestarts(horizon, this.detailContexts.get(id), this.showCapRestarts ? node.startTimes ?? [node.startTime] : [], {
+          nodeName: node.nodeName,
+          timezone: this.user.settings?.timezone,
+          $t: this.$t
+        });
+      });
+    },
+    drawAllCapRestarts: function () {
+      for (const id of [...this.detailContexts.keys()]) {
+        this.drawCapRestarts(id);
+      }
     }
   },
   beforeUnmount () {
+    // the rows are found by id, so these would draw on the rows of the next visit to this tab
+    for (const dcontext of this.detailContexts.values()) {
+      dcontext.stop();
+      dcontext.on('change.capRestarts', null);
+    }
+    this.detailContexts.clear();
+
     if (reqPromise) {
       clearInterval(reqPromise);
       reqPromise = null;
