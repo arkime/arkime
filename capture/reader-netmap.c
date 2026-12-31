@@ -100,7 +100,7 @@ LOCAL void *reader_netmap_thread(gpointer readerv)
                 struct netmap_slot *slot = &ring->slot[i];
                 unsigned char *buf = (unsigned char *)NETMAP_BUF(ring, slot->buf_idx);
 
-                if (!useBpf || bpf_filter(bpf.bf_insns, buf, slot->len, slot->len) != 0) {
+                if (!useBpf || pcap_offline_filter(&bpf, &(struct pcap_pkthdr){.caplen = slot->len, .len = slot->len}, buf) != 0) {
                     ArkimePacket_t *packet = arkime_packet_alloc();
                     packet->pkt = buf;
                     packet->pktlen = slot->len;

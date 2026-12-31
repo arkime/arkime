@@ -3687,7 +3687,7 @@ void arkime_rules_run_session_setup(ArkimeSession_t *session, ArkimePacket_t *pa
             if (dltIndex < 0)
                 continue;
             struct bpf_program *bpfp = ARKIME_THREAD_ATOMIC_LOAD(rule->bpfp[dltIndex]);
-            if (bpfp && bpfp->bf_len && bpf_filter(bpfp->bf_insns, packet->pkt, packet->pktlen, packet->pktlen)) {
+            if (bpfp && bpfp->bf_len && pcap_offline_filter(bpfp, &(struct pcap_pkthdr){.caplen = packet->pktlen, .len = packet->pktlen}, packet->pkt)) {
                 arkime_rules_match(session, rule, packet, -1, NULL);
             }
         }

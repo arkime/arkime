@@ -863,6 +863,8 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
           and caTrustFile are only used for the configured url's origin, a redirect elsewhere gets the system CAs
 
 6.9.4 2027/01/xx
+## Release
+  - #4681 libpcap 1.10.7
 ## All
   - #4617 Fix arkime_add_user.sh --roles "" saving an empty role, which could leave requests from users with that role waiting forever, now it means no roles
 ## Capture
