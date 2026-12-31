@@ -4500,7 +4500,7 @@ LOCAL gboolean rv2_bpf_match(const RV2Ctx_t *ctx, RV2Bpf_t *bpf)
     if (dltIndex < 0)
         return FALSE;
     const struct bpf_program *bpfp = ARKIME_THREAD_ATOMIC_LOAD(bpf->bpfp[dltIndex]);
-    return bpfp && bpfp->bf_len && bpf_filter(bpfp->bf_insns, ctx->packet->pkt, ctx->packet->pktlen, ctx->packet->pktlen);
+    return bpfp && bpfp->bf_len && pcap_offline_filter(bpfp, &(struct pcap_pkthdr){.caplen = ctx->packet->pktlen, .len = ctx->packet->pktlen}, ctx->packet->pkt);
 }
 /******************************************************************************/
 LOCAL gboolean rv2_call(const RV2Ctx_t *ctx, const RV2Call_t *call, RV2Reg_t *result)

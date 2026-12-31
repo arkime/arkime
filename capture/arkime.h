@@ -2359,3 +2359,7 @@ int js0n(const uint8_t *js, unsigned int len, unsigned int *out, unsigned int ol
 #undef asctime_r
 #define asctime_r(t, buf) BANNED(asctime_r, none)
 
+// pcap.h is usually included after arkime.h, the (void) keeps its declaration of bpf_filter valid while any call is a syntax error
+#undef bpf_filter
+#define bpf_filter(pc, p, wirelen, buflen) BANNED(bpf_filter, pcap_offline_filter)(void)
+

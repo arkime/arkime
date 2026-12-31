@@ -25,7 +25,7 @@
 
 /* Napatech NTAPI headers - installed by libntapi-dev package */
 #include <nt.h>
-#include "pcap.h"          /* bpf_filter, pcap_compile, pcap_open_dead */
+#include "pcap.h"          /* pcap_offline_filter, pcap_compile, pcap_open_dead */
 
 extern ArkimeConfig_t config;
 
@@ -169,7 +169,7 @@ LOCAL void *reader_napatech_thread(gpointer streamv)
 
             /* Software BPF filter — applied before allocation, so dropped
              * packets cost only this check with no malloc. */
-            if (use_sw_bpf && bpf_filter(sw_bpf.bf_insns, l2, wireLen, capLen) == 0) {
+            if (use_sw_bpf && pcap_offline_filter(&sw_bpf, &(struct pcap_pkthdr){.caplen = capLen, .len = wireLen}, l2) == 0) {
                 ARKIME_THREAD_INCR(ntDropped);
                 p += recSize;
                 continue;

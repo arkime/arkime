@@ -211,7 +211,7 @@ LOCAL void *reader_xdp_thread(gpointer infov)
 
             uint8_t *pkt = xsk_umem__get_data(info->umemArea, addr);
 
-            if (!config.bpf || bpf_filter(bpfp.bf_insns, pkt, len, len)) {
+            if (!config.bpf || pcap_offline_filter(&bpfp, &(struct pcap_pkthdr){.caplen = len, .len = len}, pkt)) {
                 ArkimePacket_t *packet = arkime_packet_alloc();
                 packet->pkt        = pkt;
                 packet->pktlen     = len;
