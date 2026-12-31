@@ -426,7 +426,7 @@ SPDX-License-Identifier: Apache-2.0
               <td class="no-wrap">
                 {{ fmtTs(d.seen?.last) }}
               </td>
-              <td>
+              <td :class="{ 'rule-auto': !recordsTableStyle }">
                 <template v-if="d.rule?.name">
                   <ExpressionValue
                     v-model="filters.expression"
@@ -1005,6 +1005,10 @@ onMounted(() => {
 }
 .detections-table td.no-wrap {
   white-space: nowrap;
+}
+/* rule names don't wrap, so cap them to leave room for the message, until the user sizes the columns */
+.detections-table td.rule-auto {
+  max-width: 30vw;
 }
 .detections-table td.msg {
   word-break: break-word;
