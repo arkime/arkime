@@ -2,10 +2,12 @@
 # Runs capture in --tests mode, detections-loaded.t checks the ones in the db.
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 188;
+use Test::More tests => 194;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
+use Digest::MD5 qw(md5_hex);
+use IO::Compress::Gzip qw(gzip);
 use Cwd qw(abs_path);
 use strict;
 
@@ -425,6 +427,119 @@ SKIP: {
     $tune = writeTuning("lua.yml", "modify:\n  - file: '*/test.lua'\n    set:\n      severity: high\n      category: tuned-lua\n");
     $out = runCapture("test", "-o plugins=lua.so -o rulesFiles= -o detectionsDir=detections -o 'disableDetections=test.rules.yml;test.py;net.sigma.yml;allevents.so' $tune", "pcap/dns-error.pcap");
     eq_or_diff([map { [$_->{body}->{rule}->{id}, $_->{body}->{event}->{severity}, $_->{body}->{rule}->{category}] } @{$out->{detections}}], [["test.lua-nxdomain", 1, "tuned-lua"]], "tuning: file matches lua scripts");
+}
+
+# A pcap with a tcp session for each flow, a list of [1 for the client or 0 for the server, data], from port 50301 up
+sub writeTcpPcap {
+    my ($file, @flows) = @_;
+    my ($port, $sec, $out) = (50300, 1766600000, pack("VvvVVVV", 0xa1b2c3d4, 2, 4, 0, 0, 65535, 1));
+    foreach my $flow (@flows) {
+        my @seq = (2000, 1000);
+        $port++;
+        foreach my $p ([1, 0x02, ""], [0, 0x12, ""], [1, 0x10, ""], (map { [$_->[0], 0x18, $_->[1]] } @$flow), [1, 0x11, ""], [0, 0x11, ""], [1, 0x10, ""]) {
+            my ($c, $flags, $data) = @$p;
+            my $tcp = pack("nnNNCCnnn", $c ? ($port, 80) : (80, $port), $seq[$c], $seq[1 - $c], 0x50, $flags, 65535, 0, 0) . $data;
+            my @ips = map { pack("C4", 10, 9, 92, $_) } ($c ? (1, 2) : (2, 1));
+            my $ip = pack("CCnnnCCna4a4", 0x45, 0, 20 + length($tcp), 0, 0x4000, 64, 6, 0, @ips);
+            my $sum = unpack("%32n*", $ip);
+            $sum = ($sum & 0xffff) + ($sum >> 16) while ($sum >> 16);
+            substr($ip, 10, 2) = pack("n", ~$sum & 0xffff);
+            my $packet = "\x02\0\0\0\0\x02\x02\0\0\0\0\x01\x08\0" . $ip . $tcp;
+            $out .= pack("VVVV", $sec++, 0, length($packet), length($packet)) . $packet;
+            $seq[$c] += length($data) + ($flags & 0x03 ? 1 : 0);
+        }
+    }
+    open(my $fh, '>:raw', $file) or die $!;
+    print $fh $out;
+    close($fh);
+}
+# An http/2 frame of type and flags for stream 1 unless it is another, and its headers without compression
+sub h2Frame {
+    my ($type, $flags, $data, $stream) = @_;
+    return substr(pack("N", length($data)), 1) . pack("CCN", $type, $flags, $type == 4 ? 0 : $stream // 1) . $data;
+}
+sub h2Headers {
+    my $out = "";
+    while (@_) { $out .= "\0" . pack("C/aC/a", splice(@_, 0, 2)); }
+    return $out;
+}
+
+# An http/2 packet larger than the parser's buffer, as network cards merge them, is the same as in many packets
+my $h2Get = sub { return h2Frame(1, 5, h2Headers(":method", "GET", ":scheme", "http", ":path", "/$_[0]", ":authority", "h2.example"), $_[0]); };
+my $h2Res = join("", h2Frame(1, 4, h2Headers(":status", "200", "server", "first")), (map { h2Frame(0, 0, $_ x 16384) } ("a", "b")), h2Frame(0, 9, "\x0a" . ("c" x 5000) . ("\0" x 10)),
+                 h2Frame(1, 4, h2Headers(":status", "404", "server", "last"), 3), (map { h2Frame(0, 0, $_ x 700, 3) } ("d" .. "k")), h2Frame(0, 1, "end", 3));
+my @h2Start = ([1, "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n" . h2Frame(4, 0, "")], [0, h2Frame(4, 0, "")], [1, $h2Get->(1) . $h2Get->(3)]);
+writeTcpPcap("$dir/h2big.pcap", [@h2Start, [0, $h2Res]], [@h2Start, map { [0, $_] } unpack("(a1000)*", $h2Res)]);
+$out = runCapture("test", "-o rulesFiles= -o detectionsDir=", "$dir/h2big.pcap");
+my ($h2Big, $h2Small) = map { $_->{body}->{http} } sort { $a->{body}->{source}->{port} <=> $b->{body}->{source}->{port} } @{$out->{sessions3}};
+eq_or_diff([[sort @{$h2Big->{statuscode} // []}], [sort @{$h2Big->{md5} // []}]],
+           [[200, 404], [sort(md5_hex(("a" x 16384) . ("b" x 16384) . ("c" x 5000)), md5_hex(join("", map { $_ x 700 } ("d" .. "k")) . "end"))]],
+           "http2: all of a packet larger than the buffer");
+eq_or_diff($h2Big, $h2Small, "http2: the same in one packet as in many");
+
+# Padding split between packets isn't part of the body: after the frame header, in the padding, and a packet of only padding
+my $h2Pad = h2Frame(1, 4, h2Headers(":status", "200")) . h2Frame(0, 9, "\x0a" . "body" . ("\0" x 10));
+writeTcpPcap("$dir/h2pad.pcap", map { my $end = $_; [@h2Start, map { [0, $_] } (substr($h2Pad, 0, -$end), unpack("(a4)*", substr($h2Pad, -$end)))] } (15, 7, 10));
+$out = runCapture("test", "-o rulesFiles= -o detectionsDir=", "$dir/h2pad.pcap");
+eq_or_diff([map { $_->{body}->{http}->{md5} } @{$out->{sessions3}}], [([md5_hex("body")]) x 3], "http2: padding split between packets");
+
+# The bytes of http bodies: whole, split, chunked, compressed, not really compressed, empty, cut off and http/2
+SKIP: {
+    skip "lua plugin isn't built", 3 if (! -f "../capture/plugins/lua.so");
+
+    # A POST and its response, both with the same body, in packets of up to 100 bytes
+    my $post = sub {
+        my ($sent, $headers) = @_;
+        $headers //= "Content-Length: " . length($sent) . "\r\n";
+        my @pieces = unpack("(a100)*", $sent);
+        return [[1, "POST /up HTTP/1.1\r\nHost: body.example\r\n$headers\r\n"], (map { [1, $_] } @pieces), [0, "HTTP/1.1 200 OK\r\n$headers\r\n"], (map { [0, $_] } @pieces)];
+    };
+
+    my $body = "user=bob&text=" . ("abcdefghij" x 20);
+    gzip(\$body => \my $gz) or die;
+    my $chunked = join("", map { sprintf("%x\r\n%s\r\n", length($_), $_) } unpack("(a70)*", $body)) . "0\r\n\r\n";
+    my $gzHeaders = "Content-Encoding: gzip\r\nContent-Length: ";
+    writeTcpPcap("$dir/body.pcap",
+                 $post->($body),                                                              # 50301
+                 $post->($chunked, "Transfer-Encoding: chunked\r\n"),
+                 $post->($gz, $gzHeaders . length($gz) . "\r\n"),
+                 $post->($body, $gzHeaders . length($body) . "\r\n"),
+                 $post->(""),                                                                 # 50305
+                 [@{$post->("first")}, @{$post->($body)}],
+                 [[1, "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n" . h2Frame(4, 0, "")], [0, h2Frame(4, 0, "")],
+                  [1, h2Frame(1, 4, h2Headers(":method", "POST", ":scheme", "http", ":path", "/up", ":authority", "body.example", "content-encoding", "gzip"))],
+                  [1, h2Frame(0, 0, substr($gz, 0, 20))], [1, h2Frame(0, 1, substr($gz, 20))],
+                  [0, h2Frame(1, 4, h2Headers(":status", "200"))], [0, h2Frame(0, 0, substr($body, 0, 100))], [0, h2Frame(0, 1, substr($body, 100))]],
+                 $post->($body, "Content-Length: 5000\r\n"));                                 # 50308, the request never ends
+    open(my $lua, '>', "$dir/body.lua") or die;
+    print $lua <<'LUA';
+local det = Arkime.detection_define("body", {name = "body", ruleset = "test"})
+local pieces = {}
+for _, side in ipairs({"request", "response"}) do
+    Arkime.on("http." .. side .. ".body", function(session, data, offset, num)
+        local p = pieces[side .. num] or ""
+        pieces[side .. num] = offset == #p and p .. data or "bad offset"
+    end)
+end
+Arkime.on("http.response.done", function(session, statuscode, bodylen, num)
+    session:detect(det, "body", {request = pieces["request" .. num] or "none", response = pieces["response" .. num] or "none"}, tostring(num))
+    pieces = {}
+end)
+LUA
+    close($lua);
+    my $run = sub {
+        my $out = runCapture("test", "-o packetThreads=1 -o plugins=lua.so -o rulesFiles= -o detectionsDir= -o luaFiles=$dir/body.lua $_[0]", "$dir/body.pcap");
+        my %bodies;
+        push @{$bodies{$_->{body}->{source}->{port}}}, $_->{body}->{arkime}->{evidence} foreach (@{$out->{detections}});
+        return \%bodies;
+    };
+    my $both = {request => $body, response => $body};
+    my %expected = (50301 => [$both], 50302 => [$both], 50303 => [$both], 50304 => [$both], 50305 => [{request => "none", response => "none"}],
+                    50306 => [{request => "first", response => "first"}, $both], 50307 => [$both]);
+    my $bodies = $run->("");
+    eq_or_diff([sort keys %$bodies], [sort keys %expected], "body events: a done event for each whole body");
+    eq_or_diff($bodies, \%expected, "body events: the pieces are in order and decompressed");
+    eq_or_diff($run->("-o httpDecompressBodies=true"), \%expected, "body events: the same with httpDecompressBodies");
 }
 
 # except leaves out the sessions its expression matches
