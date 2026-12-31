@@ -1,4 +1,4 @@
-use Test::More tests => 109;
+use Test::More tests => 121;
 use Cwd;
 use URI::Escape;
 use JSON;
@@ -10,7 +10,7 @@ my $files = "file=*/pcap/pqc_synthetic.pcap";
 sub pqc {
     my ($count, $expression) = @_;
     local $Test::Builder::Level = $Test::Builder::Level + 1;
-    countTest($count, "date=-1&expression=" . uri_escape("$files&&$expression"));
+    countTest($count, "date=-1&expression=" . uri_escape("$files&&($expression)"));
 }
 
 ################################################################################
@@ -148,3 +148,17 @@ sub pqc {
     pqc(6, $byTitle{"Classical sessions"});
     pqc(4, $byTitle{"Server chose classical"});
     pqc(3, $byTitle{"Client offered only classical"});
+
+# Where NIST and the NSA stand on each: ML-KEM alone or in a hybrid (the IKE ones
+# beside curve25519 and curve448 too), P-384 and IKE's ecp384 are acceptable.
+# x25519, the Kyber draft, an RSA key transport, SSH's curve25519 and the IKE
+# session that stayed classical with curve25519 on offer are not
+    pqc(13, $byTitle{"NIST acceptable"});
+    pqc(6, $byTitle{"Deprecated or disallowed"});
+    pqc(0, $byTitle{"Mitigate immediately"});
+    pqc(4, $byTitle{"Deprecated signature keys"});
+    is($byTitle{"Servers on a deprecated or disallowed key exchange"}, $byTitle{"Deprecated or disallowed"}, "the servers table lists what the metric counts");
+    is($byTitle{"Servers to mitigate immediately"}, $byTitle{"Mitigate immediately"}, "the mitigate table lists what the metric counts");
+
+# None of that in this pcap. The synthetic one has an IKE group under 2048 bits and a DSS signature
+    countTest(2, "date=-1&expression=" . uri_escape("file=*/pcap/arkime_synthetic.pcap && (" . $byTitle{"Mitigate immediately"} . ")"));
