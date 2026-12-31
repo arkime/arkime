@@ -68,3 +68,21 @@
   position  : absolute;
   opacity   : .4;
 }
+
+/* a capture restart, wider than its dashed line so it is easy to hover */
+.horizon .cap-restart {
+  position   : absolute;
+  top        : 0;
+  bottom     : 0;
+  width      : 9px;
+  margin-left: -4px;
+}
+
+.horizon .cap-restart::before {
+  content    : '';
+  position   : absolute;
+  top        : 0;
+  bottom     : 0;
+  left       : 3px;
+  border-left: 2px dashed #dc3545;
+}

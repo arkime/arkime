@@ -1340,6 +1340,10 @@ SPDX-License-Identifier: Apache-2.0
           estes gráficos têm 1440 pixels de largura (4 horas de dados em intervalos de 10 segundos).
           Expanda a janela do navegador para pelo menos 1500 pixels de largura para uma melhor visualização, ou uma barra de rolagem horizontal será exibida (eca).
         </p>
+        <p>
+          "Reinícios de Captura" desenha uma linha tracejada nos gráficos cada vez que o nó de captura foi iniciado; passe o mouse sobre ela para ver a hora.
+          Também está na aba Estatísticas de Captura, para os gráficos exibidos quando uma linha da tabela é aberta.
+        </p>
         <h6>
           <v-icon icon="mdi-speedometer" />&nbsp;
           Estatísticas de Captura

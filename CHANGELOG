@@ -128,6 +128,7 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4657 The Shark tab's Protocol and Info columns show the same text Wireshark does, the session tshark API returns them as protocol and info
   - #4658 With ClickHouse, dashboards over many sessions load faster
   - #4673 Fix the PG Queries tab showing a negative elapsed time for a query that just started
+  - #4683 The Stats page's Capture Graphs, and the graphs of an opened row in Capture Stats, have a Cap Restarts checkbox that marks when each node started
 ## Multies
   - #4660 multies can reach a cluster through its viewer instead of its databases, for example several arkstore hosts, with type:viewer in multiESNodes and multiESEndpoint=true on that viewer. The viewer only answers the searches a multi viewer makes, and only lets it change session tags, hunts, detection triage and history
   - #4627 Fix a request multies doesn't support never being answered, which held the viewer's connection open and kept it from shutting down for 20 seconds, it gets a 404 now
