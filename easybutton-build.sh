@@ -13,10 +13,8 @@
 # * install arkime if --install
 
 
-# newer glib requires pcre2, issues on Centos 7
 GLIB=2.72.4
-# newer yara requires newer ssl, issues on Centos 7
-YARA=4.2.3
+YARA=4.6.0
 MAXMIND=1.7.1
 PCAP=1.10.7
 CURL=8.4.0
