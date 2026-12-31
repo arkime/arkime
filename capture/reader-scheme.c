@@ -1465,17 +1465,24 @@ LOCAL void arkime_scheme_cmd_add_dir(int argc, char **argv, gpointer cc)
         arkime_command_respond(cc, "Added directory\n", -1);
 }
 /******************************************************************************/
+LOCAL void arkime_scheme_file_status_append(GString *output, const char *uri)
+{
+    char *filename = arkime_escape_control(uri);
+    g_string_append_printf(output, "file-status filename=%s\n", filename);
+    g_free(filename);
+}
+/******************************************************************************/
 LOCAL void arkime_scheme_file_status(int UNUSED(argc), char UNUSED(**argv), gpointer cc)
 {
     GString *output = g_string_new(NULL);
 
     ARKIME_LOCK(laterLock);
     if (currentProcessingUri) {
-        g_string_append_printf(output, "file-status filename=%s\n", currentProcessingUri);
+        arkime_scheme_file_status_append(output, currentProcessingUri);
     }
     ArkimeSchemeLater_t *item = laterHead;
     while (item) {
-        g_string_append_printf(output, "file-status filename=%s\n", item->uri);
+        arkime_scheme_file_status_append(output, item->uri);
         item = item->next;
     }
     ARKIME_UNLOCK(laterLock);

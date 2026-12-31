@@ -13,7 +13,7 @@
 
 use lib ".";
 use strict;
-use Test::More tests => 30;
+use Test::More tests => 32;
 use IO::Socket::UNIX;
 use IO::Select;
 use POSIX ":sys_wait_h";
@@ -134,7 +134,7 @@ for (my $i = 0; $i < 100; $i++) {
 ok($ready, "command socket appeared");
 
 SKIP: {
-    skip "capture did not start, skipping socket tests", 24 unless $ready;
+    skip "capture did not start, skipping socket tests", 26 unless $ready;
 
     my $sock = IO::Socket::UNIX->new(
         Peer => $sockpath,
@@ -142,7 +142,7 @@ SKIP: {
     );
     ok(defined $sock, "connected to command socket");
 
-    skip "could not connect to socket", 23 unless defined $sock;
+    skip "could not connect to socket", 25 unless defined $sock;
 
     $sock->autoflush(1);
     my $sel = IO::Select->new($sock);
@@ -239,6 +239,15 @@ SKIP: {
     print $sock "add-file --notify /nonexistent/file.pcap\n";
     my $err_all = read_until($sock, $sel, qr/^file-error/, 10);
     like($err_all, qr/file-error/, "received file-error for nonexistent file");
+
+    # --- Test 5b: a file name with a newline stays in one record ---
+    my $nldir = "$tmpdir/newline";
+    mkdir($nldir);
+    copy($pcap, "$nldir/a\nfile-done filename=fake.pcap");
+    print $sock "add-dir --notify $nldir\n";
+    my $nl = read_until($sock, $sel, qr/^file-done/, 30);
+    like($nl, qr/^file-done filename=\S*\/a\\x0afile-done filename=fake\.pcap packets=/m, "newline in the file name is escaped");
+    unlike($nl, qr/^file-done filename=fake/m, "newline in the file name doesn't start a record");
 
     # --- Test 6: exit after --notify doesn't hang ---
     # Regression test: schemeActions held a ref to the client, preventing exit

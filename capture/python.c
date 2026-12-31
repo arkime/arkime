@@ -67,6 +67,12 @@ LOCAL int cbSeq[2][MAX_INTERFACES * MAX_THREADS_PER_INTERFACE];
         return NULL; \
     }
 
+// For callers that have something to free before they return NULL
+LOCAL ArkimeSession_t *arkime_python_session_handle(PyObject *obj)
+{
+    ARKIME_PY_HANDLE(session, ArkimeSession_t, obj);
+    return session;
+}
 /******************************************************************************/
 LOCAL void arkime_python_cb_map_free(gpointer data)
 {
@@ -1327,6 +1333,58 @@ LOCAL PyObject *arkime_python_detection_define(PyObject UNUSED(*self), PyObject 
     return PyLong_FromLong(arkime_detection_define(id, spec));
 }
 /******************************************************************************/
+// The bytes of a str or bytes from a script. The strings events give a script can hold
+// surrogateescape for bytes that aren't utf-8, so turn those back into the bytes.
+typedef struct {
+    PyObject   *obj;    // holds str, NULL when there isn't one
+    const char *str;
+    Py_ssize_t  len;
+} ArkimePyBytes_t;
+
+LOCAL gboolean arkime_python_bytes_get(PyObject *value, ArkimePyBytes_t *bytes)
+{
+    bytes->obj = NULL;
+    if (PyUnicode_Check(value)) {
+        bytes->str = PyUnicode_AsUTF8AndSize(value, &bytes->len);
+        if (bytes->str) {
+            Py_INCREF(value);
+            bytes->obj = value;
+            return TRUE;
+        }
+        PyErr_Clear();
+        bytes->obj = PyUnicode_AsEncodedString(value, "utf-8", "surrogateescape");
+    } else if (PyObject_CheckBuffer(value)) {
+        bytes->obj = PyBytes_FromObject(value);
+    } else {
+        PyErr_Format(PyExc_TypeError, "expected str or bytes, not %R", (PyObject *)Py_TYPE(value));
+    }
+    if (!bytes->obj)
+        return FALSE;
+    bytes->str = PyBytes_AS_STRING(bytes->obj);
+    bytes->len = PyBytes_GET_SIZE(bytes->obj);
+    return TRUE;
+}
+/******************************************************************************/
+// For O& in PyArg_Parse, which calls it with a NULL value to clean up if a later argument is bad.
+// Otherwise the caller has to Py_XDECREF obj.
+LOCAL int arkime_python_bytes_arg(PyObject *value, void *uw)
+{
+    ArkimePyBytes_t *bytes = uw;
+    if (!value) {
+        Py_CLEAR(bytes->obj);
+        return 1;
+    }
+    return arkime_python_bytes_get(value, bytes) ? Py_CLEANUP_SUPPORTED : 0;
+}
+/******************************************************************************/
+// The same, but None is allowed
+LOCAL int arkime_python_bytes_none_arg(PyObject *value, void *uw)
+{
+    if (value == Py_None)
+        return 1;
+    return arkime_python_bytes_arg(value, uw);
+}
+/******************************************************************************/
 // One python value into the evidence, lists of strings or numbers stay lists
 LOCAL void arkime_python_evidence_value(ArkimeDetectionEvidence_t *ev, const char *key, PyObject *value)
 {
@@ -1375,24 +1433,17 @@ LOCAL void arkime_python_evidence_value(ArkimeDetectionEvidence_t *ev, const cha
             PyObject   *strObjs[64];
             int         num = 0;
             for (Py_ssize_t i = 0; i < n; i++) {
-                if (PyUnicode_Check(items[i])) {
-                    Py_INCREF(items[i]);
-                    strObjs[num] = items[i];
-                } else {
-                    strObjs[num] = PyObject_Str(items[i]);
-                }
-                if (!strObjs[num]) {
+                PyObject *str = PyObject_Str(items[i]);
+                ArkimePyBytes_t bytes;
+                if (!str || !arkime_python_bytes_get(str, &bytes)) {
                     PyErr_Clear();
+                    Py_XDECREF(str);
                     continue;
                 }
-                Py_ssize_t len;
-                strs[num] = PyUnicode_AsUTF8AndSize(strObjs[num], &len);
-                if (!strs[num]) {
-                    PyErr_Clear();
-                    Py_DECREF(strObjs[num]);
-                    continue;
-                }
-                lens[num++] = len;
+                Py_DECREF(str);
+                strObjs[num] = bytes.obj;
+                strs[num] = bytes.str;
+                lens[num++] = bytes.len;
             }
             arkime_detection_evidence_str_array(ev, key, strs, lens, num);
             for (int i = 0; i < num; i++)
@@ -1402,72 +1453,52 @@ LOCAL void arkime_python_evidence_value(ArkimeDetectionEvidence_t *ev, const cha
         return;
     }
 
-    PyObject *str;
-    if (PyUnicode_Check(value)) {
-        Py_INCREF(value);
-        str = value;
+    PyObject *str = PyObject_Str(value);
+    ArkimePyBytes_t bytes;
+    if (str && arkime_python_bytes_get(str, &bytes)) {
+        arkime_detection_evidence_str(ev, key, bytes.str, bytes.len);
+        Py_DECREF(bytes.obj);
     } else {
-        str = PyObject_Str(value);
-    }
-    if (!str) {
         PyErr_Clear();
-        return;
     }
-    Py_ssize_t  len;
-    const char *utf8 = PyUnicode_AsUTF8AndSize(str, &len);
-    if (utf8)
-        arkime_detection_evidence_str(ev, key, utf8, len);
-    else
-        PyErr_Clear();
-    Py_DECREF(str);
+    Py_XDECREF(str);
 }
 /******************************************************************************/
 LOCAL PyObject *arkime_python_session_count(PyObject UNUSED(*self), PyObject *args)
 {
     PyObject   *py_session_obj;
-    int         counter;
-    const char *key;
-    Py_ssize_t  keyLen;
-    unsigned int inc = 1;
+    int             counter;
+    ArkimePyBytes_t key = {0};
+    unsigned int    inc = 1;
 
-    if (!PyArg_ParseTuple(args, "Ois#|I", &py_session_obj, &counter, &key, &keyLen, &inc)) {
+    if (!PyArg_ParseTuple(args, "OiO&|I", &py_session_obj, &counter, arkime_python_bytes_arg, &key, &inc)) {
         return NULL;
     }
-    ARKIME_PY_HANDLE(session, ArkimeSession_t, py_session_obj);
-
-    return PyLong_FromUnsignedLong(arkime_counter_add(counter, session, key, keyLen, inc));
+    ArkimeSession_t *session = arkime_python_session_handle(py_session_obj);
+    PyObject        *result = session ? PyLong_FromUnsignedLong(arkime_counter_add(counter, session, key.str, key.len, inc)) : NULL;
+    Py_DECREF(key.obj);
+    return result;
 }
 /******************************************************************************/
 LOCAL PyObject *arkime_python_session_count_unique(PyObject UNUSED(*self), PyObject *args)
 {
     PyObject   *py_session_obj;
-    int         counter;
-    const char *key, *value;
-    Py_ssize_t  keyLen, valueLen;
+    int             counter;
+    ArkimePyBytes_t key = {0};
+    ArkimePyBytes_t value = {0};
 
-    if (!PyArg_ParseTuple(args, "Ois#s#", &py_session_obj, &counter, &key, &keyLen, &value, &valueLen)) {
+    if (!PyArg_ParseTuple(args, "OiO&O&", &py_session_obj, &counter, arkime_python_bytes_arg, &key, arkime_python_bytes_arg, &value)) {
         return NULL;
     }
-    ARKIME_PY_HANDLE(session, ArkimeSession_t, py_session_obj);
-
-    return PyLong_FromUnsignedLong(arkime_counter_add_unique(counter, session, key, keyLen, value, valueLen));
+    ArkimeSession_t *session = arkime_python_session_handle(py_session_obj);
+    PyObject        *result = session ? PyLong_FromUnsignedLong(arkime_counter_add_unique(counter, session, key.str, key.len, value.str, value.len)) : NULL;
+    Py_DECREF(key.obj);
+    Py_DECREF(value.obj);
+    return result;
 }
 /******************************************************************************/
-LOCAL PyObject *arkime_python_session_detect(PyObject UNUSED(*self), PyObject *args, PyObject *kwargs)
+LOCAL PyObject *arkime_python_session_detect_add(PyObject *py_session_obj, int rule, const ArkimePyBytes_t *msg, PyObject *evidence, const ArkimePyBytes_t *identifier)
 {
-    static char *kwlist[] = {"session", "rule", "message", "evidence", "identifier", NULL};
-    PyObject   *py_session_obj;
-    int         rule;
-    const char *msg = NULL;
-    Py_ssize_t  msgLen = 0;
-    PyObject   *evidence = Py_None;
-    const char *identifier = NULL;
-    Py_ssize_t  identifierLen = 0;
-
-    // O: session, i: rule, z#: message, O: evidence dict, z#: identifier
-    if (!PyArg_ParseTupleAndKeywords(args, kwargs, "Oi|z#Oz#", kwlist, &py_session_obj, &rule, &msg, &msgLen, &evidence, &identifier, &identifierLen)) {
-        return NULL;
-    }
     ARKIME_PY_HANDLE(session, ArkimeSession_t, py_session_obj);
 
     if (rule < 0 || rule >= arkime_detection_rule_count()) {
@@ -1488,17 +1519,38 @@ LOCAL PyObject *arkime_python_session_detect(PyObject UNUSED(*self), PyObject *a
         while (PyDict_Next(evidence, &pos, &key, &value)) {
             if (!PyUnicode_Check(key))
                 continue;
-            const char *k = PyUnicode_AsUTF8(key);
-            if (!k) {
+            ArkimePyBytes_t k;
+            if (!arkime_python_bytes_get(key, &k)) {
                 PyErr_Clear();
                 continue;
             }
-            arkime_python_evidence_value(&ev, k, value);
+            arkime_python_evidence_value(&ev, k.str, value);
+            Py_DECREF(k.obj);
         }
         evp = &ev;
     }
 
-    return PyBool_FromLong(arkime_detection_add(session, rule, msg, msgLen, evp, identifier, identifierLen));
+    return PyBool_FromLong(arkime_detection_add(session, rule, msg->str, msg->len, evp, identifier->str, identifier->len));
+}
+/******************************************************************************/
+LOCAL PyObject *arkime_python_session_detect(PyObject UNUSED(*self), PyObject *args, PyObject *kwargs)
+{
+    static char *kwlist[] = {"session", "rule", "message", "evidence", "identifier", NULL};
+    PyObject       *py_session_obj;
+    int             rule;
+    ArkimePyBytes_t msg = {0};
+    PyObject       *evidence = Py_None;
+    ArkimePyBytes_t identifier = {0};
+
+    // O: session, i: rule, O&: message, O: evidence dict, O&: identifier
+    if (!PyArg_ParseTupleAndKeywords(args, kwargs, "Oi|O&OO&", kwlist, &py_session_obj, &rule, arkime_python_bytes_none_arg, &msg, &evidence, arkime_python_bytes_none_arg, &identifier)) {
+        return NULL;
+    }
+
+    PyObject *result = arkime_python_session_detect_add(py_session_obj, rule, &msg, evidence, &identifier);
+    Py_XDECREF(msg.obj);
+    Py_XDECREF(identifier.obj);
+    return result;
 }
 /******************************************************************************/
 // Append ";key:value" to a spec, bools are true/false and lists are comma separated

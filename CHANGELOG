@@ -115,6 +115,15 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4684 HTTP/1 header names longer than 39 characters aren't cut in fields, rules and events, up to 256
   - #4684 Fix HTTP/2 frames that aren't HEADERS or DATA being able to end a stream, which hid its body from http.md5 and the http body events
   - #4680 arkime.h bans bpf_filter, custom parsers/plugins that call it must use pcap_offline_filter instead
+  - #4685 Log messages escape control characters and bytes that aren't UTF-8, and the lines of a message after the first start with a tab, custom parsers/plugins must be rebuilt
+  - #4685 File names in the command socket's file-done, file-error and file-status lines have control characters and bytes that aren't UTF-8 escaped, as \x0a for a newline
+  - #4685 New suricataMaxAlerts setting, 1000000 by default, for how many alerts the suricata plugin holds, and alerts are freed once they are past suricataExpireMinutes and any session they are for has been saved
+  - #4685 scrubspi refuses a field it can't change, such as dns.host, with an error at startup
+  - #4685 Fix two different certificates with the same serial number and names being saved as one
+  - #4685 Fix missing SSH fields after a large SSH packet, and Python detections that raise an error on text that isn't UTF-8
+  - #4685 Fix a session not being saved when WISE, tagger or a rule sets a float field to nan or inf
+  - #4685 Fix possible crashes when a tagger file is reloaded, or with --monitor on directories that are changing
+  - #4685 An S3 bucket name too long for a host name is an error
 ## Viewer
   - #4609 A pcapng export waits for a slow client like a pcap export does, instead of reading the next sessions into memory
   - #4609 A periodic query editor needs detectionsCreateRoles to change the name or query of a periodic query that raises detections
