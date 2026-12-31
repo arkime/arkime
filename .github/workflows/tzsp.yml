@@ -2,7 +2,8 @@ name: "build tzsp_forwarder"
 
 # Builds contrib/tzsp_forwarder.c for Debian 13, which UniFi gateways such as the
 # Dream Router 7 (arm64) run, and uploads it to last-commitN. It needs libpcap0.8t64
-# installed. Run by hand after changing tzsp_forwarder.c.
+# installed. Also builds static ones for every other Linux router, which
+# contrib/tzsp_forwarder_install.sh downloads. Run by hand after changing any of them.
 
 on:
   workflow_dispatch:
@@ -74,3 +75,47 @@ jobs:
           generate_release_notes: false
           files: |
             tzsp_forwarder.debian13-*
+
+  build-tzsp-static:
+    permissions:
+      contents: write
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+
+      - name: Set Arkime major version
+        run: |
+          ARKIME_MAJOR_VERSION=$(grep AC_INIT configure.ac | sed "s/.*\[\(.*\)\].*$/\1/" | cut -c 1-1)
+          echo "ARKIME_MAJOR_VERSION=$ARKIME_MAJOR_VERSION" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flex bison make python3-venv qemu-user
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install ziglang==0.17.1
+          ZIG="$RUNNER_TEMP/zig/bin/python -m ziglang" contrib/tzsp_forwarder_build.sh out
+          cp contrib/tzsp_forwarder_install.sh out/
+          ls -l out
+
+      # Each one has to run on its cpu, with no arguments it prints its usage
+      - name: Test
+        run: |
+          for t in amd64:x86_64 arm64:aarch64 armv7:arm mips:mips mipsel:mipsel; do
+            "qemu-${t#*:}" "out/tzsp_forwarder.linux-${t%:*}" 2>&1 | grep '^Usage' || { echo "ERROR - $t"; exit 1; }
+          done
+
+      - name: upload github
+        if: github.ref == 'refs/heads/dev7'
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        with:
+          tag_name: last-commit${{ env.ARKIME_MAJOR_VERSION }}
+          draft: false
+          prerelease: true
+          generate_release_notes: false
+          files: |
+            out/tzsp_forwarder*
