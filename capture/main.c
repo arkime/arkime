@@ -47,7 +47,7 @@ ArkimeThreadData_t     arkimeThreadData[ARKIME_MAX_PACKET_THREADS];
 
 extern ArkimeWriterQueueLength arkime_writer_queue_length;
 
-ARKIME_LOCK_DEFINE(LOG);
+LOCAL ARKIME_LOCK_DEFINE(LOG);
 
 /******************************************************************************/
 LOCAL  gboolean showVersion    = FALSE;
@@ -650,6 +650,76 @@ uint32_t arkime_get_next_prime(uint32_t v)
             return primes[p];
     }
     return primes[p - 1];
+}
+/******************************************************************************/
+// newline is what to use for a newline, NULL escapes it like the other control characters
+LOCAL void arkime_escape_control_append(GString *out, const char *str, const char *newline)
+{
+    const char *end = str + strlen(str);
+    while (str < end) {
+        const uint8_t ch = *str;
+        if (ch == '\n' && newline) {
+            g_string_append(out, newline);
+            str++;
+            continue;
+        }
+        if ((ch >= 0x20 && ch < 0x7f) || (ch == '\t' && newline)) {
+            g_string_append_c(out, ch);
+            str++;
+            continue;
+        }
+        if (ch >= 0x80) {
+            const gunichar uc = g_utf8_get_char_validated(str, end - str);
+            // U+0080 to U+009F are control characters too, U+2028 and U+2029 are line breaks
+            if (uc != (gunichar) - 1 && uc != (gunichar) - 2 && uc >= 0xa0 && uc != 0x2028 && uc != 0x2029) {
+                const char *next = g_utf8_next_char(str);
+                g_string_append_len(out, str, next - str);
+                str = next;
+                continue;
+            }
+        }
+        g_string_append_printf(out, "\\x%02x", ch);
+        str++;
+    }
+}
+/******************************************************************************/
+char *arkime_escape_control(const char *str)
+{
+    GString *out = g_string_new(NULL);
+    arkime_escape_control_append(out, str, NULL);
+    return g_string_free(out, FALSE);
+}
+/******************************************************************************/
+// A message can have more lines, they start with a tab so they can't look like another message
+void arkime_log(const char *file, int line, const char *func, const char *fmt, ...)
+{
+    va_list args;
+    va_start(args, fmt);
+    char *msg = g_strdup_vprintf(fmt, args);
+    va_end(args);
+
+    // Newlines at the end stay as they are
+    int len = strlen(msg);
+    int newlines = 0;
+    while (len > 0 && msg[len - 1] == '\n') {
+        msg[--len] = 0;
+        newlines++;
+    }
+
+    GString *out = g_string_sized_new(len + 100);
+    arkime_escape_control_append(out, msg, "\n\t");
+    g_free(msg);
+    for (int i = 0; i <= newlines; i++)
+        g_string_append_c(out, '\n');
+
+    ARKIME_LOCK(LOG);
+    time_t t = time(NULL);
+    char   b[26];
+    printf("%15.15s %s:%d %s(): ", ctime_r(&t, b) + 4, file, line, func);
+    fwrite(out->str, 1, out->len, stdout);
+    fflush(stdout);
+    ARKIME_UNLOCK(LOG);
+    g_string_free(out, TRUE);
 }
 /******************************************************************************/
 // https://graphics.stanford.edu/~seander/bithacks.html#RoundUpPowerOf2

@@ -285,6 +285,10 @@ LOCAL int certinfo_cmp(const void *keyv, const void *elementv)
     ArkimeCertsInfo_t  *keyCI     = (ArkimeCertsInfo_t *)keyv;
     ArkimeCertsInfo_t  *elementCI = (ArkimeCertsInfo_t *)element->object;
 
+    // Two certificates can have the same serial and names
+    if (strcmp((char *)keyCI->sha256, (char *)elementCI->sha256) != 0)
+        return 0;
+
     // Make sure all the easy things to check are the same
     if (!((keyCI->serialNumberLen == elementCI->serialNumberLen) &&
           (memcmp(keyCI->serialNumber, elementCI->serialNumber, elementCI->serialNumberLen) == 0) &&

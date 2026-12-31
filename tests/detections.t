@@ -2,7 +2,7 @@
 # Runs capture in --tests mode, detections-loaded.t checks the ones in the db.
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 204;
+use Test::More tests => 208;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -93,6 +93,18 @@ eq_or_diff($sur->{ndpiCategory}, ["Web"], "suricata ndpi: category");
 eq_or_diff($sur->{ndpiBreed}, ["Safe"], "suricata ndpi: breed");
 eq_or_diff([sort @{$sur->{ndpiRisk}}], ["ALPN/SNI Mismatch", "Susp Entropy"], "suricata ndpi: every flow risk, slash unescaped");
 is(scalar @{$out->{detections}}, 1, "suricata ndpi: one detection");
+
+# With suricataMaxAlerts of other sessions' alerts already held, new ones are dropped
+open $fh, '>', "$dir/many.json" or die;
+for my $port (1 .. 1000) {
+    print $fh to_json({%{$alert}, src_port => $port, alert => {action => "allowed", gid => 1, signature_id => 2000004, rev => 1, signature => "ET TEST many", category => "Test", severity => 3}}), "\n";
+}
+print $fh to_json({%{$alert}, alert => {action => "allowed", gid => 1, signature_id => 2000001, rev => 3, signature => "ET TEST one", category => "Test", severity => 1}}), "\n";
+close $fh;
+foreach my $max (1000, 1001) {
+    $out = runCapture("suricata", "-o suricataAlertFile=$dir/many.json -o suricataExpireMinutes=10000000 -o suricataMaxAlerts=$max", "pcap/http-301-get.pcap");
+    is(scalar @{$out->{detections}}, $max - 1000, "suricata: alerts past suricataMaxAlerts=$max");
+}
 
 ### yara matches become detections, the rule's meta gives the options and the matched strings the evidence
 $out = runCapture("test", "-o plugins= -o yara=detections.yara -o yaraDetections=true", "pcap/pop3-tag.pcap");
@@ -963,3 +975,23 @@ $zeekFields{$_->{body}->{rule}->{id} =~ s/^sigma\.zf-//r}->{$_->{body}->{source}
 eq_or_diff([sort keys %zeekFields], ["endpoint", "operation", "orig", "resp", "ssl", "sslclient", "x509"], "sigma: zeek dce_rpc operation, certificate names by side and http file names");
 eq_or_diff([sort keys %{$zeekFields{operation}}], ["10.0.5.100:49157"], "sigma: zeek dce_rpc operation only on the session with it");
 eq_or_diff([sort keys %{$zeekFields{endpoint}}], ["10.0.13.100:49165"], "sigma: zeek dce_rpc endpoint names are converted");
+
+### Values that can't be in JSON are left out of a float field
+open $fh, '>', "$dir/float.yml" or die;
+print $fh "version: 1\nrules:\n  - name: \"float\"\n    when: \"beforeFinalSave\"\n    expression: 'port.dst == 80'\n    ops:\n";
+print $fh "      \"rtp.mos\": \"nan\"\n      \"rtp.loss\": \"inf\"\n      \"rtp.jitter\": \"1.5\"\n";
+close $fh;
+$out = runCapture("test", "-o plugins= -o rulesFiles=$dir/float.yml", "pcap/http-301-get.pcap");
+eq_or_diff($out->{sessions3}->[0]->{body}->{rtp}, {jitter => [1.5]}, "float: only the finite value is saved");
+
+### scrubspi can't change a field whose value is made when it is read
+open my $cin, '<', "config.test.ini" or die;
+my $scrubConfig = do { local $/; <$cin> };
+close $cin;
+$scrubConfig =~ s/^\[scrubspi\]\n/[scrubspi]\ndns.host=\/a\/b\/\n/m or die;
+open $fh, '>', "scrubspi-$$.ini" or die;
+print $fh $scrubConfig;
+close $fh;
+my $scrubOut = `../capture/capture -c scrubspi-$$.ini -n test --regressionTests --tests -o plugins=scrubspi.so -r pcap/dns-udp.pcap 2>&1`;
+unlink("scrubspi-$$.ini");
+like($scrubOut, qr/Field dns\.host in \[scrubspi\] can't be changed/, "scrubspi: refuses a field it can't change");

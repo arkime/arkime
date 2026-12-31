@@ -410,6 +410,27 @@ LOCAL void scheme_s3_list_failed()
     ARKIME_UNLOCK(s3Items->lock);
 }
 /******************************************************************************/
+// The scheme and host for a bucket. FALSE if the bucket name leaves no room for the rest of the host,
+// a shortened one could be somewhere else.
+LOCAL gboolean scheme_s3_bucket_host(char *out, int outlen, const char *bucket, const char *region)
+{
+    const char *scheme = s3UseHttp ? "http" : "https";
+    int         len;
+
+    if (s3Host)
+        len = snprintf(out, outlen, "%s://%s.%s", scheme, bucket, s3Host);
+    else if (strcmp(region, "us-east-1") == 0)
+        len = snprintf(out, outlen, "%s://%s.s3.amazonaws.com", scheme, bucket);
+    else
+        len = snprintf(out, outlen, "%s://%s.s3-%s.amazonaws.com", scheme, bucket, region);
+
+    if (len < outlen)
+        return TRUE;
+
+    LOG("ERROR - S3 bucket name too long %s", bucket);
+    return FALSE;
+}
+/******************************************************************************/
 LOCAL void *scheme_s3_make_server(const char *schemehostport, const char *region)
 {
     int isNew;
@@ -544,7 +565,6 @@ LOCAL int scheme_s3_load_dir(const char *dir, ArkimeSchemeFlags flags, ArkimeSch
     s3Items->done = 0;
 
     void *server;
-    char  hostport[256];
     const char *region;
     int   tries = 0;
 
@@ -562,16 +582,13 @@ LOCAL int scheme_s3_load_dir(const char *dir, ArkimeSchemeFlags flags, ArkimeSch
             region = s3Region;
         }
 
-        if (s3Host) {
-            snprintf(hostport, sizeof(hostport), "%s.%s", uris[2], s3Host);
-        } else if (strcmp(region, "us-east-1") == 0) {
-            snprintf(hostport, sizeof(hostport), "%s.s3.amazonaws.com", uris[2]);
-        } else {
-            snprintf(hostport, sizeof(hostport), "%s.s3-%s.amazonaws.com", uris[2], region);
-        }
-
         char schemehostport[300];
-        snprintf(schemehostport, sizeof(schemehostport), "%s://%s", s3UseHttp ? "http" : "https", hostport);
+        if (!scheme_s3_bucket_host(schemehostport, sizeof(schemehostport), uris[2], region)) {
+            scheme_s3_list_failed();
+            g_free(prefix);
+            g_strfreev(uris);
+            return 1;
+        }
 
         server = scheme_s3_make_server(schemehostport, region);
 
@@ -788,17 +805,11 @@ LOCAL int scheme_s3_load(const char *uri, ArkimeSchemeFlags flags, ArkimeSchemeA
             region = s3Region;
         }
 
-        char hostport[256];
-        if (s3Host) {
-            snprintf(hostport, sizeof(hostport), "%s.%s", uris[2], s3Host);
-        } else if (strcmp(region, "us-east-1") == 0) {
-            snprintf(hostport, sizeof(hostport), "%s.s3.amazonaws.com", uris[2]);
-        } else {
-            snprintf(hostport, sizeof(hostport), "%s.s3-%s.amazonaws.com", uris[2], region);
-        }
-
         char schemehostport[300];
-        snprintf(schemehostport, sizeof(schemehostport), "%s://%s", s3UseHttp ? "http" : "https", hostport);
+        if (!scheme_s3_bucket_host(schemehostport, sizeof(schemehostport), uris[2], region)) {
+            rc = 1;
+            break;
+        }
 
         void *server = scheme_s3_make_server(schemehostport, region);
 

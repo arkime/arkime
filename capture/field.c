@@ -1209,6 +1209,10 @@ gboolean arkime_field_float_add(int pos, ArkimeSession_t *session, float f)
     if (pos < 0 || pos >= session->maxFields)
         return FALSE;
 
+    // JSON has no nan or inf
+    if (!isfinite(f))
+        return FALSE;
+
     const ArkimeFieldInfo_t          *info = config.fields[pos];
 
     if (info->flags & ARKIME_FIELD_FLAG_DISABLED)
@@ -2139,6 +2143,10 @@ void arkime_field_ops_add_match(ArkimeFieldOps_t *ops, int fieldPos, char *value
         case  ARKIME_FIELD_TYPE_FLOAT_ARRAY:
             op->str = 0;
             op->f = atof(value);
+            if (!isfinite(op->f)) {
+                LOG_RATE(60, "WARNING - Ignoring value '%s' for %s, not a number that can be saved", value, config.fields[fieldPos]->expression);
+                return;
+            }
             break;
         case  ARKIME_FIELD_TYPE_STR:
         case  ARKIME_FIELD_TYPE_STR_ARRAY:

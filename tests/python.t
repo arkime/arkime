@@ -1,7 +1,7 @@
 # Test python
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 62;
+use Test::More tests => 65;
 use Test::Differences;
 use Data::Dumper;
 use JSON;
@@ -226,3 +226,9 @@ unlike($badarg, qr/Processing pcap/, "bad filter: stops before reading packets")
 ### A script that doesn't load logs python's error, not just that it didn't load
 my $syntax = `../capture/capture -c config.test.ini -n test --regressionTests --tests -o disablePython=false -o plugins=pythonsyntax.py -r pcap/http-301-get.pcap 2>&1`;
 like($syntax, qr/Error loading .*pythonsyntax.py.*SyntaxError/s, "syntax error: python's error is logged");
+
+### The str a script gets for bytes that aren't utf-8 can be counted and used in a detection
+$out = runCapture("pythonsurrogate.py", "pcap/http-301-get.pcap");
+eq_or_diff([sort @{$out->{sessions3}->[0]->{body}->{test}->{pysurrogate} // []}], ["bad TypeError TypeError ValueError", "counts 1 2 1 1"], "surrogate: counted like the bytes");
+is(scalar @{$out->{detections}}, 1, "surrogate: detection raised");
+like($out->{detections}->[0]->{body}->{message}, qr/^Message caf./, "surrogate: message");

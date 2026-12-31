@@ -55,7 +55,7 @@
 #endif
 #define ARKIME_CACHE_ALIGN __attribute__((aligned(ARKIME_CACHE_LINE_SIZE)))
 
-#define ARKIME_API_VERSION 706
+#define ARKIME_API_VERSION 707
 
 #define ARKIME_SESSIONID_LEN  40
 #define ARKIME_SESSIONID6_LEN 40
@@ -1015,19 +1015,12 @@ typedef void (*ArkimeTag_cb)(void *uw, int tagType, const char *tagName, uint32_
 typedef void (*ArkimeSeqNum_cb)(uint32_t seq, gpointer uw);
 
 /******************************************************************************/
-extern ARKIME_LOCK_EXTERN(LOG);
+// Messages can hold text from packets, files or services, so it escapes control characters
+void arkime_log(const char *file, int line, const char *func, const char *fmt, ...) G_GNUC_PRINTF(4, 5);
+
 #define LOG(...) do { \
     if (config.quiet == FALSE) { \
-        ARKIME_LOCK(LOG); \
-        time_t _t = time(NULL); \
-        char   _b[26]; \
-        printf("%15.15s %s:%d %s(): ",\
-            ctime_r(&_t, _b) + 4, __FILE__,\
-            __LINE__, __FUNCTION__); \
-        printf(__VA_ARGS__); \
-        printf("\n"); \
-        fflush(stdout); \
-        ARKIME_UNLOCK(LOG); \
+        arkime_log(__FILE__, __LINE__, __FUNCTION__, __VA_ARGS__); \
     } \
 } while (0) /* no trailing ; */
 
@@ -1063,6 +1056,9 @@ extern ARKIME_LOCK_EXTERN(LOG);
 /*
  * main.c
  */
+
+// Copy of str safe to print on one line, control characters and bytes that aren't utf-8 become \xNN
+char *arkime_escape_control(const char *str);
 
 typedef struct {
     time_t                       currentTime;

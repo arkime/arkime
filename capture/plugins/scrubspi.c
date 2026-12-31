@@ -63,7 +63,7 @@ LOCAL void scrubspi_plugin_save(ArkimeSession_t *session, int UNUSED(final))
 
     for (s = 0; s < ssLen; s++) {
         const int pos = ss[s].pos;
-        if (!session->fields[pos])
+        if (pos >= session->maxFields || !session->fields[pos])
             continue;
 
         const ArkimeFieldInfo_t *field = config.fields[pos];
@@ -158,6 +158,8 @@ LOCAL void scrubspi_add_entry(const char *key, const char *value)
         if (ssLen >= MAX_SS)
             CONFIGEXIT("Too many [scrubspi] items, max is %d", MAX_SS);
         const ArkimeFieldInfo_t *field = config.fields[pos];
+        if (field->getCb)
+            CONFIGEXIT("Field %s in [scrubspi] can't be changed, its value is made from other data when it is needed", keys[j]);
         if (field->type != ARKIME_FIELD_TYPE_STR &&
             field->type != ARKIME_FIELD_TYPE_STR_ARRAY &&
             field->type != ARKIME_FIELD_TYPE_STR_HASH &&

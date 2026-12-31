@@ -301,6 +301,84 @@ LOCAL void ssh_auth(ArkimeSession_t *session, SSHInfo_t *ssh, int len, int which
     }
 }
 /******************************************************************************/
+// Decode the whole messages in the buffer, remaining is how much of the segment isn't in the buffer
+// yet. Returns FALSE when nothing more from this side can be decoded.
+LOCAL gboolean ssh_messages(ArkimeSession_t *session, SSHInfo_t *ssh, int remaining, int which)
+{
+    while (ssh->len[which] > 6) {
+        BSB bsb;
+        BSB_INIT(bsb, ssh->buf[which], ssh->len[which]);
+
+        uint32_t sshLen = 0;
+        BSB_IMPORT_u32(bsb, sshLen);
+
+        if (sshLen < 2 || sshLen > MAX_SSH_PACKET) {
+            ssh->done |= 1 << which;
+            return FALSE;
+        }
+
+        // Too big to hold, nothing that is decoded is this big so pass over it
+        if (sshLen > MAX_SSH_BUFFER - 4) {
+            ssh->skip[which] = 4 + sshLen - ssh->len[which];
+            ssh->len[which] = 0;
+            return TRUE;
+        }
+
+        if (sshLen > BSB_REMAINING(bsb))
+            return TRUE;
+
+        uint8_t    sshCode = 0;
+        BSB_IMPORT_skip(bsb, 1); // padding length
+        BSB_IMPORT_u08(bsb, sshCode);
+
+        // With gss-* both sides can send 31
+        if (sshCode == 33 && ssh->kex != SSH_KEX_GEX) {
+            // Isn't a reply in the other key exchanges
+            ssh->authState |= SSH_AUTH_DONE;
+        } else if (sshCode == 33 || (sshCode == 31 && ssh->kex != SSH_KEX_UNKNOWN)) {
+            // Only the server sends these, except for gss-*, when both do there is no telling who is who
+            if (ssh->authState & SSH_AUTH_SERVER && ssh->authServer != which)
+                ssh->authState |= SSH_AUTH_DONE;
+            ssh->authState |= SSH_AUTH_SERVER;
+            ssh->authServer = which;
+        }
+
+        if (sshCode == 20) {
+            // Each side sends one KEXINIT in the clear, a later one is a rekey that should be
+            // encrypted, so only the first is used and repeats can't make us negotiate again
+            if ((ssh->kexinitSeen & (1 << which)) == 0) {
+                ssh->kexinitSeen |= 1 << which;
+                // Only this record's content, not everything buffered
+                ssh_parse_keyinit(session, BSB_WORK_PTR(bsb), sshLen - 2, which);
+                ssh_negotiate(session, ssh, BSB_WORK_PTR(bsb), sshLen - 2, which);
+            }
+        } else if (sshCode == 21) {
+            // NEWKEYS, everything after it from this side is encrypted
+            ssh->newKeys |= 1 << which;
+            if (ssh->newKeys == 3)
+                arkime_session_add_encrypted(session, "ssh");
+            if (ssh->len[which] + remaining > (int)(4 + sshLen))
+                ssh_auth(session, ssh, ssh->len[which] + remaining - 4 - sshLen, which);
+            ssh->len[which] = 0;
+            return FALSE;
+        } else if (sshCode == 33 || (sshCode == 31 && ssh->kex == SSH_KEX_OTHER)) {
+            // The reply starts with the server host key, it is 33 for group exchange and 31 for the rest
+            uint32_t keyLen = 0;
+            BSB_IMPORT_u32(bsb, keyLen);
+
+            if (!BSB_IS_ERROR(bsb) && sshLen >= 2 + 4 && keyLen <= sshLen - 2 - 4) {
+                char *str = g_base64_encode(BSB_WORK_PTR(bsb), keyLen);
+                if (!arkime_field_string_add(keyField, session, str, -1, FALSE)) {
+                    g_free(str);
+                }
+            }
+        }
+        ssh->len[which] -= 4 + sshLen;
+        memmove(ssh->buf[which], ssh->buf[which] + sshLen + 4, ssh->len[which]);
+    }
+    return TRUE;
+}
+/******************************************************************************/
 LOCAL int ssh_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, int remaining, int which)
 {
     SSHInfo_t *ssh = uw;
@@ -333,13 +411,22 @@ LOCAL int ssh_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
             }
 
             ssh->doneRS = 1;
-            return 0;
         }
     }
 
-    // ssh->done is set when are finished decoding, after NEWKEYS this side is encrypted
-    if (ssh->done || (ssh->newKeys & (1 << which)))
+    // Can't decode this side anymore, after NEWKEYS it is encrypted
+    if ((ssh->done | ssh->newKeys) & (1 << which))
         return 0;
+
+    // The rest of a packet too big for the buffer, it can look like anything
+    if (ssh->skip[which] > 0) {
+        const int skip = MIN((uint32_t)remaining, ssh->skip[which]);
+        ssh->skip[which] -= skip;
+        data += skip;
+        remaining -= skip;
+        if (remaining <= 0)
+            return 0;
+    }
 
     // The start of a line that was held as a version line turned out to be another line
     if (ssh->lineLen[which] > 0 && ssh->lineLen[which] < 3 && remaining > 0 &&
@@ -395,73 +482,24 @@ LOCAL int ssh_parser(ArkimeSession_t *session, void *uw, const uint8_t *data, in
         }
     }
 
-    // Actual messages
-    memcpy(ssh->buf[which] + ssh->len[which], data, MIN(remaining, (int)sizeof(ssh->buf[which]) - ssh->len[which]));
-    ssh->len[which] += MIN(remaining, (int)sizeof(ssh->buf[which]) - ssh->len[which]);
-
-    while (ssh->len[which] > 6) {
-        BSB bsb;
-        BSB_INIT(bsb, ssh->buf[which], ssh->len[which]);
-
-        uint32_t sshLen = 0;
-        BSB_IMPORT_u32(bsb, sshLen);
-
-        if (sshLen < 2 || sshLen > MAX_SSH_BUFFER - 4) {
-            ssh->done = 1;
-            return 0;
+    // Actual messages, a segment can hold more than what fits in the buffer
+    while (remaining > 0) {
+        if (ssh->skip[which] > 0) {
+            const int skip = MIN((uint32_t)remaining, ssh->skip[which]);
+            ssh->skip[which] -= skip;
+            data += skip;
+            remaining -= skip;
+            continue;
         }
 
-        if (sshLen > BSB_REMAINING(bsb))
+        const int copy = MIN(remaining, (int)sizeof(ssh->buf[which]) - ssh->len[which]);
+        memcpy(ssh->buf[which] + ssh->len[which], data, copy);
+        ssh->len[which] += copy;
+        data += copy;
+        remaining -= copy;
+
+        if (!ssh_messages(session, ssh, remaining, which))
             return 0;
-
-        uint8_t    sshCode = 0;
-        BSB_IMPORT_skip(bsb, 1); // padding length
-        BSB_IMPORT_u08(bsb, sshCode);
-
-        // With gss-* both sides can send 31
-        if (sshCode == 33 && ssh->kex != SSH_KEX_GEX) {
-            // Isn't a reply in the other key exchanges
-            ssh->authState |= SSH_AUTH_DONE;
-        } else if (sshCode == 33 || (sshCode == 31 && ssh->kex != SSH_KEX_UNKNOWN)) {
-            // Only the server sends these, except for gss-*, when both do there is no telling who is who
-            if (ssh->authState & SSH_AUTH_SERVER && ssh->authServer != which)
-                ssh->authState |= SSH_AUTH_DONE;
-            ssh->authState |= SSH_AUTH_SERVER;
-            ssh->authServer = which;
-        }
-
-        if (sshCode == 20) {
-            // Each side sends one KEXINIT in the clear, a later one is a rekey that should be
-            // encrypted, so only the first is used and repeats can't make us negotiate again
-            if ((ssh->kexinitSeen & (1 << which)) == 0) {
-                ssh->kexinitSeen |= 1 << which;
-                // Only this record's content, not everything buffered
-                ssh_parse_keyinit(session, BSB_WORK_PTR(bsb), sshLen - 2, which);
-                ssh_negotiate(session, ssh, BSB_WORK_PTR(bsb), sshLen - 2, which);
-            }
-        } else if (sshCode == 21) {
-            // NEWKEYS, everything after it from this side is encrypted
-            ssh->newKeys |= 1 << which;
-            if (ssh->newKeys == 3)
-                arkime_session_add_encrypted(session, "ssh");
-            if (ssh->len[which] > (int)(4 + sshLen))
-                ssh_auth(session, ssh, ssh->len[which] - 4 - sshLen, which);
-            ssh->len[which] = 0;
-            return 0;
-        } else if (sshCode == 33 || (sshCode == 31 && ssh->kex == SSH_KEX_OTHER)) {
-            // The reply starts with the server host key, it is 33 for group exchange and 31 for the rest
-            uint32_t keyLen = 0;
-            BSB_IMPORT_u32(bsb, keyLen);
-
-            if (!BSB_IS_ERROR(bsb) && sshLen >= 2 + 4 && keyLen <= sshLen - 2 - 4) {
-                char *str = g_base64_encode(BSB_WORK_PTR(bsb), keyLen);
-                if (!arkime_field_string_add(keyField, session, str, -1, FALSE)) {
-                    g_free(str);
-                }
-            }
-        }
-        ssh->len[which] -= 4 + sshLen;
-        memmove(ssh->buf[which], ssh->buf[which] + sshLen + 4, ssh->len[which]);
     }
     return 0;
 }

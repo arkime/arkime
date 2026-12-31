@@ -19,6 +19,7 @@ extern ArkimeConfig_t        config;
 #include <sys/inotify.h>
 LOCAL int         monitorFd;
 LOCAL GHashTable *wdHashTable;
+LOCAL ARKIME_LOCK_DEFINE(wdHashTable); // used by the main thread and the scheme thread
 
 typedef struct {
     char                 *dirname;
@@ -38,42 +39,41 @@ LOCAL void scheme_watch_free(gpointer data)
 
 LOCAL void scheme_file_monitor_do(struct inotify_event *event)
 {
-    SchemeWatch_t *sw = g_hash_table_lookup(wdHashTable, (void *)(long)event->wd);
-    if (!sw)
+    ARKIME_LOCK(wdHashTable);
+    const SchemeWatch_t *sw = g_hash_table_lookup(wdHashTable, (void *)(long)event->wd);
+    if (!sw) {
+        ARKIME_UNLOCK(wdHashTable);
         return;
+    }
 
     // The watch is gone (directory deleted/unmounted, or explicitly removed).
     // Drop our tracking entry now instead of waiting for the kernel to maybe
     // reuse this wd number for an unrelated watch later.
     if (event->mask & IN_IGNORED) {
         g_hash_table_remove(wdHashTable, (void *)(long)event->wd);
+        ARKIME_UNLOCK(wdHashTable);
         return;
     }
 
+    // The other thread can replace and free sw once unlocked, so copy what is needed
     gchar *fullfilename = g_build_filename(sw->dirname, event->name, NULL);
+    const ArkimeSchemeFlags flags = sw->flags;
+    ArkimeSchemeAction_t *actions = sw->actions;
+    arkime_reader_scheme_actions_ref(actions);
+    ARKIME_UNLOCK(wdHashTable);
 
-    if ((sw->flags & ARKIME_SCHEME_FLAG_RECURSIVE) &&
+    if ((flags & ARKIME_SCHEME_FLAG_RECURSIVE) &&
         (event->mask & IN_CREATE) &&
-        arkime_readers_is_dir(fullfilename, SCHEME_FOLLOW(sw->flags))) {
+        arkime_readers_is_dir(fullfilename, SCHEME_FOLLOW(flags))) {
 
-        scheme_file_monitor_dir(fullfilename, sw->flags, sw->actions);
-        g_free(fullfilename);
-        return;
+        scheme_file_monitor_dir(fullfilename, flags, actions);
+    } else if ((event->mask & IN_CLOSE_WRITE) && g_regex_match(config.offlineRegex, fullfilename, 0, NULL)) {
+        if (config.debug)
+            LOG("Monitor enqueuing %s", fullfilename);
+        arkime_reader_scheme_load(fullfilename, (flags & (ArkimeSchemeFlags)(~ARKIME_SCHEME_FLAG_DIRHINT)) | ARKIME_SCHEME_FLAG_INDIR, actions);
     }
 
-    if ((event->mask & IN_CLOSE_WRITE) == 0) {
-        g_free(fullfilename);
-        return;
-    }
-
-    if (!g_regex_match(config.offlineRegex, fullfilename, 0, NULL)) {
-        g_free(fullfilename);
-        return;
-    }
-
-    if (config.debug)
-        LOG("Monitor enqueuing %s", fullfilename);
-    arkime_reader_scheme_load(fullfilename, (sw->flags & (ArkimeSchemeFlags)(~ARKIME_SCHEME_FLAG_DIRHINT)) | ARKIME_SCHEME_FLAG_INDIR, sw->actions);
+    arkime_reader_scheme_actions_deref(actions);
     g_free(fullfilename);
 }
 /******************************************************************************/
@@ -129,7 +129,9 @@ LOCAL void scheme_file_monitor_dir(const char *dirname, ArkimeSchemeFlags flags,
         sw->flags = flags;
         sw->actions = actions;
         arkime_reader_scheme_actions_ref(actions);
+        ARKIME_LOCK(wdHashTable);
         g_hash_table_insert(wdHashTable, (void *)(long)rc, sw);
+        ARKIME_UNLOCK(wdHashTable);
     }
 
     if ((flags & ARKIME_SCHEME_FLAG_RECURSIVE) == 0)

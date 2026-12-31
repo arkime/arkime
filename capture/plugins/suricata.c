@@ -17,6 +17,8 @@
 /******************************************************************************/
 
 extern ArkimeConfig_t        config;
+extern ArkimeProtocol_t      mProtocols[ARKIME_MPROTOCOL_MAX];
+extern int                   mProtocolCnt;
 
 LOCAL GRegex     *slashslashRegex;
 
@@ -25,6 +27,7 @@ struct suricataitem_t {
     SuricataItem_t *items_next;
     uint8_t         sessionId[ARKIME_SESSIONID_LEN];
     time_t          timestamp;
+    time_t          added;       // monotonic time it was read
     char           *flow_id;
     char           *action;
     uint32_t        gid;
@@ -77,6 +80,7 @@ LOCAL int                    ndpiBreedField;
 LOCAL int                    ndpiRiskField;
 
 LOCAL int                    suricataExpireSeconds;
+LOCAL uint32_t               suricataMaxAlerts;
 LOCAL gboolean               suricataDetections;
 LOCAL GHashTable            *detectionRules;    // "gid:sid" -> detection rule + 1
 LOCAL ARKIME_LOCK_DEFINE(detectionRules);
@@ -101,6 +105,11 @@ LOCAL int suricata_alerts_add(SuricataItem_t *item)
 
     item->hash = arkime_session_hash(item->sessionId);
     int h = item->hash % alerts.num;
+
+    struct timespec currentTime;
+    clock_gettime(CLOCK_MONOTONIC_COARSE, &currentTime);
+    item->added = currentTime.tv_sec;
+
     ARKIME_LOCK(alerts.lock);
 
     // Dup is same hash, signature_id, timestamp, mProtocol, and sessionId
@@ -129,6 +138,13 @@ LOCAL int suricata_alerts_add(SuricataItem_t *item)
             return 1;
         }
     }
+
+    if (alerts.cnt >= suricataMaxAlerts) {
+        ARKIME_UNLOCK(alerts.lock);
+        LOG_RATE(60, "WARNING - Dropping suricata alerts, already have suricataMaxAlerts (%u) from the last suricataExpireMinutes", suricataMaxAlerts);
+        return 0;
+    }
+
     item->items_next = alerts.items[h];
     alerts.items[h] = item;
     alerts.cnt++;
@@ -136,29 +152,44 @@ LOCAL int suricata_alerts_add(SuricataItem_t *item)
     return 1;
 }
 /******************************************************************************/
-LOCAL void suricata_alerts_del(SuricataItem_t *item)
+// Called every second, each call checks some of the buckets so all are checked every minute
+LOCAL void suricata_alerts_expire()
 {
-    SuricataItem_t *check, *parent = NULL;
+    static int h = 0;
 
-    int h = item->hash % alerts.num;
+    // A session can wait this long to be saved, and needs its alerts then
+    int saveTimeout = 0;
+    for (int m = ARKIME_MPROTOCOL_MIN; m < mProtocolCnt; m++)
+        saveTimeout = MAX(saveTimeout, mProtocols[m].saveTimeout);
+
+    struct timespec currentTime;
+    clock_gettime(CLOCK_MONOTONIC_COARSE, &currentTime);
+    const time_t oldest = currentTime.tv_sec - suricataExpireSeconds - saveTimeout - 60;
+
+    // The save callback reads items without the lock, so free them later. All of them are
+    // one entry since there is only room for so many.
+    GPtrArray *expired = NULL;
 
     ARKIME_LOCK(alerts.lock);
-
-    for (check = alerts.items[h]; check; parent = check, check = check->items_next) {
-        if (check != item) {
-            continue;
+    for (int i = 0; i < alerts.num / 60 + 1; i++) {
+        SuricataItem_t **prev = &alerts.items[h];
+        while (*prev) {
+            SuricataItem_t *item = *prev;
+            if (item->added >= oldest) {
+                prev = &item->items_next;
+                continue;
+            }
+            *prev = item->items_next;
+            if (!expired)
+                expired = g_ptr_array_new_with_free_func((GDestroyNotify)suricata_item_free);
+            g_ptr_array_add(expired, item);
+            alerts.cnt--;
         }
-        if (parent) {
-            parent->items_next = check->items_next;
-        } else {
-            alerts.items[h] = check->items_next;
-        }
-
-        arkime_free_later(check, (GDestroyNotify)suricata_item_free);
-        alerts.cnt--;
-        break;
+        h = (h + 1) % alerts.num;
     }
     ARKIME_UNLOCK(alerts.lock);
+
+    arkime_free_later(expired, (GDestroyNotify)g_ptr_array_unref);
 }
 /******************************************************************************/
 /*
@@ -221,12 +252,8 @@ LOCAL void suricata_plugin_save(ArkimeSession_t *session, int UNUSED(final))
     SuricataItem_t *item;
     int h = session->ses_hash % alerts.num;
 
+    // suricata_alerts_expire removes old items, the packet times here can't be trusted to
     for (item = alerts.items[h]; item; item = item->items_next) {
-        if (item->timestamp < session->firstPacket.tv_sec - suricataExpireSeconds) {
-            suricata_alerts_del(item);
-            continue;
-        }
-
         if (item->hash != session->ses_hash ||
             item->mProtocol != session->mProtocol ||
             session->firstPacket.tv_sec - 30 > item->timestamp ||
@@ -635,6 +662,8 @@ LOCAL gboolean suricata_timer(gpointer UNUSED(user_data))
     static int printedError;
     struct stat sb;
 
+    suricata_alerts_expire();
+
     int rc = stat(suricataAlertFile, &sb);
 
     if (rc < 0) {
@@ -685,6 +714,7 @@ void arkime_plugin_init()
 
     suricataAlertFile     = arkime_config_str(NULL, "suricataAlertFile", NULL);
     suricataExpireSeconds = arkime_config_int(NULL, "suricataExpireMinutes", 60, 10, 0xffffff) * 60;
+    suricataMaxAlerts     = arkime_config_int(NULL, "suricataMaxAlerts", 1000000, 1000, 0x7fffffff);
     suricataDetections    = arkime_config_boolean(NULL, "suricataDetections", TRUE);
     detectionRules        = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
 

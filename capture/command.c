@@ -281,21 +281,25 @@ typedef struct {
 LOCAL gboolean arkime_command_notify_idle_cb(gpointer data)
 {
     FileNotification_t *fn = (FileNotification_t *)data;
-    char msg[2048];
+    char *msg;
     GError *error = NULL;
 
+    // The client reads a record a line
+    char *filename = arkime_escape_control(fn->filename);
     if (fn->isError) {
-        snprintf(msg, sizeof(msg), "file-error filename=%s\n", fn->filename);
+        msg = g_strdup_printf("file-error filename=%s\n", filename);
     } else {
-        snprintf(msg, sizeof(msg), "file-done filename=%s packets=%" PRIu64 " bytes=%" PRIu64 "\n",
-                 fn->filename, fn->packets, fn->bytes);
+        msg = g_strdup_printf("file-done filename=%s packets=%" PRIu64 " bytes=%" PRIu64 "\n",
+                              filename, fn->packets, fn->bytes);
     }
+    g_free(filename);
 
     if (g_socket_send(fn->client->socket, msg, strlen(msg), NULL, &error) < 0) {
         if (config.debug)
             LOG("DEBUG - Notification send failed (client disconnected?): %s", arkime_gerror_message(error));
         g_clear_error(&error);
     }
+    g_free(msg);
 
     arkime_command_client_decref(fn->client);
     g_free(fn->filename);

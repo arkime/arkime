@@ -49,12 +49,19 @@ sub queueShared {
 }
 
 # Run capture now with one rule
+# The lines of a log message after its first start with a tab
+sub stripTabs {
+    my ($out) = @_;
+    $out =~ s/^\t//mg;
+    return $out;
+}
+
 sub captureRule {
     my ($when, $expression) = @_;
     open(my $fh, '>', "$dir/now.yaml") or die "can't write $dir/now.yaml";
     print $fh "version: 1\nrules:\n" . ruleYaml("t", $when, $expression);
     close($fh);
-    return `@{[captureCmd("$dir/now.yaml", undef, 1)]}`;
+    return stripTabs(scalar(`@{[captureCmd("$dir/now.yaml", undef, 1)]}`));
 }
 
 sub ruleResult {
@@ -115,7 +122,7 @@ sub runQueued {
         open(my $fh, '<', "$dir/$i.out") or die "can't read $dir/$i.out";
         my $out = do { local $/; <$fh> };
         close($fh);
-        $runs[$i][3]->($out);
+        $runs[$i][3]->(stripTabs($out));
     }
     @runs = ();
 }
