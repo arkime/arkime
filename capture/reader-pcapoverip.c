@@ -225,7 +225,7 @@ LOCAL gboolean pcapoverip_client_read_cb(gint UNUSED(fd), GIOCondition cond, gpo
         packet->pkt           = (u_char *)poic->data + pos + 16;
         packet->readerPos     = poic->interface;
 
-        if (config.bpf && !bpf_filter(bpfp.bf_insns, packet->pkt, packet->pktlen, packet->pktlen)) {
+        if (config.bpf && !pcap_offline_filter(&bpfp, &(struct pcap_pkthdr){.caplen = packet->pktlen, .len = packet->pktlen}, packet->pkt)) {
             arkime_packet_free(packet);
         } else {
             arkime_packet_batch(&batch, packet);
