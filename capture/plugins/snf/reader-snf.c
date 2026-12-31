@@ -94,7 +94,7 @@ LOCAL void *reader_snf_thread(gpointer posv)
             break;
         }
 
-        if (useBpf && bpf_filter(bpf.bf_insns, (u_char *)req.pkt_addr, req.length, req.length) == 0)
+        if (useBpf && pcap_offline_filter(&bpf, &(struct pcap_pkthdr){.caplen = req.length, .len = req.length}, (u_char *)req.pkt_addr) == 0)
             continue;
 
         // pktlen is 16 bits, usually LRO is still enabled
