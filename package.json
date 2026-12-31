@@ -174,10 +174,10 @@
     }
   },
   "allowScripts": {
-    "lmdb@3.5.11": true,
+    "lmdb@3.5.12": true,
     "re2@1.27.2": true,
     "msgpackr-extract@3.0.3": true,
-    "better-sqlite3@13.0.3": true,
+    "better-sqlite3@13.2.0": true,
     "@parcel/watcher@2.5.6": true,
     "arkime-iptrie": true,
     "json-editor-vue": false,

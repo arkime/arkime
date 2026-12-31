@@ -6,6 +6,6 @@
   "license": "Apache-2.0",
   "main": "mongodb.js",
   "dependencies": {
-    "mongodb": "7.7.0"
+    "mongodb": "7.10.1"
   }
 }
