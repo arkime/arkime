@@ -2,7 +2,7 @@
 # Runs capture in --tests mode, detections-loaded.t checks the ones in the db.
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 194;
+use Test::More tests => 204;
 use Test::Differences;
 use JSON;
 use File::Temp qw(tempdir);
@@ -485,7 +485,7 @@ eq_or_diff([map { $_->{body}->{http}->{md5} } @{$out->{sessions3}}], [([md5_hex(
 
 # The bytes of http bodies: whole, split, chunked, compressed, not really compressed, empty, cut off and http/2
 SKIP: {
-    skip "lua plugin isn't built", 3 if (! -f "../capture/plugins/lua.so");
+    skip "lua plugin isn't built", 4 if (! -f "../capture/plugins/lua.so");
 
     # A POST and its response, both with the same body, in packets of up to 100 bytes
     my $post = sub {
@@ -528,7 +528,7 @@ end)
 LUA
     close($lua);
     my $run = sub {
-        my $out = runCapture("test", "-o packetThreads=1 -o plugins=lua.so -o rulesFiles= -o detectionsDir= -o luaFiles=$dir/body.lua $_[0]", "$dir/body.pcap");
+        my $out = runCapture("test", "-o packetThreads=1 -o plugins=lua.so -o rulesFiles= -o detectionsDir= -o luaFiles=$dir/body.lua $_[0]", $_[1] // "$dir/body.pcap");
         my %bodies;
         push @{$bodies{$_->{body}->{source}->{port}}}, $_->{body}->{arkime}->{evidence} foreach (@{$out->{detections}});
         return \%bodies;
@@ -540,7 +540,60 @@ LUA
     eq_or_diff([sort keys %$bodies], [sort keys %expected], "body events: a done event for each whole body");
     eq_or_diff($bodies, \%expected, "body events: the pieces are in order and decompressed");
     eq_or_diff($run->("-o httpDecompressBodies=true"), \%expected, "body events: the same with httpDecompressBodies");
+
+    # Only HEADERS and DATA have END_STREAM, the same bit in a WINDOW_UPDATE, an unknown frame or a CONTINUATION means nothing
+    my $h2Post = sub {
+        my ($extra, $split) = @_;
+        my $post = h2Headers(":method", "POST", ":scheme", "http", ":path", "/up", ":authority", "body.example");
+        my @headers = $split ? (h2Frame(1, 0, substr($post, 0, 20)) . h2Frame(9, 5, substr($post, 20))) : (h2Frame(1, 4, $post));
+        return [[1, "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n" . h2Frame(4, 0, "")], [0, h2Frame(4, 0, "")],
+                (map { [1, $_] } (@headers, $extra, h2Frame(0, 1, $body))), (map { [0, $_] } (h2Frame(1, 4, h2Headers(":status", "200")), $extra, h2Frame(0, 1, $body)))];
+    };
+    writeTcpPcap("$dir/h2flag.pcap", $h2Post->(h2Frame(8, 1, "\0\0\1\0")), $h2Post->(h2Frame(0x42, 1, "grease")), $h2Post->(h2Frame(2, 1, "\0\0\0\0\1")), $h2Post->("", 1));
+    eq_or_diff($run->("", "$dir/h2flag.pcap"), {map { ($_ => [$both]) } (50301 .. 50304)}, "http2: the END_STREAM bit in other frames doesn't end a body");
 }
+
+# Responses that never have a body, whatever length they say, don't take the ones after them
+sub httpFlow {
+    return [map { [$_ =~ /^HTTP/ ? 0 : 1, $_] } @_];
+}
+my $httpGet = sub { return "$_[0] $_[1] HTTP/1.1\r\nHost: h.example\r\n\r\n"; };
+my $notFound = "HTTP/1.1 404 Not Found\r\nContent-Length: 6\r\n\r\nabcdef";
+writeTcpPcap("$dir/nobody.pcap",
+             httpFlow($httpGet->("HEAD", "/a"), "HTTP/1.1 200 OK\r\nContent-Length: 6000\r\n\r\n", $httpGet->("GET", "/b"), $notFound),
+             httpFlow($httpGet->("HEAD", "/a"), "HTTP/1.1 200 OK\r\n\r\n", $httpGet->("GET", "/b"), $notFound),
+             httpFlow($httpGet->("HEAD", "/a"), "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n", $httpGet->("GET", "/b"), $notFound),
+             httpFlow($httpGet->("GET", "/a"), "HTTP/1.1 304 Not Modified\r\nContent-Length: 6000\r\n\r\n", $httpGet->("GET", "/b"), $notFound),
+             httpFlow($httpGet->("GET", "/a"), "HTTP/1.1 204 No Content\r\nContent-Length: 6000\r\n\r\n", $httpGet->("GET", "/b"), $notFound),
+             httpFlow($httpGet->("GET", "/a") . $httpGet->("HEAD", "/b") . $httpGet->("GET", "/c"), "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nxyz",
+                      "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 206 OK\r\nContent-Length: 6000\r\n\r\n$notFound"));
+$out = runCapture("test", "-o rulesFiles= -o detectionsDir=", "$dir/nobody.pcap");
+my @http = map { $_->{body} } sort { $a->{body}->{source}->{port} <=> $b->{body}->{source}->{port} } @{$out->{sessions3}};
+eq_or_diff([map { join(" ", sort @{$_->{http}->{statuscode}}) } @http], ["200 404", "200 404", "200 404", "304 404", "204 404", "100 200 206 404"], "http: responses after one to a HEAD, a 304 or a 204");
+eq_or_diff([map { [sort @{$_->{http}->{md5}}] } @http], [([md5_hex("abcdef")]) x 5, [sort(md5_hex("abcdef"), md5_hex("xyz"))]], "http: only the real bodies are hashed");
+eq_or_diff([grep { exists $_->{tags} } @http], [], "http: none of them are a parse error");
+
+# A response is done while the next request is partly read: in a header name, a url and a cookie
+my $okay = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n";
+my $first = $httpGet->("GET", "/first");
+my $third = "GET /third HTTP/1.1\r\nHost: h.example\r\nUser-Agent: realua\r\nCookie: one=1; two=2\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n";
+writeTcpPcap("$dir/interleave.pcap", map { my $at = index($third, $_); httpFlow($first . substr($third, 0, $at), $okay, substr($third, $at), $okay) } ("GET", "hird", "example", "-Agent", "ua\r", "two", "nB3"));
+$out = runCapture("test", "-o rulesFiles= -o detectionsDir=", "$dir/interleave.pcap");
+@http = map { $_->{body} } sort { $a->{body}->{source}->{port} <=> $b->{body}->{source}->{port} } @{$out->{sessions3}};
+eq_or_diff([map { $_->{http} } @http], [($http[0]->{http}) x 7], "http: a response in the middle of the next request changes nothing");
+eq_or_diff([[sort @{$http[0]->{http}->{uri}}], $http[0]->{http}->{useragent}, [sort @{$http[0]->{http}->{cookieKey}}], $http[0]->{http}->{user}],
+           [["h.example/first", "h.example/third"], ["realua"], ["one", "two"], ["bob"]], "http: the values of the next request are whole");
+
+# More than one Host, only the first counts, and one in the trailers isn't the next request's
+my $hosts = sub { return "GET /dup HTTP/1.1\r\n" . join("", map { "Host: $_\r\n" } @_) . "X-This-Is-A-Very-Long-Header-Name-For-Testing-Purposes: v\r\n\r\n"; };
+writeTcpPcap("$dir/hosts.pcap", httpFlow($hosts->("evil.example", "good.example"), $okay), httpFlow($hosts->("", "evil.example"), $okay), httpFlow($hosts->("one.example"), $okay, $hosts->("two.example"), $okay),
+             httpFlow("POST /dup HTTP/1.1\r\nHost: one.example\r\nTransfer-Encoding: chunked\r\n\r\n1\r\na\r\n0\r\nHost: trailer.example\r\n\r\n", $okay, $hosts->("two.example"), $okay));
+$out = runCapture("test", "-o rulesFiles= -o detectionsDir=", "$dir/hosts.pcap");
+@http = map { $_->{body} } sort { $a->{body}->{source}->{port} <=> $b->{body}->{source}->{port} } @{$out->{sessions3}};
+eq_or_diff([map { [sort @{$_->{http}->{uri}}] } @http], [["evil.example/dup"], ["evil.example/dup"], ["one.example/dup", "two.example/dup"], ["one.example/dup", "two.example/dup"]], "http: the url has the first Host");
+eq_or_diff([map { $_->{tags} // [] } @http], [["http:multiple-hosts"], [], [], []], "http: more than one Host is tagged");
+is($http[3]->{http}->{hostCnt}, 3, "http: the last trailer and the next request's first header are apart");
+ok((grep { $_ eq "x-this-is-a-very-long-header-name-for-testing-purposes" } @{$http[0]->{http}->{requestHeader}}), "http: a header name longer than 39 characters");
 
 # except leaves out the sessions its expression matches
 sub exceptIds {

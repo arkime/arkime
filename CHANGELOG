@@ -109,6 +109,11 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4673 Fix a session sometimes not being saved when capture exits, such as the last one when reading a pcap
   - #4679 Lua, Python and C detections and plugins get the bytes of http bodies, decompressed, with the new http.request.body and http.response.body events
   - #4679 Fix HTTP/2 parsing stopping for the rest of a session after a packet with more than 20,000 bytes, which network cards make by merging packets, and wrong http.md5 and http.sha256 when a frame's padding is split between packets
+  - #4684 Fix the HTTP response after one to a HEAD request, or after a 304 or 204 with a Content-Length, being read as a body, which lost its status code, headers, hashes and events
+  - #4684 Fix the url, user agent, cookie or other headers of a pipelined HTTP request being lost or cut when a response comes in the middle of it, and the first header after a chunked body's trailers being lost
+  - #4684 An HTTP request with more than one Host header uses the first one in http.uri and the http.request event instead of all of them joined together, and gets the http:multiple-hosts tag
+  - #4684 HTTP/1 header names longer than 39 characters aren't cut in fields, rules and events, up to 256
+  - #4684 Fix HTTP/2 frames that aren't HEADERS or DATA being able to end a stream, which hid its body from http.md5 and the http body events
   - #4680 arkime.h bans bpf_filter, custom parsers/plugins that call it must use pcap_offline_filter instead
 ## Viewer
   - #4609 A pcapng export waits for a slow client like a pcap export does, instead of reading the next sessions into memory

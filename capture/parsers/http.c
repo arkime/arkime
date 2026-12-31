@@ -22,6 +22,9 @@
     } \
 } while (0)
 
+// Longer header names are cut
+#define HTTP_HEADER_NAME_MAX 256
+
 // Only track DELETE, GET, HEAD, POST, PUT, CONNECT, OPTIONS
 #define HTTP_MAX_METHOD 6
 
@@ -66,8 +69,8 @@ typedef struct {
     GString         *urlString;
     GString         *hostString;
     GString         *cookieString;
-    GString         *authString;
-    GString         *proxyAuthString;
+    GString         *authString[2];
+    GString         *proxyAuthString[2];
     GString         *statusMsgString[2]; // The reason phrase of the response each side is parsing
 
     GString         *valueString[2];
@@ -76,7 +79,7 @@ typedef struct {
     HTTPDecode_t    *decode[2];
     char            *filename[2];     // The first file name of the message, for the done events
 
-    char             header[2][40];
+    GString         *header[2];       // The name of the header each side is parsing
     short            pos[2];
     http_parser      parsers[2];
     uint16_t         methodCounts[HTTP_MAX_METHOD + 1];
@@ -107,8 +110,10 @@ typedef struct {
     uint16_t         evDisposition: 2; // Sides whose current header is a content-disposition
     uint16_t         clientRequest: 1; // The client side sent a request
     uint16_t         requestSides: 2;  // The sides that sent a request
+    uint16_t         repeatHost: 1;    // The current header is another Host of the same request
     uint32_t         reqSeen[2];      // Requests of each side
     uint32_t         resSeen[2];      // Final responses of each side
+    uint64_t         headReqs[2];     // Which of the last 64 requests of each side were a HEAD, the lowest bit is the newest
     uint32_t         ntlmReq;         // The request with the NTLM answer
     uint64_t         decodeTotals[2]; // Compressed body bytes in and out for all of the connection, or SCTP stream
     uint16_t         ntlmChallenge: 2; // Sides that sent an NTLM challenge
@@ -828,10 +833,10 @@ LOCAL void http_event_header_done(ArkimeSession_t *session, HTTPInfo_t *http, in
         return;
 
     const GString *value = http->evValue[http->which];
-    const char    *header = http->header[http->which];
+    const GString *header = http->header[http->which];
 
     if (http->evWant & bit)
-        http_event_header(session, headerEvents[isRes], header, strlen(header), value->str, value->len, -1);
+        http_event_header(session, headerEvents[isRes], header->str, header->len, value->str, value->len, -1);
 
     if (http->evContentType & bit)
         http_multipart_start(&http->multipart[http->which], value->str, value->len,
@@ -1128,6 +1133,18 @@ LOCAL int arkime_http_parse_authorization(ArkimeSession_t *session, char *str, g
     return 0;
 }
 /******************************************************************************/
+LOCAL void http_add_value(ArkimeSession_t *session, HTTPInfo_t *http)
+{
+    int                     pos  = http->pos[http->which];
+    const char             *s    = http->valueString[http->which]->str;
+    int                     l    = http->valueString[http->which]->len;
+
+    http_common_add_header_value(session, pos, s, l);
+
+    g_string_truncate(http->valueString[http->which], 0);
+    http->pos[http->which] = 0;
+}
+/******************************************************************************/
 LOCAL int arkime_hp_cb_on_message_complete(http_parser *parser)
 {
     HTTPInfo_t            *http = parser->data;
@@ -1142,6 +1159,15 @@ LOCAL int arkime_hp_cb_on_message_complete(http_parser *parser)
 
     // Only an error inside a message is tagged, not junk after a whole one
     http->inHeader &= ~(1 << http->which);
+
+    // The last trailer is done too, and isn't part of the next message's first header
+    if (http->inValue & (1 << http->which)) {
+        http->inValue &= ~(1 << http->which);
+        http_event_header_done(session, http, parser->status_code != 0);
+        g_string_truncate(http->header[http->which], 0);
+        if (http->pos[http->which])
+            http_add_value(session, http);
+    }
 
     HTTPBody_t body = {.filename = http->filename[http->which]};
 
@@ -1161,21 +1187,15 @@ LOCAL int arkime_hp_cb_on_message_complete(http_parser *parser)
     arkime_field_int_add(http->which == http->urlWhich ? reqBodyLenField : resBodyLenField, session, http->bodyLen[http->which]);
     http->bodyLen[http->which] = 0;
 
+    // A Host in the trailers isn't the next request's
+    if (!isRes && http->hostString) {
+        g_string_free(http->hostString, TRUE);
+        http->hostString = NULL;
+    }
+
     return 0;
 }
 
-/******************************************************************************/
-LOCAL void http_add_value(ArkimeSession_t *session, HTTPInfo_t *http)
-{
-    int                     pos  = http->pos[http->which];
-    const char             *s    = http->valueString[http->which]->str;
-    int                     l    = http->valueString[http->which]->len;
-
-    http_common_add_header_value(session, pos, s, l);
-
-    g_string_truncate(http->valueString[http->which], 0);
-    http->pos[http->which] = 0;
-}
 /******************************************************************************/
 LOCAL int arkime_hp_cb_on_header_field(http_parser *parser, const char *at, size_t length)
 {
@@ -1191,7 +1211,7 @@ LOCAL int arkime_hp_cb_on_header_field(http_parser *parser, const char *at, size
 
         http_event_header_done(session, http, parser->status_code != 0);
 
-        http->header[http->which][0] = 0;
+        g_string_truncate(http->header[http->which], 0);
 
         if (http->pos[http->which]) {
             http_add_value(session, http);
@@ -1205,13 +1225,11 @@ LOCAL int arkime_hp_cb_on_header_field(http_parser *parser, const char *at, size
         }
     }
 
-    int len = strlen(http->header[http->which]);
-    size_t remaining = sizeof(http->header[http->which]) - len;
-    if (remaining > 1) {
-        int copy = MIN(length, remaining - 1);
-        memcpy(http->header[http->which] + len, at, copy);
-        http->header[http->which][len + copy] = 0;
-    }
+    if (!http->header[http->which])
+        http->header[http->which] = g_string_sized_new(32);
+    GString *header = http->header[http->which];
+    if (header->len < HTTP_HEADER_NAME_MAX)
+        g_string_append_len(header, at, MIN(length, HTTP_HEADER_NAME_MAX - header->len));
 
     return 0;
 }
@@ -1222,6 +1240,7 @@ LOCAL int arkime_hp_cb_on_header_value(http_parser *parser, const char *at, size
     HTTPInfo_t            *http = parser->data;
     ArkimeSession_t       *session = http->session;
     ArkimeString_t        *hstring;
+    const char            *header = http->header[http->which]->str;
 
 #ifdef HTTPDEBUG
     LOG("HTTPDEBUG: which: %d value: %.*s", http->which, (int)length, at);
@@ -1230,8 +1249,7 @@ LOCAL int arkime_hp_cb_on_header_value(http_parser *parser, const char *at, size
     if ((http->inValue & (1 << http->which)) == 0) {
         http->inValue |= (1 << http->which);
 
-        const char *header = http->header[http->which];
-        const int headerLen = strlen(header);
+        const int headerLen = http->header[http->which]->len;
         arkime_plugins_cb_hp_ohfr(session, parser, header, headerLen);
         char *lower = g_ascii_strdown(header, headerLen);
         arkime_plugins_cb_hp_ohf(session, parser, lower, headerLen);
@@ -1260,6 +1278,12 @@ LOCAL int arkime_hp_cb_on_header_value(http_parser *parser, const char *at, size
             if (strcmp(lower, "upgrade") == 0 && length >= 3 && memcmp(at, "h2c", 3) == 0 && http->http2Upgrade == 0) {
                 http->http2Upgrade = 1;
             }
+        }
+        // Only the first Host counts, joined they would be a name that wasn't sent
+        if (http->which == http->urlWhich && strcmp(lower, "host") == 0) {
+            http->repeatHost = http->hostString && http->hostString->len > 0;
+            if (http->repeatHost)
+                arkime_session_add_tag(session, "http:multiple-hosts");
         }
         if (strcmp(lower, "upgrade") == 0 && length >= 9 && strncasecmp((const char *)at, "websocket", 9) == 0) {
             http->websocketUpgrade = 1;
@@ -1294,38 +1318,38 @@ LOCAL int arkime_hp_cb_on_header_value(http_parser *parser, const char *at, size
 
     // Request side
     if (http->which == http->urlWhich) {
-        if (strcasecmp("host", http->header[http->which]) == 0) {
+        if (strcasecmp("host", header) == 0) {
             if (!http->hostString)
                 http->hostString = g_string_new_len(at, length);
-            else
+            else if (!http->repeatHost)
                 HTTP_GSTR_APPEND(http->hostString, at, length);
-        } else if (strcasecmp("cookie", http->header[http->which]) == 0) {
+        } else if (strcasecmp("cookie", header) == 0) {
             if (!http->cookieString)
                 http->cookieString = g_string_new_len(at, length);
             else
                 HTTP_GSTR_APPEND(http->cookieString, at, length);
-        } else if (strcasecmp("authorization", http->header[http->which]) == 0) {
-            if (!http->authString)
-                http->authString = g_string_new_len(at, length);
+        } else if (strcasecmp("authorization", header) == 0) {
+            if (!http->authString[http->which])
+                http->authString[http->which] = g_string_new_len(at, length);
             else
-                HTTP_GSTR_APPEND(http->authString, at, length);
-        } else if (strcasecmp("proxy-authorization", http->header[http->which]) == 0) {
-            if (!http->proxyAuthString)
-                http->proxyAuthString = g_string_new_len(at, length);
+                HTTP_GSTR_APPEND(http->authString[http->which], at, length);
+        } else if (strcasecmp("proxy-authorization", header) == 0) {
+            if (!http->proxyAuthString[http->which])
+                http->proxyAuthString[http->which] = g_string_new_len(at, length);
             else
-                HTTP_GSTR_APPEND(http->proxyAuthString, at, length);
+                HTTP_GSTR_APPEND(http->proxyAuthString[http->which], at, length);
         }
     } else {
-        if (strcasecmp("www-authenticate", http->header[http->which]) == 0) {
-            if (!http->authString)
-                http->authString = g_string_new_len(at, length);
+        if (strcasecmp("www-authenticate", header) == 0) {
+            if (!http->authString[http->which])
+                http->authString[http->which] = g_string_new_len(at, length);
             else
-                HTTP_GSTR_APPEND(http->authString, at, length);
-        } else if (strcasecmp("proxy-authenticate", http->header[http->which]) == 0) {
-            if (!http->proxyAuthString)
-                http->proxyAuthString = g_string_new_len(at, length);
+                HTTP_GSTR_APPEND(http->authString[http->which], at, length);
+        } else if (strcasecmp("proxy-authenticate", header) == 0) {
+            if (!http->proxyAuthString[http->which])
+                http->proxyAuthString[http->which] = g_string_new_len(at, length);
             else
-                HTTP_GSTR_APPEND(http->proxyAuthString, at, length);
+                HTTP_GSTR_APPEND(http->proxyAuthString[http->which], at, length);
         }
     }
 
@@ -1398,9 +1422,14 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
     if (http->inValue & (1 << http->which))
         http_event_header_done(session, http, parser->status_code != 0);
 
-    http->header[0][0] = http->header[1][0] = 0;
+    if (http->header[http->which])
+        g_string_truncate(http->header[http->which], 0);
 
-    if (http->urlString) {
+    // The next request can be partly read already when a response is done, then what is kept of it isn't
+    // complete. With no request to answer it is from one that broke, there won't be more of it.
+    const gboolean answers = parser->status_code != 0 && http->resSeen[http->which] < http->reqSeen[!http->which];
+
+    if (http->urlString && !answers) {
         const char *ch = http->urlString->str;
         while (*ch) {
             if (*ch < 32) {
@@ -1411,15 +1440,25 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
         }
     }
 
-    if (http->cookieString && http->cookieString->str[0]) {
+    if (http->cookieString && http->cookieString->str[0] && !answers) {
         http_common_parse_cookie(session, http->cookieString->str, http->cookieString->len);
         g_string_truncate(http->cookieString, 0);
     }
 
-    if (parser->status_code == 0)
+    // These never have a body, whatever length they say. Reading one would lose the responses after it
+    if ((parser->status_code >= 100 && parser->status_code < 200) || parser->status_code == 204 || parser->status_code == 304)
+        skipBody = 1;
+
+    if (parser->status_code == 0) {
         http->reqSeen[http->which]++;
-    else if (parser->status_code >= 200 && http->resSeen[http->which] < http->reqSeen[!http->which])
+        http->headReqs[http->which] = http->headReqs[http->which] << 1 | (parser->method == HTTP_HEAD);
+    } else if (parser->status_code >= 200 && answers) {
+        // Nor does the response to a HEAD
+        const uint32_t back = http->reqSeen[!http->which] - http->resSeen[http->which] - 1;
+        if (back < 64 && (http->headReqs[!http->which] >> back) & 1)
+            skipBody = 1;
         http->resSeen[http->which]++;
+    }
 
     // Requests can be pipelined before the one with the answer
     if (parser->status_code >= 200 && http->ntlmAuth & (1 << !http->which) && http->resSeen[http->which] >= http->ntlmReq) {
@@ -1429,18 +1468,18 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
         http->ntlmAuth = 0;
     }
 
-    if (http->authString && http->authString->str[0]) {
-        http_ntlm(http, parser, arkime_http_parse_authorization(session, http->authString->str, parser->status_code != 0));
-        g_string_truncate(http->authString, 0);
+    if (http->authString[http->which] && http->authString[http->which]->str[0]) {
+        http_ntlm(http, parser, arkime_http_parse_authorization(session, http->authString[http->which]->str, parser->status_code != 0));
+        g_string_truncate(http->authString[http->which], 0);
     }
 
     /* Adding an additional check for proxy-authorization string*/
-    if (http->proxyAuthString && http->proxyAuthString->str[0]) {
-        http_ntlm(http, parser, arkime_http_parse_authorization(session, http->proxyAuthString->str, parser->status_code != 0));
-        g_string_truncate(http->proxyAuthString, 0);
+    if (http->proxyAuthString[http->which] && http->proxyAuthString[http->which]->str[0]) {
+        http_ntlm(http, parser, arkime_http_parse_authorization(session, http->proxyAuthString[http->which]->str, parser->status_code != 0));
+        g_string_truncate(http->proxyAuthString[http->which], 0);
     }
 
-    if (http->hostString) {
+    if (http->hostString && !answers) {
         g_string_ascii_down(http->hostString);
     }
 
@@ -1465,7 +1504,9 @@ LOCAL int arkime_hp_cb_on_headers_complete(http_parser *parser)
     }
 
     gboolean truncated = FALSE;
-    if (http->urlString && http->hostString) {
+    if (answers) {
+        // The url and host of the next request
+    } else if (http->urlString && http->hostString) {
         const char *colon = strchr(http->hostString->str, ':');
         if (colon) {
             arkime_field_string_add(hostField, session, http->hostString->str, colon - http->hostString->str, TRUE);
@@ -1730,11 +1771,13 @@ LOCAL void http_free(ArkimeSession_t UNUSED(*session), void *uw)
         g_string_free(http->hostString, TRUE);
     if (http->cookieString)
         g_string_free(http->cookieString, TRUE);
-    if (http->authString)
-        g_string_free(http->authString, TRUE);
-    if (http->proxyAuthString)
-        g_string_free(http->proxyAuthString, TRUE);
     for (int i = 0; i < 2; i++) {
+        if (http->header[i])
+            g_string_free(http->header[i], TRUE);
+        if (http->authString[i])
+            g_string_free(http->authString[i], TRUE);
+        if (http->proxyAuthString[i])
+            g_string_free(http->proxyAuthString[i], TRUE);
         if (http->statusMsgString[i])
             g_string_free(http->statusMsgString[i], TRUE);
     }

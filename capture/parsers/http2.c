@@ -638,6 +638,9 @@ LOCAL int http2_parse_frame(ArkimeSession_t *session, HTTP2Info_t *http2, int wh
         return 1;
     }
 
+    // Other frames don't have this flag, whatever they set is ignored
+    const gboolean isEnd = (flags & NGHTTP2_FLAG_END_STREAM) && (type == NGHTTP2_DATA || type == NGHTTP2_HEADERS);
+
     if (type == NGHTTP2_CONTINUATION) {
         type = http2->lastType[which];
     }
@@ -665,7 +668,7 @@ LOCAL int http2_parse_frame(ArkimeSession_t *session, HTTP2Info_t *http2, int wh
     }
     http2->lastType[which] = type;
 
-    if (flags & NGHTTP2_FLAG_END_STREAM) {
+    if (isEnd) {
         const int spos = type == NGHTTP2_HEADERS && !(flags & NGHTTP2_FLAG_END_HEADERS) ? http2_spos_get(http2, streamId, FALSE) : -1;
         if (spos != -1)
             http2->streams[spos].endAfterHeaders |= (1 << which);
