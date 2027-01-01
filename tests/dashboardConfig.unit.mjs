@@ -58,8 +58,8 @@ const {
   graphFromSpigraphQuery, spigraphQueryFromGraph, graphOnSpigraph, graphDrawnAsWidget, graphIsHierarchyFed, sameSpigraphGraph,
   migrateDashboard, DASHBOARD_VERSION
 } = await import('../viewer/vueapp/src/components/summary/dashboardConfig.js');
-const { viewModeLabelKey, fieldCountLimits, MAX_FIELDS, metricAggsFor, allowsCompare, isMoversMode, COMPARE_BASELINE_HOURS, hasLevels, boxMetric, boxRank, isFieldPair, isFlowMapMode, fieldUsableBy, allowsPercent, showsPercent } = await import('../viewer/vueapp/src/components/summary/widgets/viewModes.js');
-const { widgetFullPageLink, widgetFields, hierarchyFields, defaultWidgetTitle, pageExpression, combinedExpression, dashboardExpression, setSummaryExpressions, metricHistoKey, compareOffset, widgetThresholds, thresholdColor, summaryRequestWidget, circleColorFieldUsable, circleColorDbField, moversRows, sortMovers, nextSort, tableSort, withTableSort, compareItems, isNumericField, formatMetricValue, metricLabel, percentOfTotal, percentNumber, formatPercent } = await import('../viewer/vueapp/src/components/summary/widgets/widgetData.js');
+const { viewModeLabelKey, fieldCountLimits, MAX_FIELDS, metricAggsFor, needsPercentiles, mergesClusters, allowsCompare, isMoversMode, COMPARE_BASELINE_HOURS, hasLevels, boxMetric, boxRank, isFieldPair, isFlowMapMode, fieldUsableBy, allowsPercent, showsPercent } = await import('../viewer/vueapp/src/components/summary/widgets/viewModes.js');
+const { widgetFullPageLink, widgetFields, hierarchyFields, defaultWidgetTitle, pageExpression, combinedExpression, dashboardExpression, setSummaryExpressions, metricHistoKey, compareOffset, widgetThresholds, thresholdColor, summaryRequestWidget, circleColorFieldUsable, circleColorDbField, moversRows, sortMovers, nextSort, tableSort, withTableSort, compareItems, isNumericField, formatMetricValue, formatResult, clustersMerged, metricLabel, percentOfTotal, percentNumber, formatPercent } = await import('../viewer/vueapp/src/components/summary/widgets/widgetData.js');
 const { seriesMath, bucketSeconds, widgetSeriesMath, MOVING_AVG_BUCKETS } = await import('../viewer/vueapp/src/components/summary/widgets/seriesMath.js');
 const { findTreeRoot, buildConnectionTree, MAX_TREE_CHILDREN, MAX_TREE_NODES } = await import('../viewer/vueapp/src/components/summary/widgets/connectionTree.js');
 const { showsOwnLayout, defaultDashboardId, FALLBACK_DEFAULT_ID, splitEmptyDashboards, pageSearchParams } = await import('../viewer/vueapp/src/components/summary/systemDashboards.js');
@@ -1020,15 +1020,46 @@ describe('connection tree', () => {
 });
 
 describe('percentiles', () => {
-  test('each type offers the aggregations its endpoint has, none of the percentiles in a multi viewer', () => {
+  test('each type offers the aggregations its endpoint has', () => {
     assert.deepEqual(metricAggsFor('bar'), ['sum', 'avg', 'min', 'max', 'cardinality', 'p50', 'p90', 'p95', 'p99']);
     assert.deepEqual(metricAggsFor('timeline'), ['sum', 'p50', 'p90', 'p95', 'p99']);
-    assert.deepEqual(metricAggsFor('heatmap', true), ['sum']);
     assert.deepEqual(metricAggsFor('area'), ['sum']);
     assert.deepEqual(metricAggsFor('treemap'), ['sum']);
-    assert.ok(!metricAggsFor('table', true).includes('p95'));
     assert.deepEqual(metricAggsFor('boxplot'), ['sum', 'avg', 'min', 'max', 'p50', 'p90', 'p95', 'p99']);
-    assert.deepEqual(metricAggsFor('boxplot', true), ['sum', 'avg', 'min', 'max']);
+  });
+
+  test('a unique count of several clusters is at least that many', () => {
+    assert.equal(formatResult('ip.src', 50, 'cardinality'), '50');
+    clustersMerged.value = true;
+    try {
+      assert.equal(formatResult('ip.src', 50, 'cardinality'), '50+');
+      assert.equal(formatResult('ip.src', 0, 'cardinality'), '0');
+      assert.equal(formatResult('rtp.lost', 50, 'sum'), '50');
+      assert.equal(formatResult('sessions', 50, 'cardinality'), '50');
+      assert.equal(formatMetricValue('ip.src', 50, 'cardinality'), '50', 'a tick or a maximum');
+    } finally { clustersMerged.value = false; }
+  });
+
+  test('only a multi viewer without just one cluster picked merges clusters', () => {
+    const route = (cluster) => ({ query: { cluster } });
+    assert.ok(!mergesClusters(route('a,b')), 'not a multi viewer');
+    globalThis.MULTIVIEWER = true;
+    try {
+      for (const cluster of [undefined, '', 'none', 'a,b']) { assert.ok(mergesClusters(route(cluster)), cluster); }
+      assert.ok(!mergesClusters(route('a')));
+    } finally { delete globalThis.MULTIVIEWER; }
+  });
+
+  test('the widgets that can\'t merge clusters', () => {
+    const p95 = { metricType: 'bytes', metricAgg: 'p95' };
+    for (const viewMode of ['bar', 'pie', 'table', 'metric', 'gauge', 'timeline', 'heatmap']) { assert.ok(needsPercentiles({ viewMode, ...p95 }), viewMode); }
+    assert.ok(needsPercentiles({ viewMode: 'boxplot' }));
+    assert.ok(needsPercentiles({ viewMode: 'combo', metricAgg: 'p50', metrics: ['sessions', 'bytes'] }));
+    // these draw a sum or a count whatever aggregation was saved
+    for (const viewMode of ['area', 'treemap', 'waffle', 'connections']) { assert.ok(!needsPercentiles({ viewMode, ...p95 }), viewMode); }
+    assert.ok(!needsPercentiles({ viewMode: 'bar', metricType: 'sessions', metricAgg: 'p95' }));
+    for (const metricAgg of ['sum', 'avg', 'min', 'max', 'cardinality', undefined]) { assert.ok(!needsPercentiles({ viewMode: 'bar', metricType: 'bytes', metricAgg }), metricAgg); }
+    assert.ok(!needsPercentiles(undefined));
   });
 
   test('a timeline or heatmap percentile draws its own series, others the sum', () => {

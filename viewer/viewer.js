@@ -52,6 +52,7 @@ const schemes = require('./schemes');
 const ViewerUtils = require('./viewerUtils');
 const BuildQuery = require('./buildQuery');
 const PacketPortal = require('./packetPortal');
+const PortalUsers = require('./portalUsers');
 const Notifier = require('../common/notifier');
 const ViewAPIs = require('./apiViews');
 const ShareableAPIs = require('./apiShareables');
@@ -85,6 +86,7 @@ app.set('view engine', 'pug');
 
 // before the body is read, see gate
 app.use(MultiesAPIs.gate);
+app.use(PacketPortal.usersMiddleware);
 app.use(ArkimeUtil.jsonParser);
 // must sit right after the parser so a bad /mcp body is a JSON-RPC parse error
 app.use(MCPServer.parseErrorMiddleware());
@@ -2834,6 +2836,14 @@ async function main () {
 
   setFieldLocals();
   setInterval(setFieldLocals, 2 * 60 * 1000);
+  if (internals.multiES) {
+    // The fields of a portal:// cluster can't be loaded until its node connects, once for many connecting together
+    let timer;
+    PacketPortal.onRegister(() => {
+      clearTimeout(timer);
+      timer = setTimeout(setFieldLocals, 500);
+    });
+  }
 
   loadPlugins();
 
@@ -2928,6 +2938,8 @@ async function premain () {
     maxConcurrentShardRequests: Config.get('esMaxConcurrentShardRequests'),
     regressionTests: ArkimeConfig.regressionTests
   });
+
+  PortalUsers.initialize();
 
   // The same prefix the users index ended up with, whether or not there is a users url
   Notifier.initialize({

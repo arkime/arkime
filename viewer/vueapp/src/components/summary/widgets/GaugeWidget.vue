@@ -84,7 +84,7 @@ import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import WidgetCard from './WidgetCard.vue';
 import { useSpigraphWidget } from './useSpigraphWidget';
-import { fetchMetric, formatMetricValue, metricLabel as metricLabelFor, percentOfTotal, formatPercent } from './widgetData';
+import { fetchMetric, formatMetricValue, formatResult, metricLabel as metricLabelFor, percentOfTotal, formatPercent } from './widgetData';
 import { showsPercent } from './viewModes';
 import { gaugeShape } from './gaugeShapes';
 
@@ -119,13 +119,13 @@ const metricAgg = computed(() => props.widget.metricAgg || 'sum');
 const metricLabel = computed(() => metricLabelFor(metricType.value, metricAgg.value, t));
 const title = computed(() => props.widget.title || `${t('sessions.summary.gaugeView')}: ${metricLabel.value}`);
 
-const format = (v) => formatMetricValue(metricType.value, v, metricAgg.value);
+const format = (v) => formatResult(metricType.value, v, metricAgg.value);
 const formatted = computed(() => (percent.value ? formatPercent(percentOfTotal(rows.value[0])) : format(value.value)));
 
 // the track's full value: the configured maximum, else the value itself (a
 // full track); a percentage's is 100
 const max = computed(() => (percent.value ? 100 : props.widget.gaugeMax > 0 ? props.widget.gaugeMax : 0));
-const formatMax = computed(() => format(max.value));
+const formatMax = computed(() => formatMetricValue(metricType.value, max.value, metricAgg.value));
 const fraction = computed(() => {
   if (!max.value) { return value.value > 0 ? 1 : 0; }
   return Math.min(1, Math.max(0, value.value / max.value));

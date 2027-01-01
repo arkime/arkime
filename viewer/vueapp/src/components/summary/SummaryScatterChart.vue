@@ -59,10 +59,10 @@ const shortLabel = (v) => {
 
 const showTooltip = (d, evt) => {
   const rows = [
-    { label: props.xLabel, value: props.formatX(d.x) },
-    { label: props.yLabel, value: props.formatY(d.y) }
+    { label: props.xLabel, value: props.formatX(d.x, true) },
+    { label: props.yLabel, value: props.formatY(d.y, true) }
   ];
-  if (d.size !== undefined) { rows.push({ label: props.sizeLabel, value: props.formatSize(d.size) }); }
+  if (d.size !== undefined) { rows.push({ label: props.sizeLabel, value: props.formatSize(d.size, true) }); }
   emit('show-tooltip', {
     data: { item: d.item, sessions: d.sessions },
     rows,

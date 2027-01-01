@@ -63,6 +63,9 @@ const userIdRegexp = /[^@\w.-]/;
 /******************************************************************************/
 // User class
 /******************************************************************************/
+// Who the viewers' own tokens are from, see multiesViewer.js and portalUsers.js
+const VIEWER_USERS = new Set(['multies:', 'packetPortal:users']);
+
 class User {
   static lastUsedMinInterval = 60 * 1000;
   static #noLastUsed = new AsyncLocalStorage();
@@ -104,6 +107,8 @@ class User {
     User.#dbUrl = url;
 
     User.#implementation = new UserDbImplementation({ ...options, url });
+    // A backend can only be for reading, like the viewer's portal://
+    if (User.#implementation.connection().readOnly) { readOnly = true; }
 
     if (!options.noUsersCheck && !Auth.isAnonymousMode()) {
       setImmediate(async () => {
@@ -1052,7 +1057,7 @@ class User {
   // userIds that can't be created or updated through the users api: system roles, the
   // shared user and roles
   static isReservedUserId (userId) {
-    return systemRolesMapping.has(userId) || userId === '_moloch_shared' || userId.startsWith('role:');
+    return systemRolesMapping.has(userId) || userId === '_moloch_shared' || VIEWER_USERS.has(userId) || userId.startsWith('role:');
   }
 
   /**
@@ -2193,6 +2198,14 @@ class User {
       } catch (e) {
         console.log(`ERROR - user-role-mappings function for '${role}' failed:`, e.message);
       }
+    }
+
+    // Can't be saved, and #finishUser cut this.roles so it doesn't say what the stored ones give
+    if (readOnly) {
+      this.roles = newRoles;
+      await this.expandFromRoles(true);
+      this.roles = newRoles.filter(role => role === 'usersAdmin');
+      return;
     }
 
     if (newRoles.length === this.roles.length && [...newRoles].sort().join() === [...this.roles].sort().join()) {

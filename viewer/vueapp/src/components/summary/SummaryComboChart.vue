@@ -55,8 +55,8 @@ const showTooltip = (d, evt) => {
   emit('show-tooltip', {
     data: { item: d.item, sessions: d.sessions },
     rows: [
-      { label: props.barLabel, value: props.formatBar(d.bar) },
-      { label: props.lineLabel, value: props.formatLine(d.line) }
+      { label: props.barLabel, value: props.formatBar(d.bar, true) },
+      { label: props.lineLabel, value: props.formatLine(d.line, true) }
     ],
     position: { x: evt.clientX + 1, y: evt.clientY + 1 },
     fieldConfig: props.fieldConfig

@@ -11,6 +11,7 @@
 'use strict';
 const Config = require('./config.js');
 const Db = require('./db.js');
+require('./portalUsers.js'); // usersDbUrl=portal://
 const cryptoLib = require('crypto');
 const readline = require('readline');
 const Auth = require('../common/auth');
@@ -239,6 +240,11 @@ function mainWithPassword (password) {
   }
 
   nuser.roles = [...roles];
+
+  if (User.isReadOnly()) {
+    console.log('ERROR - usersDbUrl=portal:// is read only, add the user on the viewer the packet portal goes to');
+    process.exit(1);
+  }
 
   User.setUser(process.argv[2], nuser, (err, info) => {
     if (err) {

@@ -442,7 +442,9 @@ class Config {
       esProxySigV4: { type: 'bool', sections: ['tee'] },
       hstsHeader: { type: 'bool' },
       postPcapFetch: { type: 'bool' },
-      packetPortalListen: { type: 'bool' }
+      packetPortalListen: { type: 'bool' },
+      packetPortalUsers: { type: 'bool' },
+      packetPortalNotify: { type: 'bool' }
     });
 
     // elasticsearchAPIKey/elasticsearchBasicAuth are secret-only (no type), so

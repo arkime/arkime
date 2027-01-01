@@ -17,6 +17,10 @@ const MULTI_CLUSTER_RE = new RegExp(`MULTIPREFIX_(?=(${DbClusterImpl.INDEX_NAMES
 // What a type:viewer entry can't have, its viewer has its own
 const NOT_FOR_VIEWERS = ['sessionsDbUrl', 'dbUrl', 'prefix', 'dbPrefix', 'sessionsDbPrefix', 'elasticsearchAPIKey', 'elasticsearchBasicAuth'];
 
+// The node name of a portal:// url
+const PORTAL_URL_RE = /^portal:/i;
+const PORTAL_RE = /^portal:\/\/([a-zA-Z0-9._-]+)\/?$/i;
+
 const escRe = str => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
@@ -32,6 +36,8 @@ class MultiesNode {
   url;
   /** A type:viewer entry, its url is its viewer's, which answers for all of its dbs, see multiesViewer.js */
   isViewer;
+  /** portal://<node> only, the node whose viewer the multi viewer reaches over its packet portal, always a viewer */
+  portal;
   /** type:viewer only, the entry's serverSecret and the first element it has that it can't */
   serverSecret;
   notForViewer;
@@ -68,7 +74,8 @@ class MultiesNode {
 
   constructor (entry) {
     const [url, ...elements] = entry.split(',');
-    this.url = /^http/.test(url.trim()) ? url.trim() : `http://${url.trim()}`;
+    this.portal = url.trim().match(PORTAL_RE)?.[1];
+    this.url = /^http/.test(url.trim()) || PORTAL_URL_RE.test(url.trim()) ? url.trim() : `http://${url.trim()}`;
     this.safe = MultiesNode.#safe(entry);
 
     // <key>:<value>, a value can have more colons. The first one of a key counts.
@@ -81,7 +88,7 @@ class MultiesNode {
     const word = key => settings.get(key)?.split(':')[0].trim();
 
     this.name = word('name') || undefined;
-    this.isViewer = settings.get('type')?.trim() === 'viewer';
+    this.isViewer = PORTAL_URL_RE.test(this.url) || settings.get('type')?.trim() === 'viewer';
     if (this.isViewer) {
       this.serverSecret = settings.get('serverSecret');
       this.notForViewer = NOT_FOR_VIEWERS.find(key => settings.has(key));

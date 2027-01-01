@@ -37,7 +37,7 @@ import WidgetCard from './WidgetCard.vue';
 import WorldMap from '../../visualizations/WorldMap.vue';
 import FieldService from '../../search/FieldService';
 import { useSpigraphWidget } from './useSpigraphWidget';
-import { fetchSummaryFields, formatMetricValue } from './widgetData';
+import { fetchSummaryFields, formatResult } from './widgetData';
 
 // countries are ~250; ask for enough spigraph values to cover them all
 const MAP_TOP = 1000;
@@ -74,7 +74,7 @@ const { loading, error, fetchData } = useSpigraphWidget(
 const fieldObj = computed(() => FieldService.getField(props.widget.field, true));
 const title = computed(() => props.widget.title || fieldObj.value?.friendlyName || props.widget.field);
 const hasData = computed(() => Object.keys(values.value).length > 0);
-const formatValue = (v) => formatMetricValue(props.widget.metricType || 'sessions', v, props.widget.metricAgg);
+const formatValue = (v) => formatResult(props.widget.metricType || 'sessions', v, props.widget.metricAgg);
 
 const onRegionClick = (code) => {
   if (!props.widget.field) { return; }

@@ -2075,6 +2075,10 @@ class DbStore extends expressSession.Store {
       }
       // A multi viewer reading users through multies can't write, so it has no sids store
       if (conn && User.isReadOnly() && DbStore.sessions) {
+        if (conn.readOnly) {
+          console.log('ERROR - the form and oidc authModes need a users db they can write, they can\'t be used with this read only usersDbUrl');
+          process.exit(1);
+        }
         console.log('ERROR - Please set usersDbUrl and usersDbPrefix in config.ini for a multi-viewer with a session authMode. Maybe something like');
         console.log('usersDbUrl=http://localhost:9200');
         console.log('usersDbPrefix=arkime');

@@ -1028,6 +1028,8 @@ onMounted(() => {
 }
 .detail-cell {
   background-color: color-mix(in srgb, rgb(var(--v-theme-foreground)) 4%, transparent);
+  /* opening a row keeps the columns as they are, wide content scrolls inside */
+  max-width: 0;
 }
 .detection-sessions {
   margin: 0.5rem 0;

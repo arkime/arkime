@@ -125,7 +125,7 @@ import SortableHeader from './SortableHeader.vue';
 import ArkimeSessionField from '../../sessions/SessionField.vue';
 import FieldService from '../../search/FieldService';
 import { useSpigraphWidget, fetchedSettings } from './useSpigraphWidget';
-import { fetchSummaryFields, fetchRowTrends, tableSort, withTableSort, nextSort, formatMetricValue, downloadCSV, metricLabel as metricLabelFor, thresholdColor } from './widgetData';
+import { fetchSummaryFields, fetchRowTrends, tableSort, withTableSort, nextSort, formatResult, downloadCSV, metricLabel as metricLabelFor, thresholdColor } from './widgetData';
 import { sparkPath, onGrid } from './sparkline';
 
 const { t } = useI18n();
@@ -218,7 +218,7 @@ const metricCols = computed(() => {
 const metricAgg = computed(() => props.widget.metricAgg || 'sum');
 const metricLabel = (exp) => metricLabelFor(exp, metricAgg.value, t);
 const cellValue = (exp, row) => (exp === 'sessions' ? row.sessions : (row.metricValues?.[exp] ?? 0));
-const formatCell = (exp, row) => formatMetricValue(exp, cellValue(exp, row), exp === 'sessions' ? undefined : metricAgg.value);
+const formatCell = (exp, row) => formatResult(exp, cellValue(exp, row), exp === 'sessions' ? undefined : metricAgg.value);
 // the sort metric's cells turn amber or red at the widget's warning and
 // critical levels (the levels are in that metric's units)
 const levelMetric = computed(() => props.widget.sortMetric || props.widget.metricType || 'sessions');

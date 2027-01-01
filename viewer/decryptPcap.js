@@ -13,6 +13,7 @@
 console.log = console.error;
 const Config = require('./config.js');
 const Db = require('./db.js');
+require('./portalUsers.js'); // usersDbUrl=portal://
 const cryptoLib = require('crypto');
 const fs = require('fs');
 const ArkimeConfig = require('../common/arkimeConfig');

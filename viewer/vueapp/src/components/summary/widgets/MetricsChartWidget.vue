@@ -69,7 +69,7 @@ import SummaryScatterChart from '../SummaryScatterChart.vue';
 import FieldService from '../../search/FieldService';
 import { useSpigraphWidget } from './useSpigraphWidget';
 import { useContainerSize } from './useContainerSize';
-import { fetchMetricsChart, formatMetricValue, metricLabel, metricRowValue } from './widgetData';
+import { fetchMetricsChart, formatMetricValue, formatResult, metricLabel, metricRowValue } from './widgetData';
 import { slotMetrics } from './viewModes';
 
 const { t } = useI18n();
@@ -101,7 +101,8 @@ const fieldObj = computed(() => FieldService.getField(props.widget.field, true))
 const metrics = computed(() => slotMetrics(props.widget));
 const aggOf = (m) => (m === 'sessions' ? undefined : props.widget.metricAgg);
 const labels = computed(() => metrics.value.map(m => (m ? metricLabel(m, aggOf(m), t) : '')));
-const formatters = computed(() => metrics.value.map(m => (m ? (v) => formatMetricValue(m, v, aggOf(m)) : null)));
+// a tick's, or a value's with result true
+const formatters = computed(() => metrics.value.map(m => (m ? (v, result) => (result === true ? formatResult : formatMetricValue)(m, v, aggOf(m)) : null)));
 const value = (row, i) => metricRowValue(row, metrics.value[i]);
 
 const comboData = computed(() => rows.value.map(row => ({ item: row.item, sessions: row.sessions, bar: value(row, 0), line: value(row, 1) })));

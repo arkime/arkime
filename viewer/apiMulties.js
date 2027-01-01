@@ -9,6 +9,7 @@
 
 'use strict';
 
+const http = require('http');
 const Auth = require('../common/auth');
 const ArkimeConfig = require('../common/arkimeConfig');
 const ArkimeUtil = require('../common/arkimeUtil');
@@ -17,6 +18,7 @@ const Db = require('./db');
 const MultiesAllow = require('./multiesAllow');
 const MultiesClusterDb = require('./multiesClusterDb');
 const MultiesViewer = require('./multiesViewer');
+const PacketPortal = require('./packetPortal');
 
 const PATH_RE = /^\/api\/multies(\/|\?|$)/i;
 
@@ -24,6 +26,8 @@ const badRequest = (msg) => Object.assign(new Error(msg), { statusCode: 400 });
 
 class MultiesAPIs {
   static #enabled = false;
+  static #relay = false; // a multi viewer, it passes requests on to the node's packet portal
+  static #RELAY_TIMEOUT = 20 * 60 * 1000; // idle, multies gives up long before
   static #allowed = new WeakSet(); // the requests gate let in
   static #bodyHashes = new WeakMap(); // the body each request's token was made for, gone once a body matched it
   // As much as multies takes, and a built query nests several levels for each parenthesis of its expression
@@ -38,6 +42,7 @@ class MultiesAPIs {
    * @ignore
    */
   static initialize ({ multiES }) {
+    MultiesAPIs.#relay = multiES && !!(Config.get('serverSecret') || Config.get('passwordSecret'));
     if (!Config.getBool('multiESEndpoint', false)) { return; }
     if (multiES) {
       console.log('ERROR - multiESEndpoint is for the viewers multies asks, not for a multiES viewer');
@@ -59,7 +64,7 @@ class MultiesAPIs {
    */
   static gate (req, res, next) {
     if (!PATH_RE.test(req.url.replace(Config.basePath(), '/'))) { return next(); }
-    if (!MultiesAPIs.#enabled) { return res.status(404).send({ error: 'multiESEndpoint is not set for this viewer' }); }
+    if (!MultiesAPIs.#enabled && !MultiesAPIs.#relay) { return res.status(404).send({ error: 'multiESEndpoint is not set for this viewer' }); }
 
     const { obj, error } = Auth.parseS2SRequest(req);
     if (error || obj.user !== MultiesViewer.USER || !ArkimeUtil.isString(obj.bodyHash)) {
@@ -67,6 +72,7 @@ class MultiesAPIs {
       if (ArkimeConfig.debug > 0) { console.log('multies request refused', ArkimeUtil.sanitizeStr(req.url), error ?? 'not a multies token'); }
       return res.status(401).send({ error: 'Only allowed from multies, check that its serverSecret is this viewer\'s and that both clocks are right' });
     }
+    if (MultiesAPIs.#relay) { return MultiesAPIs.#toPortal(req, res, obj); }
     MultiesAPIs.#bodyHashes.set(req, obj.bodyHash);
     return MultiesAPIs.#jsonParser(req, res, (err) => {
       // The parser doesn't look at a missing body or one that isn't json
@@ -78,6 +84,58 @@ class MultiesAPIs {
       console.log('ERROR - multies %s', ArkimeUtil.sanitizeStr(req.url), ArkimeUtil.sanitizeLine(err.message));
       return res.status(err.status >= 400 ? err.status : 500).send({ error: err.message });
     });
+  }
+
+  // --------------------------------------------------------------------------
+  // A multi viewer's: multies asks for a portal://<node> cluster here, the node's viewer answers. The node checks the
+  // body against the hash multies signed.
+  static #toPortal (req, res, obj) {
+    const session = ArkimeUtil.isString(obj.node) ? PacketPortal.get(obj.node) : null;
+    if (!session) {
+      res.setHeader('connection', 'close'); // the body isn't read
+      return res.status(503).send({ error: `node ${ArkimeUtil.sanitizeStr(obj.node)} has no packet portal to the multi viewer` });
+    }
+
+    const path = req.url.replace(Config.basePath(), '/');
+    const options = {
+      method: 'POST',
+      timeout: MultiesAPIs.#RELAY_TIMEOUT,
+      agent: PacketPortal.agent,
+      packetPortalSession: session,
+      headers: {
+        'content-type': 'application/json',
+        'x-arkime-auth': Auth.obj2auth({ date: Date.now(), user: MultiesViewer.USER, node: obj.node, path, method: 'POST', bodyHash: obj.bodyHash })
+      }
+    };
+    if (req.headers['content-length'] !== undefined) { options.headers['content-length'] = req.headers['content-length']; }
+
+    const failed = (why) => {
+      if (res.writableEnded) { return; }
+      if (res.headersSent) { return res.destroy(); }
+      res.status(502).send({ error: `the packet portal to ${obj.node} failed: ${why}` });
+    };
+    const preq = http.request(new URL(path, 'http://arkime-portal.invalid'), options, (pres) => {
+      // An answer that is cut off has to look like that to multies too
+      pres.on('error', () => failed('cut off'));
+      // Express throws for one that isn't a status, and nothing would catch it
+      if (pres.statusCode < 200 || pres.statusCode > 599) {
+        preq.destroy();
+        return failed('bad status');
+      }
+      res.status(pres.statusCode);
+      res.setHeader('content-type', 'application/json');
+      if (/^\d+$/.test(pres.headers['content-length'])) { res.setHeader('content-length', pres.headers['content-length']); }
+      pres.pipe(res);
+    });
+    preq.on('upgrade', (pres, socket) => {
+      socket.destroy();
+      failed('bad status');
+    });
+    preq.on('timeout', () => preq.destroy(new Error('no answer in time')));
+    preq.on('error', err => failed(err.message));
+    // multies gave up
+    res.on('close', () => { if (!res.writableFinished) { preq.destroy(); } });
+    req.pipe(preq);
   }
 
   // --------------------------------------------------------------------------

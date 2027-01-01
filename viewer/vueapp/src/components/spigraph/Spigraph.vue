@@ -668,8 +668,8 @@ import SpigraphMetricsChart from './SpigraphMetricsChart.vue';
 import SpigraphWidgetView from './SpigraphWidgetView.vue';
 import SummaryWidgetEditModal from '../summary/SummaryWidgetEditModal.vue';
 import { graphFromSpigraphQuery, spigraphQueryFromGraph, graphFromWidget, graphDrawnAsWidget, graphIsHierarchyFed } from '../summary/dashboardConfig';
-import { SPLIT_LENGTHS, METRIC_SLOTS, PERCENTILE_AGGS, BOX_RANK_AGGS, slotMetrics, fieldCountLimits, boxMetric, COMPARES, isGeoField, MOVERS_SHOWS } from '../summary/widgets/viewModes';
-import { widgetThresholds, fieldIsAggregatable, isNumericField } from '../summary/widgets/widgetData';
+import { SPLIT_LENGTHS, METRIC_SLOTS, PERCENTILE_AGGS, BOX_RANK_AGGS, slotMetrics, fieldCountLimits, boxMetric, COMPARES, isGeoField, MOVERS_SHOWS, mergesClusters } from '../summary/widgets/viewModes';
+import { widgetThresholds, fieldIsAggregatable, isNumericField, clustersMerged } from '../summary/widgets/widgetData';
 import { commaString, humanReadableBytes } from '@common/vueFilters.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 // import utils
@@ -758,12 +758,15 @@ export default {
       const filters = this.user.settings.timelineDataFilters;
       return filters.map(i => FieldService.getField(i));
     },
+    mergesClusters: function () {
+      return mergesClusters(this.$route);
+    },
     // the graph types in alphabetical order of their translated labels; a
-    // multi viewer can't combine its clusters' percentiles, so it has no box plot
+    // box plot's percentiles can't be combined across clusters
     sortedGraphTypeOptions: function () {
       const label = (t) => this.$t(`spigraph.graphType-${t}`);
       return this.graphTypeOptions
-        .filter(t => !(this.$constants.MULTIVIEWER && t === 'boxplot'))
+        .filter(t => !(this.mergesClusters && t === 'boxplot'))
         .sort((a, b) => label(a).localeCompare(label(b)));
     },
     // the page's metric: one of the timeline's is the store's (shared with
@@ -818,10 +821,10 @@ export default {
     baseMetric: function () {
       return this.spiGraphType === 'heatmap' ? this.intensity : (this.graphType || 'sessionsHisto');
     },
-    // the percentile drawn of it in place of its sum, a multi viewer has none
+    // the percentile drawn of it in place of its sum, none across clusters
     percentileAgg: function () {
       const agg = this.$route.query.metricAgg;
-      return !this.$constants.MULTIVIEWER && this.percentileTypes.includes(this.spiGraphType) && PERCENTILE_AGGS.includes(agg) ? agg : undefined;
+      return !this.mergesClusters && this.percentileTypes.includes(this.spiGraphType) && PERCENTILE_AGGS.includes(agg) ? agg : undefined;
     },
     // its series, <dbField>:p<N>Histo ('' for a sum, or the session count)
     percentileKey: function () {
@@ -906,7 +909,7 @@ export default {
       return [
         { value: 'sessions', label: this.$t('spigraph.sessions') },
         ...BOX_RANK_AGGS
-          .filter(a => !(this.$constants.MULTIVIEWER && PERCENTILE_AGGS.includes(a)))
+          .filter(a => !(this.mergesClusters && PERCENTILE_AGGS.includes(a)))
           .map(a => ({ value: a, label: `${this.$t(`sessions.summary.agg.${a}`)} ${this.boxMetricName}` }))
       ];
     },
@@ -1075,6 +1078,14 @@ export default {
     }
   },
   watch: {
+    mergesClusters: {
+      immediate: true,
+      handler (value, was) {
+        clustersMerged.value = value;
+        // a drawn widget's unique counts change with it
+        if (was !== undefined && this.widgetGraph?.metricAgg === 'cardinality') { this.cancelAndLoad(true); }
+      }
+    },
     '$route.query' (newVal, oldVal) {
       if (newVal.size !== this.query.size) {
         this.query.size = newVal.size || 20;

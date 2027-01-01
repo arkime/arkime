@@ -442,8 +442,9 @@ ${Config.arkimeWebURL()}hunt
           let json;
           try {
             json = JSON.parse(response);
+            if (!ArkimeUtil.isPlainObject(json)) { throw new Error('not an object'); }
           } catch (e) {
-            console.log('ERROR - huntFailedSessions - could not parse response from', huntRemotePath, response);
+            console.log('ERROR - huntFailedSessions - could not parse response from', huntRemotePath, ArkimeUtil.sanitizeLine(response.slice(0, 200)));
             const updateResult = await HuntAPIs.#continueHuntSkipSession(hunt, huntId, session, sessionId, searchedSessions);
             return cb(updateResult);
           }
@@ -616,8 +617,9 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
               let json;
               try {
                 json = JSON.parse(response);
+                if (!ArkimeUtil.isPlainObject(json)) { throw new Error('not an object'); }
               } catch (e) {
-                console.log('ERROR - runHuntJob - could not parse response from', huntRemotePath, response);
+                console.log('ERROR - runHuntJob - could not parse response from', huntRemotePath, ArkimeUtil.sanitizeLine(response.slice(0, 200)));
                 const skipResult = await HuntAPIs.#continueHuntSkipSession(hunt, huntId, session, sessionId, searchedSessions);
                 return cb(skipResult);
               }
