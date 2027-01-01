@@ -114,8 +114,10 @@ function dial (port) {
       agent: false,
       headers: { connection: 'Upgrade', upgrade: 'arkime-portal', 'x-arkime-node': 'evil', authorization: basic, 'x-arkime-auth': Auth.obj2auth({ date: Date.now(), method: 'GET', user: 'packetPortal', node: 'evil', path: urlPath }, SECRET) }
     });
-    req.on('upgrade', (res, socket) => {
+    req.on('upgrade', (res, socket, head) => {
       socket.on('error', () => {});
+      // the viewer's first http2 bytes can come with the 101
+      if (head.length > 0) { socket.unshift(head); }
       evil.socket = socket;
       const server = http2.createServer();
       server.on('session', s => s.on('error', () => {}));

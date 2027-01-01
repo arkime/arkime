@@ -761,8 +761,10 @@ describe('multies through packet portals', { skip: !built && 'arkstore.node not 
     auth ??= Auth.obj2auth({ date: Date.now(), user: 'packetPortal', node: site, path: urlPath, method: 'GET', ...claims }, secret);
     if (auth !== null && auth !== 'none') { headers['x-arkime-auth'] = auth; }
     const req = http.request({ host: '127.0.0.1', port, path: urlPath, headers, agent: false, createConnection: options => net.connect({ ...options, allowHalfOpen: answer === 'never' }) });
-    req.on('upgrade', (res, socket) => {
+    req.on('upgrade', (res, socket, head) => {
       socket.on('error', () => {});
+      // the viewer's first http2 bytes can come with the 101
+      if (head.length > 0) { socket.unshift(head); }
       if (!answer) { socket.destroy(); return resolve('open'); }
       if (answer === 'never') { return resolve(socket); }
       // A node of our own: answer(request, stream) writes what it likes, for all but the keepalive
