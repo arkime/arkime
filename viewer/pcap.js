@@ -1592,7 +1592,9 @@ class Pcap {
   }
 
   // --------------------------------------------------------------------------
+  // undefined if the session has no source to make a key from
   static keyFromSession (session) {
+    if (!ArkimeUtil.isString(session.source?.ip)) { return undefined; }
     switch (session.ipProtocol) {
     case 6: // tcp
     case 'tcp':
@@ -1601,6 +1603,7 @@ class Pcap {
     case 132: // sctp
     case 'sctp':
       const sep = session.source.ip.includes(':') ? '.' : ':';
+      if (!ipaddr.isValid(session.source.ip)) { return undefined; }
       return `${ipaddr.parse(session.source.ip).toString()}${sep}${session.source.port}`;
     default:
       return session.source.ip;

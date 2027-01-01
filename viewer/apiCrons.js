@@ -19,7 +19,6 @@ const internals = require('./internals');
 const SessionAPIs = require('./apiSessions');
 const ViewerUtils = require('./viewerUtils');
 const http = require('http');
-const arkimeparser = require('./arkimeparser.js');
 const Notifier = require('../common/notifier');
 const BuildQuery = require('./buildQuery');
 
@@ -714,7 +713,7 @@ class CronAPIs {
           }
 
           // always complete building the query regardless of shortcuts
-          arkimeparser.parser.yy = {
+          const yy = {
             emailSearch: user.getPermission('emailSearch') === true,
             fieldsMap: Config.getFieldsMap(),
             dbFieldsMap: Config.getDBFieldsMap(),
@@ -731,7 +730,7 @@ class CronAPIs {
           };
 
           try {
-            query.query.bool.filter.push(arkimeparser.parse(cq.query));
+            query.query.bool.filter.push(BuildQuery.parse(cq.query, yy));
           } catch (e) {
             console.log("CRON - Couldn't compile periodic query expression", cq, e);
             continue;
@@ -739,10 +738,7 @@ class CronAPIs {
 
           if (user.getExpression()) {
             try {
-              // Expression was set by admin, so assume email search ok
-              arkimeparser.parser.yy.emailSearch = true;
-              const userExpression = arkimeparser.parse(user.getExpression());
-              query.query.bool.filter.push(userExpression);
+              query.query.bool.filter.push(BuildQuery.parseForced(user, yy));
             } catch (e) {
               console.log("CRON - Couldn't compile user forced expression", user.getExpression(), e);
               continue;

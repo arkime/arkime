@@ -1,4 +1,4 @@
-use Test::More tests => 204;
+use Test::More tests => 210;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -340,6 +340,24 @@ $json = viewerGet("/api/buildquery?date=-1&view=$viewId");
 my $esquery = to_json($json->{esquery});
 ok($esquery =~ /1\.1\.1\.1/ && $esquery !~ /2\.2\.2\.2/, "view id wins over a view named after it");
 viewerGet("/regressionTests/deleteAllViews");
+
+#### A double negative is not collapsed away
+doTest('!(protocols == dns || node != sensor1)', '{"bool":{"must_not":[{"term":{"protocol":"dns"}},{"bool":{"must_not":{"term":{"node":"sensor1"}}}}]}}');
+doTest('ip.src != $nosuchshortcut*', '$nosuchshortcut* - Shortcut not found');
+
+#### A wildcard in a forced expression doesn't match the user's own shortcuts
+$json = viewerPostToken("/api/user", '{"userId": "sac-forcedshort", "userName": "sac-forcedshort", "enabled":true, "password":"password", "roles":["arkimeUser"], "expression":"ip.src == $ipshortcut*"}', $token);
+ok($json->{success}, "created the user with a forced expression");
+$json = viewerPutToken("/api/shortcut/$ipshortcut1", '{"name":"ipshortcut1","type":"ip","value":"10.10.10.10","users":"sac-forcedshort"}', $token);
+is($json->{shortcut}->{users}, "sac-forcedshort", "shared the shortcut");
+my $forcedToken = getTokenCookie("sac-forcedshort");
+my $ownShortcut = viewerPostToken("/api/shortcut?arkimeRegressionUser=sac-forcedshort", '{"name":"ipshortcutown","type":"ip","value":"0.0.0.0/0"}', $forcedToken)->{shortcut}->{id};
+$json = viewerGet('/api/buildquery?date=-1&arkimeRegressionUser=sac-forcedshort');
+eq_or_diff($json->{esquery}->{query}->{bool}->{filter}[0], from_json(qq({"terms":{"source.ip":{"index":"tests_lookups","path":"ip","id":"$ipshortcut1"}}})), "forced wildcard only has the shared shortcut");
+$json = viewerGet('/api/buildquery?date=-1&arkimeRegressionUser=sac-forcedshort&expression=' . uri_escape('ip.src == $ipshortcutown*'));
+eq_or_diff($json->{esquery}->{query}->{bool}->{filter}[0], from_json(qq({"terms":{"source.ip":{"index":"tests_lookups","path":"ip","id":"$ownShortcut"}}})), "the user's own wildcard still has their shortcut");
+viewerDeleteToken("/api/shortcut/$ownShortcut?arkimeRegressionUser=sac-forcedshort", $forcedToken);
+viewerDeleteToken("/api/user/sac-forcedshort", $token);
 
 # Delete shortcuts
 viewerGet("/regressionTests/deleteAllShortcuts");

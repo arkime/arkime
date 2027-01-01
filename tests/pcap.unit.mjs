@@ -65,3 +65,19 @@ describe('Pcap.ip6 extension headers', () => {
     assert.equal(result.stdout.trim(), 'done', result.stderr);
   });
 });
+
+describe('Pcap.keyFromSession', () => {
+  test('tcp key has the source ip and port', () => {
+    assert.equal(Pcap.keyFromSession({ ipProtocol: 6, source: { ip: '10.0.0.1', port: 5 } }), '10.0.0.1:5');
+    assert.equal(Pcap.keyFromSession({ ipProtocol: 'udp', source: { ip: 'fd00::1', port: 5 } }), 'fd00::1.5');
+  });
+
+  test('a session with no usable source has no key', () => {
+    for (const ipProtocol of [1, 6, 'tcp']) {
+      assert.equal(Pcap.keyFromSession({ ipProtocol }), undefined);
+      assert.equal(Pcap.keyFromSession({ ipProtocol, source: {} }), undefined);
+      assert.equal(Pcap.keyFromSession({ ipProtocol, source: { ip: ['10.0.0.1'] } }), undefined);
+    }
+    assert.equal(Pcap.keyFromSession({ ipProtocol: 6, source: { ip: 'bad', port: 5 } }), undefined);
+  });
+});
