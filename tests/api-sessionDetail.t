@@ -1,4 +1,4 @@
-use Test::More tests => 126;
+use Test::More tests => 127;
 
 use Cwd;
 use URI::Escape;
@@ -437,22 +437,29 @@ sessionsDeleteByTag($noPcapIndex, $cvTag);
     $ArkimeTest::userAgent->timeout(120);
 
 # a field name that leads to a javascript builtin can't change it for later requests
-    esPost("/tests_sessions3-23m01/_doc/detailproto?refresh=true", '{"firstPacket":1704100000000,"lastPacket":1704100000000,"@timestamp":1704100000000,"node":"test","ipProtocol":6,"source":{"ip":"10.0.0.1","port":1},"destination":{"ip":"10.0.0.2","port":80},"tags":["detailproto"],"toString":{"call":"x"},"cert":[{"serial":"01","push":{"call":"x"}}]}');
-    my $protoFields = esPost("/tests_sessions3-23m01/_search", '{"query":{"ids":{"values":["detailproto"]}},"fields":["*"]}')->{hits}->{hits}->[0]->{fields};
-    ok (exists $protoFields->{"toString.call"} && exists $protoFields->{"cert.push.call"}, "db returns the builtin named fields");
-    is ($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/3\@23m01:detailproto/detail")->code, 200, "detail with builtin named fields");
-    my $after = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/3\@23m01:detailproto/detail");
+    sessionsPost("tests_sessions3-23m01", "detailproto", '{"firstPacket":1704100000000,"lastPacket":1704100000000,"@timestamp":1704100000000,"node":"test","ipProtocol":6,"source":{"ip":"10.0.0.1","port":1},"destination":{"ip":"10.0.0.2","port":80},"tags":["detailproto"],"toString":{"call":"x"},"cert":[{"serial":"01","push":{"call":"x"}}]}');
+    SKIP: {
+        skip "only OpenSearch/Elasticsearch flattens fields", 1 if $ArkimeTest::sessionsDbNonES;
+        my $protoFields = esPost("/tests_sessions3-23m01/_search", '{"query":{"ids":{"values":["detailproto"]}},"fields":["*"]}')->{hits}->{hits}->[0]->{fields};
+        ok (exists $protoFields->{"toString.call"} && exists $protoFields->{"cert.push.call"}, "db returns the builtin named fields");
+    }
+    my $protoId = viewerGet("/api/sessions?date=-1&expression=" . uri_escape("tags==detailproto"))->{data}->[0]->{id} // "missing";
+    is ($ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$protoId/detail")->code, 200, "detail with builtin named fields");
+    my $after = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/session/test/$protoId/detail");
     is ($after->code, 200, "detail still works afterwards");
     is (viewerGet("/api/sessions?date=-1&expression=" . uri_escape("tags==detailproto"))->{recordsFiltered}, 1, "sessions still work afterwards");
+    sessionsDeleteByTag("tests_sessions3-23m01", "detailproto");
     esDelete("/tests_sessions3-23m01");
 
 # the session's own node has to be local, not only the one in the url
-    esPost("/tests_sessions3-23m01/_doc/detailremote?refresh=true", '{"firstPacket":1704100000000,"lastPacket":1704100000000,"@timestamp":1704100000000,"node":"notlocalnode","ipProtocol":6,"source":{"ip":"10.0.0.1","port":1},"destination":{"ip":"10.0.0.2","port":80},"network":{"packets":1},"packetPos":[-1,24],"fileId":[1]}');
-    esPost("/tests_files/_doc/notlocalnode-1?refresh=true", to_json({num => 1, node => "notlocalnode", name => getcwd() . "/pcap/http-content-gzip.pcap", first => 1}));
+    sessionsPost("tests_sessions3-23m01", "detailremote", '{"firstPacket":1704100000000,"lastPacket":1704100000000,"@timestamp":1704100000000,"node":"notlocalnode","ipProtocol":6,"source":{"ip":"10.0.0.1","port":1},"destination":{"ip":"10.0.0.2","port":80},"network":{"packets":1},"tags":["detailremote"],"packetPos":[-1,24],"fileId":[1]}');
+    clusterPut(8123, "files", "notlocalnode-1", {num => 1, node => "notlocalnode", name => getcwd() . "/pcap/http-content-gzip.pcap", first => 1});
+    my $remoteId = viewerGet("/api/sessions?date=-1&expression=" . uri_escape("tags==detailremote"))->{data}->[0]->{id};
+    ok ($remoteId, "session on another node is there") or $remoteId = "missing";
     foreach my $url ("packets", "pcap", "raw") {
-        my $path = $url eq "packets" ? "session/test/3\@23m01:detailremote/packets" : $url eq "raw" ? "session/raw/test/3\@23m01:detailremote" : "session/test/3\@23m01:detailremote.pcap";
+        my $path = $url eq "packets" ? "session/test/$remoteId/packets" : $url eq "raw" ? "session/raw/test/$remoteId" : "session/test/$remoteId.pcap";
         $response = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/$path");
         unlike ($response->content, qr/HTTP\/1|crossdomain|GET \//, "$url of a session on another node not read here");
     }
-    esDelete("/tests_sessions3-23m01");
-    esDelete("/tests_files/_doc/notlocalnode-1?refresh=true");
+    sessionsDeleteByTag("tests_sessions3-23m01", "detailremote");
+    clusterDelete(8123, "files", "notlocalnode-1");
