@@ -63,7 +63,7 @@ We recommend installing Arkime using either our prebuilt binaries or containers.
 ### Building from Source (Advanced)
 Building from source is only recommended for advanced users or contributors.
 
-* Make sure `node` is in your path, currently main supports Node version 22.x
+* Make sure `node` is in your path, currently main supports Node version 26.x
 * `git clone https://github.com/arkime/arkime` - latest version on github
 * Find your OS in `.github/workflows/versions` for the easybutton options to use
 * `./easybutton-build.sh [easybutton options] --install` - build and install Arkime (Run `./easybutton-build.sh --help` for list of options)

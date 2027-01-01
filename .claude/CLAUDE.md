@@ -311,7 +311,7 @@ See INTERNATIONALIZATION.md for adding/updating translations.
 ## Development Notes
 
 ### Node.js Version
-Requires Node 22.15.0 or higher (< 23). Use nvm to manage versions.
+Requires Node 26.x. Use nvm to manage versions.
 
 ### Elasticsearch/OpenSearch
 Local instance required for development. See CHANGELOG for compatible versions.
