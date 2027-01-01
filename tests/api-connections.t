@@ -158,6 +158,8 @@ my ($json, $mjson);
     foreach my $ua ("toString", "constructor") {
         sessionsPost("tests_sessions3-23m01", "connproto$ua", qq({"firstPacket":1704100000000,"lastPacket":1704100000000,"\@timestamp":1704100000000,"node":"test","ipProtocol":6,"source":{"ip":"10.0.0.1","port":1},"destination":{"ip":"10.0.0.2","port":80},"network":{"bytes":10,"packets":1},"http":{"useragent":["$ua"]},"tags":["connproto"]}));
     }
+    # arkstore can take a second to list an index it just made
+    waitUntil(sub { viewerGet("/api/sessions?date=-1&expression=" . uri_escape("tags==connproto"))->{recordsFiltered} == 2 }, 10);
     $json = viewerGet("/api/connections?date=-1&srcField=http.useragent&dstField=destination.ip&expression=" . uri_escape("tags==connproto"));
     is (join(",", sort map { $_->{id} } @{$json->{nodes}}), "10.0.0.2,constructor,toString", "builtin names are nodes");
     is (scalar @{$json->{links}}, 2, "builtin names have links");
