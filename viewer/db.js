@@ -475,7 +475,8 @@ function fixSessionFields (fields, unflatten) {
   }
   for (const f in fields) {
     const path = f.split('.');
-    if (ArkimeUtil.isPP(path)) { continue; }
+    // Sensors pick the field names, toString.call would change the builtin for every request
+    if (path.some(part => ArkimeUtil.isProtoKey(part))) { continue; }
     let key = fields;
 
     // No dot in name, maybe no change
@@ -511,7 +512,8 @@ function fixSessionFields (fields, unflatten) {
       if (i === path.length - 1) {
         key[path[i]] = value;
         break;
-      } else if (key[path[i]] === undefined) {
+      } else if (!Object.hasOwn(key, path[i]) || key[path[i]] === undefined) {
+        // Own only, key can be an array like cert and cert.push is a builtin
         key[path[i]] = Object.create(null);
       }
       key = key[path[i]];

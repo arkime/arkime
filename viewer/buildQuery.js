@@ -124,9 +124,10 @@ class BuildQuery {
    * @name addViewToQuery
    * @param {object} req - the client request
    * @param {object} query - the elasticsearch query that has been partially built already by buildSessionQuery
-   * @param {object|null} queryOverride=null - override the client query with overriding query
+   * @param {object|null} queryOverride - override the client query with overriding query
+   * @param {object} yy - the parser state for this request
    */
-  static async #addViewToQuery (req, query, queryOverride = null) {
+  static async #addViewToQuery (req, query, queryOverride, yy) {
     // queryOverride can supersede req.query if specified
     const reqQuery = queryOverride || req.query;
 
@@ -141,7 +142,7 @@ class BuildQuery {
       }
 
       try {
-        const viewExpression = arkimeparser.parse(view.expression);
+        const viewExpression = BuildQuery.parse(view.expression, yy);
         query.query.bool.filter.push(viewExpression);
         return;
       } catch (err) {
@@ -184,9 +185,9 @@ class BuildQuery {
           query.bool.must_not = query.bool.must_not.bool.should;
           BuildQuery.#collapseQuery(query);
         } else if (query.bool?.must_not?.length > 0) {
-          // We can collapse both must_not: must_not: and must_not: should:
+          // We can collapse must_not: should:, but not must_not: must_not: since that is a double negative
           const len = query.bool.must_not.length;
-          const newItems = newArray(newArray(query.bool.must_not, 'must_not'), 'should');
+          const newItems = newArray(query.bool.must_not, 'should');
           query.bool.must_not = newItems;
           if (newItems.length !== len) {
             BuildQuery.#collapseQuery(query);
@@ -230,16 +231,16 @@ class BuildQuery {
    * shortcut of the same name can't change what a dashboard shows
    * @ignore
    */
-  static #parseDashboardExpression (expression) {
-    const yy = arkimeparser.parser.yy;
+  static #parseDashboardExpression (expression, yy) {
     const all = yy.shortcuts;
+    let shortcuts = all;
     // Until db.pl upgrade 91 marks them no shortcut is a system one, so dashboards use them all
     const schemaVersion = User.getSchemaVersion();
     if (schemaVersion === undefined || schemaVersion >= 91) {
-      yy.shortcuts = Object.fromEntries(Object.entries(all).filter(([, s]) => s._source?.system));
+      shortcuts = Object.fromEntries(Object.entries(all).filter(([, s]) => s._source?.system));
     }
     try {
-      return arkimeparser.parse(expression);
+      return BuildQuery.parse(expression, { ...yy, shortcuts });
     } catch (e) {
       const shortcutName = e?.i18n === 'api.query.shortcutNotFound' ? e.i18nParams?.shortcut : undefined;
       if (shortcutName && Object.hasOwn(all, shortcutName)) {
@@ -247,8 +248,6 @@ class BuildQuery {
         throw new QueryError(`${shortcut} is not a system shortcut, dashboards only use system shortcuts`, 'notSystemShortcut', { shortcut });
       }
       throw e;
-    } finally {
-      yy.shortcuts = all;
     }
   }
 
@@ -269,7 +268,7 @@ class BuildQuery {
     } catch (err) {
       console.log('ERROR - fetching shortcuts cache for an expression filter', util.inspect(err, false, 50));
     }
-    arkimeparser.parser.yy = {
+    const yy = {
       views: {},
       fieldsMap: Config.getFieldsMap(),
       dbFieldsMap: Config.getDBFieldsMap(),
@@ -279,7 +278,7 @@ class BuildQuery {
       defaultShortcuts: internals.defaultShortcuts,
       shortcutTypeMap: internals.shortcutTypeMap
     };
-    const filter = [BuildQuery.#parseDashboardExpression(expression)];
+    const filter = [BuildQuery.#parseDashboardExpression(expression, yy)];
     const err = await BuildQuery.lookupQueryItems(filter);
     if (err) { throw err; }
     return filter[0];
@@ -342,6 +341,38 @@ class BuildQuery {
 
   // --------------------------------------------------------------------------
   /**
+   * Parse an expression. The parser keeps its state in a global that every request
+   * shares, so always set it here, with no await before the parse.
+   * @ignore
+   * @param {string} expression - the expression
+   * @param {object} yy - the parser state: what this user can search and their shortcuts
+   * @returns {object} - the ES query, throws if the expression doesn't compile
+   */
+  static parse (expression, yy) {
+    arkimeparser.parser.yy = yy;
+    return arkimeparser.parse(expression);
+  }
+
+  // --------------------------------------------------------------------------
+  /**
+   * Parse a user's forced expressions, their own and their roles'. An admin set them, so assume email search ok
+   * and don't let a $name* in it match shortcuts the user can create or change.
+   * @ignore
+   * @param {User} user - the user with the forced expressions
+   * @param {object} yy - the parser state for the user
+   * @returns {object[]} - an ES query for each, all have to match, throws if one doesn't compile
+   */
+  static parseForced (user, yy) {
+    const forcedYY = {
+      ...yy,
+      emailSearch: true,
+      wildcardShortcut: ({ _source: shortcut }) => shortcut.userId !== user.userId && !user.hasRole(shortcut.editRoles ?? [])
+    };
+    return user.getExpressions().map(expression => BuildQuery.parse(expression, forcedYY));
+  }
+
+  // --------------------------------------------------------------------------
+  /**
    * Returns the ES query for the user's forced expression, or undefined when
    * they don't have one. For endpoints that build their own query instead of
    * going through build(). Throws if the expression doesn't compile.
@@ -350,8 +381,7 @@ class BuildQuery {
    * @returns {Promise} - resolves with the ES query or undefined
    */
   static async userExpressionQuery (req) {
-    const expressions = req.user.getExpressions();
-    if (expressions.length === 0) { return undefined; }
+    if (req.user.getExpressions().length === 0) { return undefined; }
 
     let shortcuts;
     try {
@@ -360,18 +390,15 @@ class BuildQuery {
       console.log('ERROR - fetching shortcuts cache when building forced expression query', util.inspect(err, false, 50));
     }
 
-    arkimeparser.parser.yy = {
+    const queries = BuildQuery.parseForced(req.user, {
       views: req.user.views,
       fieldsMap: Config.getFieldsMap(),
       dbFieldsMap: Config.getDBFieldsMap(),
       prefix: internals.prefix,
-      emailSearch: true, // Expression was set by admin, so assume email search ok
       shortcuts: shortcuts || {},
       defaultShortcuts: internals.defaultShortcuts,
       shortcutTypeMap: internals.shortcutTypeMap
-    };
-
-    const queries = expressions.map(e => arkimeparser.parse(e));
+    });
     const err = await BuildQuery.lookupQueryItems(queries);
     if (err) { throw err; }
     return queries.length === 1 ? queries[0] : { bool: { filter: queries } };
@@ -611,7 +638,7 @@ class BuildQuery {
 
     // always complete building the query regardless of shortcuts
     let err;
-    arkimeparser.parser.yy = {
+    const yy = {
       views: req.user.views,
       fieldsMap: Config.getFieldsMap(),
       dbFieldsMap: Config.getDBFieldsMap(),
@@ -628,7 +655,7 @@ class BuildQuery {
       } else {
         // reqQuery.expression = reqQuery.expression.replace(/\\/g, "\\\\");
         try {
-          query.query.bool.filter.push(arkimeparser.parse(reqQuery.expression));
+          query.query.bool.filter.push(BuildQuery.parse(reqQuery.expression, yy));
         } catch (e) {
           err = e;
         }
@@ -640,7 +667,7 @@ class BuildQuery {
         err = 'Dashboard expression needs to be a string';
       } else {
         try {
-          query.query.bool.filter.push(BuildQuery.#parseDashboardExpression(reqQuery.dashboardExpression));
+          query.query.bool.filter.push(BuildQuery.#parseDashboardExpression(reqQuery.dashboardExpression, yy));
         } catch (e) {
           err = e;
         }
@@ -649,7 +676,7 @@ class BuildQuery {
 
     if (!err && reqQuery.view !== undefined && reqQuery.view !== '') {
       try {
-        await BuildQuery.#addViewToQuery(req, query, queryOverride);
+        await BuildQuery.#addViewToQuery(req, query, queryOverride, yy);
       } catch (e) {
         err = e;
       }
@@ -657,11 +684,7 @@ class BuildQuery {
 
     if (!err && req.user.getExpressions().length > 0) {
       try {
-        // Expression was set by admin, so assume email search ok
-        arkimeparser.parser.yy.emailSearch = true;
-        for (const expression of req.user.getExpressions()) {
-          query.query.bool.filter.push(arkimeparser.parse(expression));
-        }
+        query.query.bool.filter.push(...BuildQuery.parseForced(req.user, yy));
       } catch (e) {
         console.log('ERROR - Forced expression (%s) doesn\'t compile -', req.user.getExpression(), e);
         err = e;

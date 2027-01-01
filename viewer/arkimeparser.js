@@ -702,14 +702,16 @@ function formatQuery (yy, field, op, value, completed) {
   const shortcutsObj = formatShortcutsQuery(yy, field, op, value);
   if (nonShortcuts.length === 0) {
     // A $shortcut* matching none would otherwise drop the clause, so it matches everything
-    if (shortcutsObj === undefined) { throw queryError(value + ' - no shortcuts match', 'noShortcutsMatch', { value }); }
+    if (!shortcutsObj) { throw queryError(value + ' - no shortcuts match', 'noShortcutsMatch', { value }); }
     return shortcutsObj;
   }
 
-  const normalObj = formatNormalQuery(yy, field, op, value, completed);
-  if (!shortcutsObj) { return normalObj; }
+  if (!shortcutsObj) { return formatNormalQuery(yy, field, op, value, completed); }
 
-  if (op === 'eq') { return { bool: { should: [normalObj, shortcutsObj] } }; } else { return { bool: { must_not: [normalObj, shortcutsObj] } }; }
+  if (op === 'eq') { return { bool: { should: [formatNormalQuery(yy, field, op, value, completed), shortcutsObj] } }; }
+
+  // Not either of them, so both have to be the eq version
+  return { bool: { must_not: [formatNormalQuery(yy, field, 'eq', value, completed), formatShortcutsQuery(yy, field, 'eq', value)] } };
 }
 
 function formatShortcutsQuery (yy, field, op, value, shortcutParent) {
@@ -1384,10 +1386,12 @@ function ListToArrayShortcuts (yy, text, fieldType) {
 
     if (str.match(/[*?]/)) {
       const re = new RE2('^' + str.substring(1).replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+      const shortcuts = yy.shortcuts || {};
       const defaults = Object.keys(yy.defaultShortcuts || {}).filter(name => yy.defaultShortcuts[name][fieldType]);
-      const names = new Set([...Object.keys(yy.shortcuts || {}), ...defaults]);
-      for (const s of names) {
-        if (s.match(re)) { nstrs.add('$' + s); }
+      for (const s of new Set([...Object.keys(shortcuts), ...defaults])) {
+        if (!s.match(re)) { continue; }
+        if (yy.wildcardShortcut && Object.hasOwn(shortcuts, s) && !yy.wildcardShortcut(shortcuts[s])) { continue; }
+        nstrs.add('$' + s);
       }
     } else {
       nstrs.add(str);

@@ -256,8 +256,13 @@ class Config {
   // for the maps can't be anything inherited from Object.prototype.
   // esProxy refuses the same docs before they are stored.
   static isValidFieldDoc (field) {
-    const source = field?._source;
-    if (typeof source !== 'object' || source === null || Array.isArray(source) || !ArkimeUtil.isString(field._id)) { return false; }
+    return ArkimeUtil.isString(field?._id) && !ArkimeUtil.isProtoKey(field._id) && Config.isValidFieldSource(field._source);
+  }
+
+  // ----------------------------------------------------------------------------
+  // The definition without its id, which is also what a partial update can have
+  static isValidFieldSource (source) {
+    if (typeof source !== 'object' || source === null || Array.isArray(source)) { return false; }
     // Used as map or query keys
     const keyProps = ['dbField', 'dbField2', 'fieldECS', 'portField', 'portField2', 'portFieldECS', 'group', 'transform'];
     // The parser and UI call string methods on these
@@ -274,7 +279,7 @@ class Config {
     if (source.regex !== undefined) {
       try { RegExp(source.regex); } catch (e) { return false; }
     }
-    const keys = [field._id, ...keyProps.map(prop => source[prop]).filter(key => key !== undefined)];
+    const keys = keyProps.map(prop => source[prop]).filter(key => key !== undefined);
     if (source.aliases !== undefined) {
       if (!Array.isArray(source.aliases) || !source.aliases.every(alias => typeof alias === 'string')) { return false; }
       keys.push(...source.aliases);

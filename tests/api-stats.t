@@ -1,4 +1,4 @@
-use Test::More tests => 245;
+use Test::More tests => 251;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -141,6 +141,17 @@ SKIP: {
     my $badindices = viewerGet("/api/esindices?sortField=__proto__");
     is ($badindices->{success}, 0, "esindices isPP sortField rejected");
     is ($badindices->{text}, "Invalid value for sortField", "esindices isPP sortField error text");
+
+# esindices sortField that isn't a string, or isn't in every index
+    foreach my $sort ("sortField[toString]=x", "sortField=index&sortField=status") {
+        $badindices = viewerGet("/api/esindices?$sort");
+        is ($badindices->{success}, 0, "esindices $sort rejected");
+        is ($badindices->{text}, "Invalid value for sortField", "esindices $sort error text");
+    }
+    foreach my $sort ("codec", "molochtype") {
+        $indices = viewerGet("/api/esindices?sortField=$sort");
+        cmp_ok (@{$indices->{data}}, ">=", 30, "esindices sorted by $sort");
+    }
 
 # esindices delete - test with non-existent index
     my $del = viewerDeleteToken("/api/esindices/nonexistent_fake_index_12345", $token);

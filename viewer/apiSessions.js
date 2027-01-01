@@ -1611,6 +1611,11 @@ class SessionAPIs {
       return fields;
     }
 
+    // The node in the url was checked, but the session's own node picks the file to write
+    if (!await ViewerUtils.isLocalView(fields.node)) {
+      throw new Error('Session is on another node');
+    }
+
     // scrub the pcap
     try {
       await async.eachLimit(fields.packetPos, 10, async (pos) => {
@@ -1760,6 +1765,12 @@ class SessionAPIs {
 
       if (!fields.packetPos) {
         return endCb(null, fields);
+      }
+
+      // The node in the url was checked, but the session's own node picks the file to read
+      if (!await ViewerUtils.isLocalView(fields.node)) {
+        console.log('ERROR - session in processSessionId is on another node', ArkimeUtil.sanitizeStr(fields.node));
+        return endCb('Session is on another node', null);
       }
 
       // endCb is told when not all the packets were read, the last datagram can be missing fragments

@@ -11,7 +11,6 @@ const Config = require('./config.js');
 const Db = require('./db.js');
 const RE2 = require('re2');
 const util = require('util');
-const async = require('async');
 const ArkimeUtil = require('../common/arkimeUtil');
 const internals = require('./internals');
 const ViewerUtils = require('./viewerUtils');
@@ -566,22 +565,16 @@ class StatsAPIs {
    * @returns {number} recordsTotal - The total number of ES indices.
    * @returns {number} recordsFiltered - The number of ES indices returned in this result.
    */
-  static getESIndices (req, res) {
-    async.parallel({
-      indices: async () => await Db.indicesCache(req.query.cluster),
-      indicesSettings: async () => await Db.indicesSettingsCache(req.query.cluster)
-    }, (err, results) => {
-      if (err) {
-        console.log(`ERROR - ${req.method} /api/esindices`, util.inspect(err, false, 50));
-        return res.send({
-          recordsTotal: 0,
-          recordsFiltered: 0,
-          data: []
-        });
-      }
+  static async getESIndices (req, res) {
+    if (req.query.sortField !== undefined && typeof req.query.sortField !== 'string') {
+      return res.serverError(403, 'Invalid value for sortField');
+    }
 
-      const indices = results.indices;
-      const indicesSettings = results.indicesSettings;
+    try {
+      const [indices, indicesSettings] = await Promise.all([
+        Db.indicesCache(req.query.cluster),
+        Db.indicesSettingsCache(req.query.cluster)
+      ]);
 
       if (!Array.isArray(indices)) {
         return res.serverError(500, 'No results', 'api.stats.noResults');
@@ -627,9 +620,9 @@ class StatsAPIs {
       const sortField = req.query.sortField || 'index';
       if (sortField === 'index' || sortField === 'status' || sortField === 'health' || sortField === 'codec') {
         if (req.query.desc === 'true') {
-          findices = findices.sort((a, b) => { return b[sortField].localeCompare(a[sortField]); });
+          findices = findices.sort((a, b) => { return (b[sortField] ?? '').localeCompare(a[sortField] ?? ''); });
         } else {
-          findices = findices.sort((a, b) => { return a[sortField].localeCompare(b[sortField]); });
+          findices = findices.sort((a, b) => { return (a[sortField] ?? '').localeCompare(b[sortField] ?? ''); });
         }
       } else {
         if (req.query.desc === 'true') {
@@ -645,7 +638,14 @@ class StatsAPIs {
         recordsFiltered: findices.length,
         data: findices
       });
-    });
+    } catch (err) {
+      console.log(`ERROR - ${req.method} /api/esindices`, util.inspect(err, false, 50));
+      return res.send({
+        recordsTotal: 0,
+        recordsFiltered: 0,
+        data: []
+      });
+    }
   }
 
   // --------------------------------------------------------------------------

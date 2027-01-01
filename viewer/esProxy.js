@@ -16,6 +16,7 @@ const https = require('https');
 const basicAuth = require('basic-auth');
 const zlib = require('zlib');
 const { LRUCache } = require('lru-cache');
+const sjson = require('secure-json-parse');
 const { isUtf8 } = require('buffer');
 const ArkimeUtil = require('../common/arkimeUtil');
 const ArkimeConfig = require('../common/arkimeConfig');
@@ -1049,6 +1050,13 @@ async function dropFieldCollisions (creates) {
   }
 }
 
+// For anything es will store. The viewer's es client parses replies with this same
+// library and refuses the whole reply if any doc in it has a __proto__ key, so one
+// stored doc would leave every viewer without fields or stats. Throws on those.
+function parseStored (text) {
+  return sjson.parse(text);
+}
+
 // Decode a body to check. Invalid UTF-8 decodes to replacement characters here but es
 // may read it as something else, like an overlong "index", so forward what was checked.
 function decodeBody (req, body) {
@@ -1110,7 +1118,7 @@ async function validateBulk (req) {
           // Created only, so it can't replace another's record
           if (lines[i + 1] === undefined) { throw new Error('Missing detection body'); }
           errLine = i + 1;
-          const source = JSON.parse(lines[i + 1]);
+          const source = parseStored(lines[i + 1]);
           if (!detectionDocOk(source, req.sensor.node, det.id)) { throw new Error('Bad detection'); }
           detectionCreates.add(det.id);
           out.push(JSON.stringify({ create: { _index, _id: det.id } }), JSON.stringify(source));
@@ -1122,7 +1130,7 @@ async function validateBulk (req) {
           if (lines[i + 1] === undefined) { throw new Error('Missing index body'); }
           const id = json.index._id;
           errLine = i + 1;
-          const source = JSON.parse(lines[i + 1]);
+          const source = parseStored(lines[i + 1]);
           rewrote = true;
           i++;
           // Viewers skip a bad definition, drop it here so it never gets stored but
@@ -1156,7 +1164,7 @@ async function validateBulk (req) {
         if (det) {
           if (lines[i + 1] === undefined) { throw new Error('Missing detection update body'); }
           errLine = i + 1;
-          const seenUpdate = JSON.parse(lines[i + 1]);
+          const seenUpdate = parseStored(lines[i + 1]);
           if (!detectionSeenUpdateOk(seenUpdate)) { throw new Error('Detection update must only be seen'); }
           const retry = json.update.retry_on_conflict;
           const detUpdate = { lines: [JSON.stringify({ update: { _index, _id: det.id, ...(Number.isSafeInteger(retry) && retry >= 0 && retry <= 10 ? { retry_on_conflict: retry } : {}) } }), JSON.stringify(seenUpdate)], ...det };
@@ -1169,7 +1177,7 @@ async function validateBulk (req) {
         if (!isFieldsIndex(_index)) { throw new Error(`Bad index ${_index}`); }
         if (lines[i + 1] === undefined) { throw new Error('Missing update body'); }
         errLine = i + 1;
-        const update = JSON.parse(lines[i + 1]);
+        const update = parseStored(lines[i + 1]);
         if (Object.keys(update).length !== 1 || typeof update.doc !== 'object' || update.doc === null) { throw new Error('Fields update must be a partial doc'); }
         const doc = Object.fromEntries(Object.entries(update.doc).filter(([key]) => fieldsUpdateKeys.includes(key)));
         if (Object.keys(doc).length !== Object.keys(update.doc).length) {
@@ -1177,7 +1185,11 @@ async function validateBulk (req) {
           console.log('Bulk dropping field update keys node: %s keys: %s', req.sensor.node, ArkimeUtil.sanitizeStr(dropped.join(',')));
           rewrote = true;
         }
-        if (Object.keys(doc).length > 0) {
+        // Viewers skip a field with a bad value, which would remove an existing field
+        if (!Config.isValidFieldSource(doc)) {
+          console.log(`Bulk dropping invalid field update node: ${req.sensor.node}`, ArkimeUtil.sanitizeStr(lines[i]));
+          rewrote = true;
+        } else if (Object.keys(doc).length > 0) {
           out.push(lines[i], JSON.stringify({ doc }));
         }
         i++;
@@ -1203,7 +1215,7 @@ async function validateBulk (req) {
       // another node and viewers would ask that node for their packets.
       if (lines[i + 1] === undefined) { throw new Error('Missing session body'); }
       errLine = i + 1;
-      if (JSON.parse(lines[i + 1])?.node !== req.sensor.node) { throw new Error('Session node is not the sensor'); }
+      if (parseStored(lines[i + 1])?.node !== req.sensor.node) { throw new Error('Session node is not the sensor'); }
     } catch (err) {
       // Only the failing command's operation, _index and _id, the POST failed debug log has the full body
       let command = 'unparsable';
@@ -1405,7 +1417,7 @@ function parseDocBody (req) {
   } else if (req.headers['content-encoding'] !== undefined) {
     throw new Error('Bad content-encoding');
   }
-  return JSON.parse(decodeBody(req, body));
+  return parseStored(decodeBody(req, body));
 }
 
 // Stats, fields and lookups searches from viewers are plain queries. A script runs

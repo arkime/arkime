@@ -1,4 +1,4 @@
-use Test::More tests => 17;
+use Test::More tests => 20;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -153,3 +153,13 @@ my ($json, $mjson);
     my $resp = $ArkimeTest::userAgent->get("http://$ArkimeTest::host:8123/api/connections.csv?view=unknown&date=-1&expression=" . uri_escape("$files"));
     like ($resp->content, qr/Can't find view/, "connections csv bad view error text");
     is ($resp->header('Content-Type'), 'text/plain; charset=utf-8', "connections csv bad view content-type");
+
+# values that are also names of javascript builtins are just values
+    foreach my $ua ("toString", "constructor") {
+        esPost("/tests_sessions3-23m01/_doc/connproto$ua?refresh=true", qq({"firstPacket":1704100000000,"lastPacket":1704100000000,"\@timestamp":1704100000000,"node":"test","ipProtocol":6,"source":{"ip":"10.0.0.1","port":1},"destination":{"ip":"10.0.0.2","port":80},"network":{"bytes":10,"packets":1},"http":{"useragent":["$ua"]},"tags":["connproto"]}));
+    }
+    $json = viewerGet("/api/connections?date=-1&srcField=http.useragent&dstField=destination.ip&expression=" . uri_escape("tags==connproto"));
+    is (join(",", sort map { $_->{id} } @{$json->{nodes}}), "10.0.0.2,constructor,toString", "builtin names are nodes");
+    is (scalar @{$json->{links}}, 2, "builtin names have links");
+    is ((grep { $_->{id} eq "toString" } @{$json->{nodes}})[0]->{sessions}, 1, "builtin name node has its own counts");
+    esDelete("/tests_sessions3-23m01");

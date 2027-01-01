@@ -1198,6 +1198,8 @@ function sendSessionWorker (options, cb) {
     packets[i] = packet;
     pcb(null);
   }, function (err, session) {
+    // A packet that couldn't be read leaves a hole
+    const goodPackets = packets.filter(Boolean);
     let buffer;
     if (err || !packetshdr) {
       console.log('WARNING - No PCAP only sending SPI data err:', err);
@@ -1208,10 +1210,10 @@ function sendSessionWorker (options, cb) {
       let pos = 0;
       packetshdr.copy(buffer);
       pos += packetshdr.length;
-      for (let i = 0, ilen = packets.length; i < ilen; i++) {
+      for (const packet of goodPackets) {
         ps.push(pos);
-        packets[i].copy(buffer, pos);
-        pos += packets[i].length;
+        packet.copy(buffer, pos);
+        pos += packet.length;
       }
     }
     if (!session) {

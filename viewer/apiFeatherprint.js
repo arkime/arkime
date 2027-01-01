@@ -30,7 +30,6 @@ const ArkimeConfig = require('../common/arkimeConfig');
 const ArkimeUtil = require('../common/arkimeUtil');
 const version = require('../common/version');
 const iptrie = require('arkime-iptrie');
-const arkimeparser = require('./arkimeparser.js');
 const BuildQuery = require('./buildQuery');
 const internals = require('./internals');
 
@@ -1598,18 +1597,14 @@ class FeatherprintAPIs {
     } catch (e) {
       console.log('featherprint: shortcuts cache fetch failed:', e?.message || e);
     }
-    arkimeparser.parser.yy = {
+    must.push(...BuildQuery.parseForced(user, {
       fieldsMap: Config.getFieldsMap(),
       dbFieldsMap: Config.getDBFieldsMap(),
       prefix: internals.prefix,
-      emailSearch: true, // expression was set by an admin
       shortcuts: shortcuts || {},
       defaultShortcuts: internals.defaultShortcuts,
       shortcutTypeMap: internals.shortcutTypeMap
-    };
-    for (const expression of user.getExpressions()) {
-      must.push(arkimeparser.parse(expression));
-    }
+    }));
     await BuildQuery.lookupQueryItems(must);
   }
 

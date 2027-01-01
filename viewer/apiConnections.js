@@ -243,8 +243,9 @@ class ConnectionAPIs {
 
     const dstIsIp = fdst.match(/(\.ip|Ip)$/);
 
-    const nodesHash = {};
-    const connects = {};
+    // Maps since the keys are values from traffic, which could be toString or constructor
+    const nodesHash = new Map();
+    const connects = new Map();
     const nodes = [];
     const links = [];
     let totalHits = 0;
@@ -282,7 +283,6 @@ class ConnectionAPIs {
 
     // ------------------------------------------------------------------------
     function doProcess (vsrc, vdst, f, fields, resultId) {
-      if (ArkimeUtil.isPP(vsrc) || ArkimeUtil.isPP(vdst)) { return; }
       // ES 6 is returning formatted timestamps instead of ms like pre 6 did
       // https://github.com/elastic/elasticsearch/issues/27740
       if (vsrc.length === 24 && vsrc[23] === 'Z' && vsrc.match(/^\d\d\d\d-\d\d-\d\dT\d\d:\d\d:\d\d\.\d\d\dZ$/)) {
@@ -292,37 +292,47 @@ class ConnectionAPIs {
         vdst = new Date(vdst).getTime();
       }
 
-      if (nodesHash[vsrc] === undefined) {
-        nodesHash[vsrc] = { id: `${vsrc}`, cnt: 0, sessions: 0, inresult: 0 };
+      // The same value can be a number in one field and a string in another
+      vsrc = `${vsrc}`;
+      vdst = `${vdst}`;
+
+      let srcNode = nodesHash.get(vsrc);
+      if (srcNode === undefined) {
+        srcNode = { id: vsrc, cnt: 0, sessions: 0, inresult: 0 };
+        nodesHash.set(vsrc, srcNode);
       }
 
-      nodesHash[vsrc].sessions++;
+      srcNode.sessions++;
       /* eslint-disable-next-line no-bitwise */
-      nodesHash[vsrc].type |= 1;
+      srcNode.type |= 1;
       /* eslint-disable-next-line no-bitwise */
-      nodesHash[vsrc].inresult |= resultId;
-      updateValues(f, nodesHash[vsrc], fields);
+      srcNode.inresult |= resultId;
+      updateValues(f, srcNode, fields);
 
-      if (nodesHash[vdst] === undefined) {
-        nodesHash[vdst] = { id: `${vdst}`, cnt: 0, sessions: 0, inresult: 0 };
+      let dstNode = nodesHash.get(vdst);
+      if (dstNode === undefined) {
+        dstNode = { id: vdst, cnt: 0, sessions: 0, inresult: 0 };
+        nodesHash.set(vdst, dstNode);
       }
 
-      nodesHash[vdst].sessions++;
+      dstNode.sessions++;
       /* eslint-disable-next-line no-bitwise */
-      nodesHash[vdst].type |= 2;
+      dstNode.type |= 2;
       /* eslint-disable-next-line no-bitwise */
-      nodesHash[vdst].inresult |= resultId;
-      updateValues(f, nodesHash[vdst], fields);
+      dstNode.inresult |= resultId;
+      updateValues(f, dstNode, fields);
 
       const linkId = `${vsrc}->${vdst}`;
-      if (connects[linkId] === undefined) {
-        connects[linkId] = { value: 0, source: vsrc, target: vdst };
-        nodesHash[vsrc].cnt++;
-        nodesHash[vdst].cnt++;
+      let link = connects.get(linkId);
+      if (link === undefined) {
+        link = { value: 0, source: vsrc, target: vdst };
+        connects.set(linkId, link);
+        srcNode.cnt++;
+        dstNode.cnt++;
       }
 
-      connects[linkId].value++;
-      updateValues(f, connects[linkId], fields);
+      link.value++;
+      updateValues(f, link, fields);
     } // process
 
     // ------------------------------------------------------------------------
@@ -420,27 +430,24 @@ class ConnectionAPIs {
               totalHits += stat.hits;
             }
 
-            let nodeKeys = Object.keys(nodesHash);
+            const allNodes = [...nodesHash.values()];
             if (ArkimeConfig.regressionTests) {
-              nodeKeys = nodeKeys.sort((a, b) => {
-                return nodesHash[a].id.localeCompare(nodesHash[b].id);
-              });
+              allNodes.sort((a, b) => a.id.localeCompare(b.id));
             }
-            for (const node of nodeKeys) {
-              if (nodesHash[node].cnt < minConn) {
-                nodesHash[node].pos = -1;
+            for (const node of allNodes) {
+              if (node.cnt < minConn) {
+                node.pos = -1;
               } else {
-                nodesHash[node].pos = nodes.length;
-                nodes.push(nodesHash[node]);
+                node.pos = nodes.length;
+                nodes.push(node);
               }
             }
 
-            for (const key in connects) {
-              const c = connects[key];
-              c.source = nodesHash[c.source].pos;
-              c.target = nodesHash[c.target].pos;
-              if (c.source >= 0 && c.target >= 0) {
-                links.push(connects[key]);
+            for (const link of connects.values()) {
+              link.source = nodesHash.get(link.source).pos;
+              link.target = nodesHash.get(link.target).pos;
+              if (link.source >= 0 && link.target >= 0) {
+                links.push(link);
               }
             }
 

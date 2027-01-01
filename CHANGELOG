@@ -894,12 +894,17 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4640 Sessions with a very large number of values in a field, like users or tags, no longer repeat all of them in each later part of the session
 ## ESProxy
   - #4636 esProxy request checking hardening
+  - #4687 More esProxy request checking hardening
 ## Viewer
   - #4602 Uncompressing gzip bodies in session packets stops at 64MB in all, 8MB for hex, a few KB of crafted gzip could make the viewer run out of memory and exit, a body that was cut short says so
   - #4602 A gzip body missing its end, like from missing packets, no longer leaves the session packets request waiting forever
   - #4614 Fix hunts pausing with version_conflict_engine_exception
   - #4636 Receiving sessions, session detail and encrypted pcap hardening
   - #4636 s3ExpireDays only deletes files that writer-s3 wrote, pcap loaded from S3 with --nolockpcap is left alone
+  - #4687 Connections, session detail, hunt, send session and ES Indices hardening
+  - #4687 Search expression, view and forced expression hardening, a $shortcut* in a forced expression no longer matches shortcuts the user can edit
+  - #4687 Fix some expressions with a != inside a ! matching the wrong sessions
+  - #4687 Viewer keeps its current fields when reloading them from the database fails
 ## WISE
   - #4590 Fix WISE lookups with more than 255 values putting tags and fields on the wrong sessions, the values past 255 are dropped
   - #4590 Fix WISE stopping when /get is sent a hashes parameter that isn't a string or list

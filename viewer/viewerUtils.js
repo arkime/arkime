@@ -575,6 +575,7 @@ class ViewerUtils {
   }
 
   // ----------------------------------------------------------------------------
+  static #lastFields = { fieldsMap: '{}', fieldsArr: [] };
   static async loadFields () {
     try {
       // Config takes { _id, _source } field docs
@@ -609,14 +610,17 @@ class ViewerUtils {
 
       Config.loadFields(data);
 
-      return {
+      ViewerUtils.#lastFields = {
         fieldsMap: JSON.stringify(Config.getFieldsMap()),
         fieldsArr: Config.getFields().sort((a, b) => {
           return a.exp.localeCompare(b.exp);
         })
       };
+      return ViewerUtils.#lastFields;
     } catch (err) {
-      return { fieldsMap: '{}', fieldsArr: [] };
+      console.log('ERROR - loading fields', util.inspect(err, false, 50));
+      // This runs every few minutes, a failed reload shouldn't lose the fields
+      return ViewerUtils.#lastFields;
     }
   }
 
