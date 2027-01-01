@@ -104,7 +104,7 @@ import SummaryWaffle from './SummaryWaffle.vue';
 import SummaryTable from './SummaryTable.vue';
 import FieldService from '../search/FieldService';
 import Utils from '../utils/utils';
-import { metricLabel, formatMetricValue } from './widgets/widgetData';
+import { metricLabel, formatResult } from './widgets/widgetData';
 
 const { t } = useI18n();
 
@@ -253,7 +253,7 @@ const columns = computed(() => [
     useSessionField: true,
     ...(fieldConfig.value?.exp && { expr: fieldConfig.value.exp })
   },
-  { key: 'value', header: metricColumnLabel.value, align: 'end', formatter: (v) => formatMetricValue(props.metricType, v, props.metricAgg) }
+  { key: 'value', header: metricColumnLabel.value, align: 'end', formatter: (v) => formatResult(props.metricType, v, props.metricAgg) }
 ]);
 
 // ResizeObserver for dynamic chart sizing

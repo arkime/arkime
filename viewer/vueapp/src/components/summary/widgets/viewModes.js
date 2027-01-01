@@ -201,10 +201,9 @@ export const isPercentileAgg = (agg) => PERCENTILE_AGGS.includes(agg);
 /**
  * The aggregations a type's metric can use: all of them on the summary
  * endpoint types, a sum or a percentile on the spigraph types that draw one,
- * any but a unique count to rank a box plot's values, just a sum elsewhere. A multi viewer can't combine the clusters'
- * percentiles, so it offers none.
+ * any but a unique count to rank a box plot's values, just a sum elsewhere.
  */
-export const metricAggsFor = (viewMode, multiViewer = false) => {
+export const metricAggsFor = (viewMode) => {
   let aggs = ['sum'];
   if (isBoxMode(viewMode)) {
     aggs = BOX_RANK_AGGS;
@@ -213,8 +212,22 @@ export const metricAggsFor = (viewMode, multiViewer = false) => {
   } else if (PERCENTILE_VIEW_MODES.includes(viewMode)) {
     aggs = ['sum', ...PERCENTILE_AGGS];
   }
-  return multiViewer ? aggs.filter(a => !isPercentileAgg(a)) : aggs;
+  return aggs;
 };
+
+/* global MULTIVIEWER */
+/** True on a multi viewer unless the page has just one cluster picked. */
+export const mergesClusters = (route) => {
+  if (typeof MULTIVIEWER === 'undefined' || !MULTIVIEWER) { return false; }
+  const cluster = route?.query?.cluster;
+  return !cluster || cluster === 'none' || new Set(String(cluster).split(',')).size !== 1;
+};
+
+/** True when the widget (as configured) draws a percentile, which can't be
+ *  combined from several clusters: a box plot's quartiles always are. */
+export const needsPercentiles = (w) => isBoxMode(w?.viewMode) ||
+  (isPercentileAgg(w?.metricAgg) && metricAggsFor(w.viewMode).includes(w.metricAgg) &&
+    [w.metricType, w.sortMetric, ...slotMetrics(w), ...(Array.isArray(w.metrics) ? w.metrics : [])].some(m => m && m !== 'sessions'));
 
 // Types that can split by a second field: a bar divides each value into
 // stacked/grouped segments, a pie or a waffle draws one small pie (waffle)

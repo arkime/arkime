@@ -19,6 +19,9 @@ const User = require('../common/user');
 const internals = require('./internals');
 const PacketPortal = require('./packetPortal');
 
+// What makeRequest asks for is small, a hunt's result or a config
+const MAX_NODE_ANSWER = 4 * 1024 * 1024;
+
 class ViewerUtils {
   // a percentile's metricAgg name -> the percent it asks for (p50 is the median)
   static PERCENTILE_AGGS = { p50: 50, p90: 90, p95: 95, p99: 99 };
@@ -783,28 +786,41 @@ class ViewerUtils {
       Auth.addS2SAuth(options, user, node, url.pathname + (url.search ?? ''), ViewerUtils.getClusterSecret(cluster));
       if (!portal) { ViewerUtils.addCaTrust(options, node); }
 
-      function responseFunc (pres) {
-        let response = '';
-        pres.on('data', function (chunk) {
-          response += chunk;
-        });
-        pres.on('end', function () {
-          cb(null, response);
-        });
-      }
+      // An error can also come in the middle of an answer, or after it
+      let done = false;
+      const finish = (err, response) => {
+        if (done) { return; }
+        done = true;
+        cb(err, response);
+      };
 
-      const preq = client.request(url, options, responseFunc);
-      preq.on('error', (err) => {
-        // Try a second time on errors
-        console.log(`Retry ${url.pathname}${url.search} on remote viewer: ${err}`);
-        const preq2 = client.request(url, options, responseFunc);
-        preq2.on('error', (err) => {
+      const send = (retry) => {
+        let answered = false;
+        const failed = (err) => {
+          if (done) { return; }
+          if (retry && !answered) {
+            console.log(`Retry ${url.pathname}${url.search} on remote viewer: ${err}`);
+            return send(false);
+          }
           console.log(`Error with ${url.pathname}${url.search} on remote viewer: ${err}`);
-          cb(err);
+          finish(err);
+        };
+        const preq = client.request(url, options, (pres) => {
+          answered = true;
+          const chunks = [];
+          let size = 0;
+          pres.on('data', (chunk) => {
+            size += chunk.length;
+            if (size > MAX_NODE_ANSWER) { return preq.destroy(new Error('the answer is too large')); }
+            chunks.push(chunk);
+          });
+          pres.on('error', failed);
+          pres.on('end', () => finish(null, Buffer.concat(chunks).toString()));
         });
-        preq2.end();
-      });
-      preq.end();
+        preq.on('error', failed);
+        preq.end();
+      };
+      send(true);
     } catch (err) {
       cb(err);
     }
@@ -812,20 +828,27 @@ class ViewerUtils {
 
   // --------------------------------------------------------------------------
   // Like makeRequest but invokes onResponse(IncomingMessage) so the caller can
-  // stream/pipe the body instead of buffering. No retry on error.
-  static async makeStreamRequest (node, path, user, onResponse, onError, cluster) {
+  // stream/pipe the body instead of buffering. No retry on error. An aborted signal ends it, also before it is sent.
+  static async makeStreamRequest (node, path, user, onResponse, onError, cluster, signal) {
     try {
-      const { viewUrl, client } = await ViewerUtils.getViewUrl(node);
+      let viewUrl, client, options;
+      const portal = await ViewerUtils.portalRequest(node);
+      if (portal) {
+        ({ viewUrl, client, options } = portal);
+      } else {
+        ({ viewUrl, client } = await ViewerUtils.getViewUrl(node));
+        options = {
+          timeout: 20 * 60 * 1000,
+          agent: client === http ? internals.httpAgent : internals.httpsAgent
+        };
+      }
       const url = ViewerUtils.#nodeUrl(encodeURI(path), viewUrl);
       if (!url) {
         throw new Error(`Bad path ${path}`);
       }
-      const options = {
-        timeout: 20 * 60 * 1000,
-        agent: client === http ? internals.httpAgent : internals.httpsAgent
-      };
       Auth.addS2SAuth(options, user, node, url.pathname + (url.search ?? ''), ViewerUtils.getClusterSecret(cluster));
-      ViewerUtils.addCaTrust(options, node);
+      if (!portal) { ViewerUtils.addCaTrust(options, node); }
+      if (signal) { options.signal = signal; }
       const preq = client.request(url, options, onResponse);
       preq.on('error', (err) => onError(err));
       preq.end();
@@ -870,18 +893,22 @@ class ViewerUtils {
         if (pres.headers['content-disposition']) {
           res.setHeader('content-disposition', pres.headers['content-disposition']);
         }
-        pres.on('data', (chunk) => {
-          res.write(chunk);
-        });
-        pres.on('end', () => {
-          res.end();
-        });
+        pres.on('error', failed);
+        pres.pipe(res);
       });
 
-      preq.on('error', (e) => {
+      const failed = (e) => {
+        if (res.destroyed || res.writableEnded) { return; }
+        // Part of the answer is already sent, so it has to look cut off
+        if (res.headersSent) {
+          console.log(`ERROR - the answer to ${url.pathname} was cut off:`, ArkimeUtil.sanitizeLine(e.message));
+          return res.destroy();
+        }
         console.log("ERROR - Couldn't proxy request=", url, '\nerror=', util.inspect(e, false, 50), '\nYou might want to run viewer with two --debug for more info');
         res.send(Locales.translate(req, 'api.sessions.nodeUnreachable', { node: ArkimeUtil.safeStr(req.params.nodeName), host: ArkimeUtil.safeStr(url.host), viewer: ArkimeUtil.safeStr(Config.hostName()) }));
-      });
+      };
+      preq.on('error', failed);
+      res.on('close', () => { if (!res.writableFinished) { preq.destroy(); } });
       preq.end();
     } catch (err) {
       if (err?.portalUnreachable) {
@@ -894,6 +921,13 @@ class ViewerUtils {
   }
 
   // ----------------------------------------------------------------------------
+  // True when a search's results are merged from several clusters, so not when cluster= names just one
+  static mergesClusters (cluster) {
+    if (!Config.getBool('multiES', false)) { return false; }
+    const names = Array.isArray(cluster) ? cluster : ArkimeUtil.isString(cluster) ? cluster.split(',') : [];
+    return new Set(names).size !== 1;
+  }
+
   static addCluster (cluster, options = {}) {
     if (cluster && Config.getBool('multiES', false)) {
       options.cluster = cluster;

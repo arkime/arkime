@@ -144,7 +144,19 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4673 Fix the PG Queries tab showing a negative elapsed time for a query that just started
   - #4683 The Stats page's Capture Graphs, and the graphs of an opened row in Capture Stats, have a Cap Restarts checkbox that marks when each node started
   - #4686 The Post-Quantum dashboard shows where key exchanges stand with NIST's transition timelines and the US government joint statement of December 30, 2026: the share that is acceptable, sessions and servers on a deprecated or disallowed key exchange, the ones to mitigate immediately, and deprecated certificate and SSH host keys
+  - #4688 Viewers that dial a packet portal can use the users, views and shortcuts of the viewer they dial, set usersDbUrl=portal:// on them and packetPortalUsers=true with a [packetportal-nodes] section on that viewer. It is read only and never sends passwords, so users can't log in to those viewers with a password, and users with TOTP can't see their config page
+  - #4688 packetPortalNotify=true on viewers that dial a packet portal has the viewer they dial send their notifications, always on with usersDbUrl=portal://
+  - #4688 A node in [packetportal-nodes] with a misspelled or empty pass is now ignored with a warning, it used to be let in with any password when it also had an ip
+  - #4688 The Shark tab works for sessions on a node with a packet portal, and closing it or stopping a pcap download also stops the work on the node
+  - #4688 Fix requests waiting for the next keepalive when a packet portal's node went away
+  - #4688 Fix a bad answer from another node stopping the viewer or all hunts
+  - #4688 Fix [user-role-mappings] not being used when the users db is read only
 ## Multies
+  - #4688 multies can reach a cluster through its node's packet portal, for example several arkstore hosts behind NAT, with portal://<node name> in multiESNodes and multiESEndpoint=true on the node. Set multiESPortalUrl if multies can't find the multi viewer at its viewPort on this host
+  - #4688 Percentiles and box plots work in dashboards and SPI Graph when one cluster is selected, with several selected they say to pick one
+  - #4688 Unique counts of several clusters show as 50+ in dashboards and SPI Graph, since clusters may have seen the same values
+  - #4688 When clusters define a field differently the first one in multiESNodes is used, and a warning is logged, so list the cluster you trust most first. A portal:// cluster can only add new fields
+  - #4688 Fix every search failing when one cluster's fields couldn't be loaded
   - #4660 multies can reach a cluster through its viewer instead of its databases, for example several arkstore hosts, with type:viewer in multiESNodes and multiESEndpoint=true on that viewer. The viewer only answers the searches a multi viewer makes, and only lets it change session tags, hunts, detection triage and history
   - #4627 Fix a request multies doesn't support never being answered, which held the viewer's connection open and kept it from shutting down for 20 seconds, it gets a 404 now
   - #4627 Fix the names of a cluster's OpenSearch/Elasticsearch nodes not being saved through multies, and the viewer logging an unhandled rejection when they can't be

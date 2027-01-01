@@ -71,7 +71,7 @@ search AND the widget's local filter).
           aria-valuemin="0"
           :aria-valuemax="progressMax"
           :aria-valuenow="shown(row)"
-          :title="`${formatShown(shown(row))} / ${formatShown(progressMax)}`">
+          :title="`${formatShown(shown(row))} / ${formatMax}`">
           <div
             class="metric-progress__bar"
             :style="progressStyle(shown(row))" />
@@ -117,7 +117,7 @@ import { sparkPath as sparkPathFor } from './sparkline';
 import ArkimeSessionField from '../../sessions/SessionField.vue';
 import FieldService from '../../search/FieldService';
 import { useSpigraphWidget } from './useSpigraphWidget';
-import { fetchMetric, fetchGraph, metricHistoKey, formatMetricValue, metricLabel as metricLabelFor, compareOffset, thresholdColor, percentOfTotal, formatPercent, percentNumber } from './widgetData';
+import { fetchMetric, fetchGraph, metricHistoKey, formatMetricValue, formatResult, metricLabel as metricLabelFor, compareOffset, thresholdColor, percentOfTotal, formatPercent, percentNumber } from './widgetData';
 import { showsPercent } from './viewModes';
 import { metricSeries } from '../../visualizations/metrics.js';
 
@@ -207,6 +207,7 @@ const shown = (row) => (percent.value ? percentOfTotal(row) : row.value);
 const formatShown = (v) => (percent.value ? formatPercent(v) : format(v));
 
 // a progress bar's full value, 0 for none; a percentage's is 100
+const formatMax = computed(() => (percent.value ? formatPercent(progressMax.value) : formatMetricValue(metricType.value, progressMax.value, metricAgg.value)));
 const progressMax = computed(() => (percent.value ? 100 : props.widget.gaugeMax > 0 ? props.widget.gaugeMax : 0));
 // the bar's share of the maximum, in the number's level color
 // (an empty bar for no value: a NaN width would be dropped and the bar drawn full)
@@ -266,7 +267,7 @@ const metricLabel = computed(() => metricLabelFor(metricType.value, metricAgg.va
 const title = computed(() => props.widget.title ||
   (fieldObj.value ? `${metricLabel.value} / ${fieldObj.value.friendlyName}` : metricLabel.value));
 
-const format = (v) => formatMetricValue(metricType.value, v, metricAgg.value);
+const format = (v) => formatResult(metricType.value, v, metricAgg.value);
 </script>
 
 <style scoped>

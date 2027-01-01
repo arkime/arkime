@@ -291,6 +291,10 @@ class ViewConfig {
    * all there is.
    */
   static checkTotp (req, res, next) {
+    // From a users db that keeps the secret to itself, see portalUsers.js
+    if (req.user?.totpElsewhere) {
+      return res.status(403).json({ success: false, text: 'Your TOTP code can\'t be checked here, use the viewer the packet portal goes to', i18n: 'api.viewConfig.totpElsewhere' });
+    }
     if (!req.user?.totpSecret) { return next(); }
 
     const grant = req.headers[GRANT_HEADER];

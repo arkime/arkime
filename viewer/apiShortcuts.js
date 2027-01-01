@@ -540,7 +540,7 @@ class ShortcutAPIs {
   }
 
   static async createInternalShortcut () {
-    if (internals.multiES) { return undefined; } // its users db is read only
+    if (internals.multiES || User.isReadOnly()) { return undefined; }
     const system = await ShortcutAPIs.#systemSupported();
     const findInternal = async () => {
       const { data } = await Db.searchShortcuts({ nameCheck: 'internal', all: true, size: 100 });

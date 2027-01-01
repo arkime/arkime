@@ -91,7 +91,7 @@ import FieldService from '../search/FieldService';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
-import { formatMetricValue, metricLabel as metricLabelFor } from './widgets/widgetData';
+import { formatResult, metricLabel as metricLabelFor } from './widgets/widgetData';
 import { VARIABLE_PARAM_PREFIX, MAX_VARIABLE_VALUES } from './widgets/dashboardVariables';
 
 const props = defineProps({
@@ -173,7 +173,7 @@ const showMetricRow = computed(() => !props.rows && metricField.value != null &&
 // the session count already has its own row
 const metricRows = computed(() => (props.rows || []).filter(r => r.label && r.label !== t('sessions.summary.sessions')));
 
-const formattedMetric = computed(() => formatMetricValue(props.metricType, props.data?.value, props.metricAgg));
+const formattedMetric = computed(() => formatResult(props.metricType, props.data?.value, props.metricAgg));
 
 const tooltipStyle = computed(() => {
   // Position tooltip to the top-right of the pointer

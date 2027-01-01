@@ -189,7 +189,15 @@ function clusterDbCollection (node, reqPath) {
 async function clusterDbAnswer (node, collName, op, id, query, body) {
   const { conn, viewer } = node.clusterDb;
   if (!op) { throw new Error(`Unsupported operation on ${collName}`); }
-  if (viewer) { return viewer.clusterDb(collName, op, id, query, body); }
+  if (viewer) {
+    const result = await viewer.clusterDb(collName, op, id, query, body);
+    // The multi viewer would connect to a node at its hostname, or take one with its own for itself. A portal is the only
+    // way to these, and a : is never a hostname
+    if (node.portal && collName === 'stats') {
+      for (const doc of [result._source, ...(result.hits?.hits ?? []).map(hit => hit._source)]) { if (doc) { doc.hostname = `portal:${node.portal}`; } }
+    }
+    return result;
+  }
   return MultiesClusterDb.answer(conn.collection(collName, DbClusterImpl.collectionOptions(collName)), op, id, query, body);
 }
 
@@ -749,7 +757,7 @@ function getSearch (req, res, preFetched) {
     obj.hits ??= { total: 0, hits: [] };
     for (let i = 1; i < results.length; i++) {
       if (results[i].error || !results[i].hits) {
-        console.log('ERROR - GET _search', req.query.index, req.query.type, results[i].error);
+        console.log('ERROR - GET _search', ArkimeUtil.sanitizeLine(req.params.index), ArkimeUtil.sanitizeLine(results[i].error));
         continue;
       }
       obj.hits.total += results[i].hits.total;
@@ -1001,9 +1009,19 @@ function fixQuery (node, body, doneCb) {
   finished = 1;
 }
 
-function combineResults (obj, result) {
+// One cluster's aggregations are the answer as they are, percentiles can't go through the merge
+function finishAggregations (obj, results, get = r => r) {
+  const only = results.length === 1 ? get(results[0])?.aggregations : undefined;
+  if (only) {
+    obj.aggregations = only;
+  } else {
+    aggConvert2Arr(obj.aggregations);
+  }
+}
+
+function combineResults (obj, result, only = false) {
   if (!result.hits) {
-    console.log('NO RESULTS', result);
+    console.log('NO RESULTS', ArkimeUtil.sanitizeLine(result.error ?? ''));
     return;
   }
 
@@ -1028,7 +1046,7 @@ function combineResults (obj, result) {
     facetAdd(obj.facets, result.facets);
   }
 
-  if (obj.aggregations && result.aggregations) {
+  if (obj.aggregations && result.aggregations && !only) {
     aggConvert2Obj(result.aggregations);
     aggAdd(obj.aggregations, result.aggregations);
   }
@@ -1043,7 +1061,7 @@ function sortResultsAndTruncate (search, obj) {
     }
 
     obj.hits.hits = obj.hits.hits.sort((a, b) => {
-      for (let i = 0; i < a.sort.length; i++) {
+      for (let i = 0; i < sortorder.length; i++) {
         if (a.sort[i] === b.sort[i]) {
           continue;
         }
@@ -1080,7 +1098,74 @@ function newResult (search) {
   return result;
 }
 
-app.post(['/MULTIPREFIX_fields/field/_search', '/MULTIPREFIX_fields/_search'], clusterDbOp('search'), function (req, res) {
+// A portal's node may have connected since the last ping, the multi viewer loads the fields again when one does
+async function pingPortals (req, res, next) {
+  await Promise.all(nodes.filter(node => node.portal && !node.active).map(async (node) => { node.active = await pingNode(node); }));
+  next();
+}
+
+// The multi viewer turns everyone's expressions, forced ones too, into searches of every cluster with these definitions.
+// So the first cluster to define a field wins, in multiESNodes order with the portals' last, and one that is down keeps
+// the definitions it had. A portal cluster can only add fields that use none of the names an earlier one has, and only
+// once every cluster that isn't a portal has answered.
+const FIELD_NAMES = ['dbField', 'dbField2', 'fieldECS'];
+const fieldNames = ({ _id, _source: f }) => [_id, ...FIELD_NAMES.map(key => f[key]), ...(f.aliases ?? [])].filter(Boolean);
+
+// Everyone's searches run a field's regex over all the field names, so from a portal only one that can't take long: like
+// the ones capture has, with one repeat at most
+function isQuickField (hit) {
+  if (fieldNames(hit).some(n => n.length > 256)) { return false; }
+  if (hit._source.regex === undefined) { return true; }
+  let repeats = 0;
+  const rest = hit._source.regex.replace(/\(\?:\(\?!(?:\\\.)?(?:[\w.\\]+|\([\w|]+\))\$\)\.\)\*|\[a-z\]\+/g, () => { repeats++; return ''; });
+  return repeats <= 1 && rest.length <= 256 && /^[\w\\.^$()|]*$/.test(rest);
+}
+
+function mergeFields (results, only) {
+  const warn = (node, id, msg, ...args) => {
+    node.fieldWarnings ??= new Set();
+    if (node.fieldWarnings.has(id) || node.fieldWarnings.size >= 100) { return; }
+    node.fieldWarnings.add(id);
+    console.log(`WARNING - cluster '%s' field '%s' ${msg}`, node.name, ArkimeUtil.sanitizeLine(id), ...args);
+  };
+  const byName = new Map(results.map(result => [result.cluster, result]));
+  const merged = new Map();
+  const owners = new Map([['cluster', 'multies']]); // each name a field has -> the first cluster with it
+  const ordered = [...nodes.filter(node => !node.portal), ...nodes.filter(node => node.portal)];
+  let missing;
+  for (const node of ordered.filter(n => !only || only.includes(n.name))) {
+    const hits = byName.get(node.name)?.hits?.hits;
+    if (Array.isArray(hits) && !byName.get(node.name).error) { node.lastFields = hits.filter(Config.isValidFieldDoc); }
+    if (!node.portal && !node.lastFields) { missing ??= node; }
+    if (node.portal && missing) {
+      if (!node.fieldsWait) { console.log("WARNING - not using the fields of cluster '%s' until cluster '%s' has answered", node.name, missing.name); }
+      node.fieldsWait = true;
+      continue;
+    }
+    const added = [];
+    for (const hit of node.lastFields ?? []) {
+      const first = merged.get(hit._id);
+      if (first) {
+        const differs = [...FIELD_NAMES, 'type'].find(key => (first.hit._source[key] ?? '') !== (hit._source[key] ?? ''));
+        if (differs) { warn(node, hit._id, "has a different %s, using the one of cluster '%s'", differs, first.node.name); }
+        continue;
+      }
+      if (node.portal) {
+        const taken = fieldNames(hit).find(n => owners.has(n));
+        if (taken) { warn(node, hit._id, "isn't used, cluster '%s' has a field with the name '%s'", owners.get(taken), ArkimeUtil.sanitizeLine(taken)); continue; }
+        if (!isQuickField(hit)) { warn(node, hit._id, 'isn\'t used, its regex or a name is too complex'); continue; }
+      }
+      merged.set(hit._id, { hit, node });
+      added.push(hit);
+    }
+    // After the loop, one cluster's fields may share names
+    for (const hit of added) { for (const n of fieldNames(hit)) { if (!owners.has(n)) { owners.set(n, node.name); } } }
+  }
+  return [...merged.values()].map(({ hit }) => hit);
+}
+
+app.post(['/MULTIPREFIX_fields/field/_search', '/MULTIPREFIX_fields/_search'], pingPortals, clusterDbOp('search'), function (req, res) {
+  const only = requestClusters(req);
   simpleGather(req, res, null, (err, results) => {
     const obj = {
       hits: {
@@ -1089,24 +1174,11 @@ app.post(['/MULTIPREFIX_fields/field/_search', '/MULTIPREFIX_fields/_search'], c
       }
     };
 
-    const unique = {};
-    for (let i = 0; i < results.length; i++) {
-      const result = results[i];
-
-      if (result.error) {
-        console.log('ERROR - POST /fields/field/_search', result.error);
-        return res.send(obj);
-      }
-
-      for (let h = 0; h < result.hits.hits.length; h++) {
-        const hit = result.hits.hits[h];
-        if (!unique[hit._id]) {
-          unique[hit._id] = 1;
-          obj.hits.total++;
-          obj.hits.hits.push(hit);
-        }
-      }
+    for (const { error } of results) {
+      if (error) { console.log('ERROR - POST /fields/field/_search', ArkimeUtil.sanitizeLine(error)); } // the other clusters' fields still work
     }
+    obj.hits.hits = mergeFields(results, only);
+    obj.hits.total = obj.hits.hits.length;
 
     const fieldsMap = Object.create(null);
     for (const { _source: f } of obj.hits.hits) {
@@ -1115,7 +1187,7 @@ app.post(['/MULTIPREFIX_fields/field/_search', '/MULTIPREFIX_fields/_search'], c
     sessionsFieldsMap = fieldsMap;
 
     // Add the cluster field definition for multi-viewer
-    if (!unique.cluster) {
+    if (!obj.hits.hits.some(hit => hit._id === 'cluster')) {
       obj.hits.total++;
       obj.hits.hits.push({
         _index: 'fields_v30',
@@ -1185,7 +1257,7 @@ app.post(['/:index/:type/_search', '/:index/_search'], clusterDbOp('search'), fu
       const obj = newResult(search);
 
       for (let i = 0; i < results.length; i++) {
-        combineResults(obj, results[i]);
+        combineResults(obj, results[i], results.length === 1);
       }
 
       if (obj.facets) {
@@ -1193,7 +1265,7 @@ app.post(['/:index/:type/_search', '/:index/_search'], clusterDbOp('search'), fu
       }
 
       if (obj.aggregations) {
-        aggConvert2Arr(obj.aggregations);
+        finishAggregations(obj, results);
       }
 
       sortResultsAndTruncate(search, obj);
@@ -1268,7 +1340,7 @@ function msearch (req, res) {
         obj.responses[h] = newResult(JSON.parse(lines[h * 2 + 1]));
 
         for (let i = 0; i < results.length; i++) {
-          combineResults(obj.responses[h], results[i].responses[h]);
+          combineResults(obj.responses[h], results[i].responses[h], results.length === 1);
         }
 
         if (obj.responses[h].facets) {
@@ -1276,7 +1348,7 @@ function msearch (req, res) {
         }
 
         if (obj.responses[h].aggregations) {
-          aggConvert2Arr(obj.responses[h].aggregations);
+          finishAggregations(obj.responses[h], results, r => r.responses[h]);
         }
 
         sortResultsAndTruncate(JSON.parse(lines[h * 2 + 1]), obj.responses[h]);
@@ -1417,8 +1489,11 @@ function connectViewer (node, remoteClusters) {
     process.exit(1);
   };
   if (node.notForViewer) { fail(`can't have ${node.notForViewer} with type:viewer, the viewer has its own settings`); }
+  const ownSecret = Config.get('serverSecret') || Config.get('passwordSecret');
+  if (node.portal) { return connectPortal(node, ownSecret, fail); }
+  if (/^portal:/i.test(node.url)) { fail('has a bad url, it must be portal://<node name>'); }
   const remote = remoteClusters[node.name];
-  const secret = node.serverSecret || remote?.serverSecret || remote?.passwordSecret || Config.get('serverSecret') || Config.get('passwordSecret');
+  const secret = node.serverSecret || remote?.serverSecret || remote?.passwordSecret || ownSecret;
   if (!secret) { fail('needs its viewer\'s serverSecret, in its [remote-clusters] entry or as serverSecret:<secret>'); }
 
   try {
@@ -1429,6 +1504,31 @@ function connectViewer (node, remoteClusters) {
     fail(`has a bad url: ${ArkimeUtil.sanitizeLine(err.message)}`);
   }
   console.log(`multies: viewer backend for cluster '${node.name}'`);
+}
+
+// Where the multi viewer listens, it has the packet portals
+function multiViewerUrl () {
+  const url = Config.get('multiESPortalUrl');
+  if (url) { return url; }
+  const viewHost = Config.get('viewHost');
+  const host = !viewHost || ['0.0.0.0', '::'].includes(viewHost) ? '127.0.0.1' : viewHost;
+  return `${Config.isHTTPS() ? 'https' : 'http'}://${host.includes(':') ? `[${host}]` : host}:${Config.get('viewPort', '8005')}${Config.basePath()}`;
+}
+
+// A portal://<node> cluster, asked through the multi viewer. Its secret is the multi viewer's, a portal needs that too
+function connectPortal (node, secret, fail) {
+  if (node.serverSecret) { fail('can\'t have serverSecret with portal://, its viewer has to have the same one as the multi viewer'); }
+  if (!secret) { fail('needs serverSecret or passwordSecret set, the same as the multi viewer and the node have'); }
+  const url = multiViewerUrl();
+  try {
+    const agent = new https.Agent({ keepAlive: true, keepAliveMsecs: 5000, maxSockets: 100, ...esSSLOptions, rejectUnauthorized: !ArkimeConfig.isInsecure([url]) });
+    const viewer = new MultiesViewer({ clusterName: node.portal, url, secret, httpAgent, httpsAgent: agent, timeout: backendTimeout });
+    node.sessionsImpl = viewer;
+    node.clusterDb = { viewer };
+  } catch (err) {
+    fail(`can't use multiESPortalUrl: ${ArkimeUtil.sanitizeLine(err.message)}`);
+  }
+  console.log(`multies: packet portal backend for cluster '${node.name}', node '${node.portal}' through ${ArkimeUtil.redactUrls(url)}`);
 }
 
 // The clients and backends for a cluster's own dbs

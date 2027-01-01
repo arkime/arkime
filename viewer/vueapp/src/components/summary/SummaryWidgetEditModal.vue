@@ -821,6 +821,7 @@ SPDX-License-Identifier: Apache-2.0
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { useStore } from 'vuex';
+import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { sortLocale } from '@common/i18nHelpers.js';
 import ArkimeFieldTypeahead from '../utils/FieldTypeahead.vue';
@@ -828,7 +829,7 @@ import { CIRCLE_MAX_NODES, DEFAULT_CIRCLE_MAX_NODES } from './widgets/connection
 import FieldService from '../search/FieldService';
 import { createShareableService } from '../users/ShareableService';
 import { metricIsAdditive, fieldIsAggregatable, circleColorFieldUsable, circleColorDbField, metricLabel, isNumericField } from './widgets/widgetData';
-import { hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, lengthOptions, defaultLength, fieldCountLimits, fieldUsableBy, isFieldPair, isFieldMode, isGeoFieldMode, isOptionalFieldMode, isStaticMode, isNavMode, isGaugeMode, allowsBucketInterval, allowsMultiField, allowsMultiMetric, allowsSplit, allowsOther, isListMode, hasLocalFilter, METRIC_AGGS, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, VIEW_MODE_LABEL_KEYS, isTreeMode, TREE_DEPTHS, DEFAULT_TREE_DEPTH, isTimelineMode, metricSlots, slotMetrics, metricAggsFor, isControlMode, allowsCompare, hasLevels, COMPARES, GAUGE_SHAPES, isBoxMode, boxMetric, boxRank, DEFAULT_BOX_METRIC, isFlowMapMode, isGeoField, isPercentileAgg, isMoversMode, MOVERS_SHOWS, allowsPercent } from './widgets/viewModes';
+import { hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, lengthOptions, defaultLength, fieldCountLimits, fieldUsableBy, isFieldPair, isFieldMode, isGeoFieldMode, isOptionalFieldMode, isStaticMode, isNavMode, isGaugeMode, allowsBucketInterval, allowsMultiField, allowsMultiMetric, allowsSplit, allowsOther, isListMode, hasLocalFilter, METRIC_AGGS, SPLIT_LENGTHS, BAR_MODES, BAR_ORIENTATIONS, SERIES_TYPES, Y_SCALES, VIEW_MODE_LABEL_KEYS, isTreeMode, TREE_DEPTHS, DEFAULT_TREE_DEPTH, isTimelineMode, metricSlots, slotMetrics, metricAggsFor, isControlMode, allowsCompare, hasLevels, COMPARES, GAUGE_SHAPES, isBoxMode, boxMetric, boxRank, DEFAULT_BOX_METRIC, isFlowMapMode, isGeoField, isPercentileAgg, isMoversMode, MOVERS_SHOWS, allowsPercent, mergesClusters } from './widgets/viewModes';
 import { SERIES_MATHS, MOVING_AVG_BUCKETS } from './widgets/seriesMath';
 import { defaultVariableName, VARIABLE_NAME_RE, CONTROL_TYPES } from './widgets/dashboardVariables';
 import { GRAPH_VIEW_MODES, graphFromWidget, nonNeg } from './dashboardConfig';
@@ -841,6 +842,7 @@ import { noteTimeText, parseNoteTime } from './widgets/annotationTime';
 const GraphService = createShareableService('spigraphConfig');
 
 const store = useStore();
+const route = useRoute();
 const { t, locale } = useI18n();
 
 const props = defineProps({
@@ -1098,10 +1100,10 @@ const boxRankValue = computed({
     form.value.metricAgg = v;
   }
 });
-// a multi viewer can't combine its clusters' percentiles, so it offers none
-const multiViewer = typeof MULTIVIEWER !== 'undefined' && !!MULTIVIEWER;
 // the aggregations the type takes: a spigraph-backed one a sum or a percentile
-const aggChoices = computed(() => metricAggsFor(form.value.viewMode, multiViewer));
+// SPI Graph can't draw a percentile of several clusters, a dashboard's widget says to pick one
+const noPercentiles = computed(() => props.pageGraph && mergesClusters(route));
+const aggChoices = computed(() => metricAggsFor(form.value.viewMode).filter(a => !(noPercentiles.value && isPercentileAgg(a))));
 const aggItems = computed(() => aggChoices.value.map(a => ({ title: t(`sessions.summary.agg.${a}`), value: a })));
 watch(aggChoices, (choices) => {
   if (!choices.includes(form.value.metricAgg)) { form.value.metricAgg = 'sum'; }
@@ -1194,10 +1196,8 @@ function viewModeLabel (vm) {
   return viewModeItems.value.find(i => i.value === vm)?.title || vm;
 }
 
-const viewModeItems = computed(() => allViewModeItems.value.filter(i => !props.graphOnly || GRAPH_VIEW_MODES.includes(i.value)));
-// a multi viewer can't combine its clusters' percentiles, so it has no box plot
+const viewModeItems = computed(() => allViewModeItems.value.filter(i => (!props.graphOnly || GRAPH_VIEW_MODES.includes(i.value)) && !(noPercentiles.value && isBoxMode(i.value))));
 const allViewModeItems = computed(() => Object.entries(VIEW_MODE_LABEL_KEYS)
-  .filter(([value]) => !(multiViewer && isBoxMode(value)))
   .map(([value, key]) => ({ title: t(key), value }))
   .sort((a, b) => a.title.localeCompare(b.title, sortLocale(locale.value))));
 

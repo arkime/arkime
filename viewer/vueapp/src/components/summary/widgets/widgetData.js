@@ -7,6 +7,7 @@ which needs per-value time series from /api/spigraph rather than the batched
 summary stream). Combines the global search expression with the widget's local
 filter and the global time window.
 */
+import { ref } from 'vue';
 import { dashboardRequest } from './dashboardRequests';
 import { metricSeries } from '../../visualizations/metrics.js';
 import { commaString, humanReadableBytes, buildListExpression } from '@common/vueFilters.js';
@@ -73,6 +74,17 @@ export function formatMetricValue (metricType, v, metricAgg) {
     return commaString(Math.round(v * 100) / 100);
   }
   return commaString(v || 0);
+}
+
+/** True while the page's results are merged from several clusters, see mergesClusters. */
+export const clustersMerged = ref(false);
+
+/** formatMetricValue for a result, not a tick or a maximum: '50+' for a unique
+ *  count of several clusters, they can't tell which values they both have. */
+export function formatResult (metricType, v, metricAgg) {
+  const text = formatMetricValue(metricType, v, metricAgg);
+  const atLeast = clustersMerged.value && v > 0 && metricAgg === 'cardinality' && metricType && metricType !== 'sessions';
+  return atLeast ? `${text}+` : text;
 }
 
 /** True when a field's values are numbers a metric can sum, average or take a

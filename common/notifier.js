@@ -19,7 +19,15 @@ class Notifier {
   static notifierTypes;
 
   static #notifiers;
+  static #forward;
   static #defaultAlerts = { esRed: false, esDown: false, esDropped: false, outOfDate: false, noPackets: false };
+
+  /**
+   * @ignore
+   * Have another viewer send every alert, it has the notifiers
+   * @param {function} fn - async (id, alertMessage) => the notifier's name, throws when it wasn't sent
+   */
+  static forwardAlerts (fn) { Notifier.#forward = fn; }
 
   static initialize (options) {
     // Names match the layouts each backend used before collections
@@ -344,11 +352,23 @@ class Notifier {
       return continueProcess('No id supplied for notifier');
     }
 
+    if (Notifier.#forward) {
+      let notifierName;
+      try {
+        notifierName = await Notifier.#forward(id, alertMessage);
+      } catch (err) {
+        const msg = `ERROR - alert for notifier (${ArkimeUtil.sanitizeStr(id)}) not sent: ${ArkimeUtil.sanitizeLine(err.message)}`;
+        console.log(msg);
+        return continueProcess(msg);
+      }
+      return continueProcess(undefined, notifierName);
+    }
+
     try {
       const notifier = await Notifier.getNotifier(id);
 
       if (!notifier) {
-        const msg = `ERROR - Cannot find notifier (${id}), no alert can be issued`;
+        const msg = `ERROR - Cannot find notifier (${ArkimeUtil.sanitizeLine(id)}), no alert can be issued`;
         if (ArkimeConfig.debug) { console.log(msg); }
         return continueProcess(msg);
       }

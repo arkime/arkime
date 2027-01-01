@@ -68,9 +68,21 @@ SPDX-License-Identifier: Apache-2.0
             class="widget-resize widget-resize--se"
             :title="$t('sessions.summary.dragToResize')"
             @mousedown.stop.prevent="startResize(w, $event, 'both')" />
+          <!-- percentiles can't be combined across clusters -->
+          <WidgetCard
+            v-if="needsOneCluster(w)"
+            :title="w.title || defaultWidgetTitle(w)"
+            :widget-id="w.id"
+            :has-data="false"
+            :empty-text="$t('sessions.summary.oneClusterOnly')"
+            :info-items="widgetInfo(w)"
+            :link="widgetLinks[w.id]"
+            :graph="widgetGraphs[w.id]"
+            @edit="openEdit(w.id)"
+            @remove="removeWidgetLocal(w)" />
           <!-- multi-field nested pie/treemap, split pie, and icicle and sankey (any field count) -->
           <HierarchyWidget
-            v-if="w.viewMode === 'sankey' || w.viewMode === 'icicle' || isSplitPie(w) || (isMultiField(w) && (w.viewMode === 'pie' || w.viewMode === 'treemap'))"
+            v-else-if="w.viewMode === 'sankey' || w.viewMode === 'icicle' || isSplitPie(w) || (isMultiField(w) && (w.viewMode === 'pie' || w.viewMode === 'treemap'))"
             :widget="w"
             :reload-nonce="reloadNonce"
             :color-scheme="colorScheme"
@@ -398,6 +410,7 @@ import setReqHeaders from '@common/setReqHeaders';
 import { startQuery, finishQuery, addQueryPart } from '@common/queryTimes.js';
 import ArkimeError from '../utils/Error.vue';
 import SummaryWidget from './SummaryWidget.vue';
+import WidgetCard from './widgets/WidgetCard.vue';
 import MatrixWidget from './widgets/MatrixWidget.vue';
 import MetricsChartWidget from './widgets/MetricsChartWidget.vue';
 import BoxPlotWidget from './widgets/BoxPlotWidget.vue';
@@ -430,8 +443,8 @@ import NavigationWidget from './widgets/NavigationWidget.vue';
 import ControlWidget from './widgets/ControlWidget.vue';
 import { controlVariable, substituteExpression, withoutVariableParams } from './widgets/dashboardVariables';
 import SummaryChartTooltip from './SummaryChartTooltip.vue';
-import { isStreamMode, isFieldMode, isGeoFieldMode, isListMode, hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, defaultLength, allowsMultiField, allowsSplit, allowsBucketInterval, isGaugeMode, isTreeMode, isNavMode, isStaticMode, isTimelineMode, metricSlots, slotMetrics, hasLevels, allowsCompare, isMoversMode, isBoxMode, boxMetric, boxRank, showsPercent } from './widgets/viewModes';
-import { summaryRequestWidget, setSummaryExpressions, combinedExpression, widgetFields, metricLabel, widgetFullPageLink, widgetThresholds, defaultWidgetTitle, dashboardPageQuery, circleColorDbField } from './widgets/widgetData';
+import { isStreamMode, isFieldMode, isGeoFieldMode, isListMode, hasMetric, hasMetricAgg, hasLength, hasOrder, isSampleSize, defaultLength, allowsMultiField, allowsSplit, allowsBucketInterval, isGaugeMode, isTreeMode, isNavMode, isStaticMode, isTimelineMode, metricSlots, slotMetrics, hasLevels, allowsCompare, isMoversMode, isBoxMode, boxMetric, boxRank, showsPercent, needsPercentiles, mergesClusters } from './widgets/viewModes';
+import { summaryRequestWidget, setSummaryExpressions, combinedExpression, widgetFields, metricLabel, widgetFullPageLink, widgetThresholds, defaultWidgetTitle, dashboardPageQuery, circleColorDbField, clustersMerged } from './widgets/widgetData';
 import { DEFAULT_CIRCLE_MAX_NODES } from './widgets/connectionCircle';
 import { setVisibilityProbe, recheckVisible } from './widgets/dashboardRequests';
 import FieldService from '../search/FieldService';
@@ -531,6 +544,11 @@ const isSplitWaffle = (w) => w?.viewMode === 'waffle' && !!w.splitField;
 // stream-mode widgets the host stream doesn't feed: they fetch for themselves
 const selfFetches = (w) => isMultiField(w) || isSplitPie(w) || isSplitWaffle(w);
 
+const merged = computed(() => mergesClusters(route));
+const needsOneCluster = (w) => merged.value && needsPercentiles(w);
+// the widgets the host stream feeds
+const isStreamed = (w) => !!w.field && isStreamMode(w.viewMode) && !selfFetches(w) && !needsOneCluster(w);
+
 // Drag-to-resize: a handle on the right edge changes width (1-4 cols), the bottom
 // edge changes height (1-8 rows), the corner does both. Deltas snap to the grid
 // (4 equal columns + 8px gap; 160px row unit). Persists on release.
@@ -612,7 +630,7 @@ const makeEntry = (def) => ({
   data: [],
   // only single-field stream widgets are fed by the host stream; multi-field
   // pie/table and self-fetch modes manage their own loading
-  loading: !!def.field && isStreamMode(def.viewMode) && !selfFetches(def),
+  loading: isStreamed(def),
   error: null
 });
 
@@ -1068,7 +1086,7 @@ const generateSummary = async () => {
 
     // Stream only single-field stream-mode widgets; heatmap/treemap/intersection
     // and multi-field pie/table self-fetch. An empty list still returns the stats chunk.
-    const fieldDefs = props.widgets.filter(w => w.field && isStreamMode(w.viewMode) && !selfFetches(w));
+    const fieldDefs = props.widgets.filter(isStreamed);
     const body = buildRequestBody(fieldDefs, cancelId);
 
     // Create abort controller for request cancellation
@@ -1557,7 +1575,7 @@ const onEditClose = () => {
 // switching back from a self-fetch mode (they have no streamed data yet)
 const hostRefetches = (prev, updated) => {
   const becameStream = isStreamMode(updated.viewMode) && !isStreamMode(prev.viewMode);
-  return isStreamMode(updated.viewMode) && !selfFetches(updated) && (
+  return isStreamMode(updated.viewMode) && !selfFetches(updated) && !needsOneCluster(updated) && (
     becameStream ||
     prev.field !== updated.field ||
     prev.length !== updated.length ||
@@ -1652,7 +1670,7 @@ const addWidget = (def) => {
   // configured single-field stream widgets fetch immediately; self-fetch modes
   // (heatmap/treemap/intersection + multi-field pie/table) fetch themselves and an
   // unconfigured widget waits for its editor
-  if (def.field && isStreamMode(def.viewMode) && !selfFetches(def)) {
+  if (isStreamed(def)) {
     fetchWidgets([def]);
   }
   // bring the new widget into view + flash it (it may be below the fold)
@@ -1677,6 +1695,12 @@ watch(maximizedId, (id) => {
 watch(() => summary.value?.fields?.map(f => f.id), (ids) => {
   if (maximizedId.value && !ids?.includes(maximizedId.value)) { toggleMaximize(maximizedId.value); }
 });
+// a widget that needs one cluster has nothing loaded until one is picked, and a unique count changes
+watch(merged, (value) => {
+  clustersMerged.value = value;
+  if (summary.value?.fields?.some(w => needsPercentiles(w) || w.metricAgg === 'cardinality')) { generateSummary(); }
+});
+clustersMerged.value = merged.value;
 // dashboards reuse widget ids (w0, w1, ...), so another one's widget would take it over
 watch(() => route.query.dashboard, () => {
   if (maximizedId.value) { toggleMaximize(maximizedId.value); }
@@ -1691,7 +1715,7 @@ const duplicateWidget = (id) => {
   if (index === -1 || !canDuplicate(id)) { return; }
   const def = { ...normalizeWidget(fields[index]), id: Utils.createRandomString() };
   fields.splice(index + 1, 0, makeEntry(def));
-  if (def.field && isStreamMode(def.viewMode) && !selfFetches(def)) { fetchWidgets([def]); }
+  if (isStreamed(def)) { fetchWidgets([def]); }
   emitWidgetConfigChange();
   scrollToWidget(def.id);
 };
@@ -1720,7 +1744,7 @@ const applyWidgets = (defs) => {
   summary.value.fields = defs.map((def) => {
     const prev = entries.get(def.id);
     if (!prev) {
-      if (def.field && isStreamMode(def.viewMode) && !selfFetches(def)) { toFetch.push(def); }
+      if (isStreamed(def)) { toFetch.push(def); }
       return makeEntry(def);
     }
     if (JSON.stringify(normalizeWidget(prev)) === JSON.stringify(def)) { return prev; }

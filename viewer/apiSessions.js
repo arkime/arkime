@@ -1032,7 +1032,9 @@ class SessionAPIs {
               });
               pres.on('end', () => {
                 const buffer = Buffer.concat(chunks);
-                if (pres.statusCode !== 200) {
+                if ((check || pres.statusCode !== 200) && buffer.length > 1024 * 1024) {
+                  console.log(`ERROR - node ${ArkimeUtil.sanitizeStr(fields.node)} answered ${pres.statusCode} with too much for ${ArkimeUtil.sanitizeStr(sessionPath)}`);
+                } else if (pres.statusCode !== 200) {
                   SessionAPIs.#remotePcapError(fields.node, sessionPath, pres.statusCode, buffer, writerOptions);
                 } else if (check) {
                   SessionAPIs.#mergeLinkTypeCheck(buffer, writerOptions.check);
@@ -1392,7 +1394,7 @@ class SessionAPIs {
           res.write(Pcap.makeShbNg());
           writerOptions.writeHeader = false;
         }
-      } else if (blockType === 0x00000001) { // Interface Description Block
+      } else if (blockType === 0x00000001 && blockLen >= 20) { // Interface Description Block
         flush(pos);
         start = pos + blockLen;
         const linkType = buffer.readUInt16LE(pos + 8);
@@ -2513,7 +2515,7 @@ class SessionAPIs {
     const percent = req.query.interval === 'hourOfWeek' ? undefined : ViewerUtils.metricPercent(req.query.metricAgg);
     req.metricPercentile = undefined;
     if (metricDbField && percent) {
-      if (Config.getBool('multiES', false)) {
+      if (ViewerUtils.mergesClusters(req.query.cluster)) {
         return res.serverError(400, 'Percentiles are not supported across clusters', 'api.sessions.percentilesMultiES');
       }
       req.metricPercentile = { field: metricDbField, percent, key: `${metricDbField}:p${percent}` };
@@ -3596,8 +3598,10 @@ class SessionAPIs {
     let child;
     let writeStream;
     let fifoPath;
+    const remote = new AbortController(); // the request to the node that has the packets
 
     const cleanup = () => {
+      remote.abort();
       if (writeStream && !writeStream.destroyed) { try { writeStream.destroy(); } catch (e) { /* ignore */ } }
       if (fifoPath) { fs.unlink(fifoPath, () => {}); fifoPath = undefined; }
     };
@@ -3794,7 +3798,7 @@ class SessionAPIs {
           pres.on('data', tapFeed);
         }, (err) => {
           finish(502, 'error contacting remote node: ' + ArkimeUtil.safeStr(err.message || err));
-        }, req.query.cluster);
+        }, req.query.cluster, remote.signal);
       }
     };
 
@@ -4187,8 +4191,8 @@ class SessionAPIs {
         const boxDbField = ViewerUtils.metricDbField(spec.metrics[0].exp, 'sum');
         if (boxDbField) { spec.boxDbField = boxDbField; }
       }
-      // a multi viewer can't combine the clusters' percentiles into one
-      if ((spec.percent || spec.boxDbField) && spec.metrics.length && Config.getBool('multiES', false)) {
+      // several clusters' percentiles can't be combined into one
+      if ((spec.percent || spec.boxDbField) && spec.metrics.length && ViewerUtils.mergesClusters(req.query.cluster)) {
         spec.unsupported = 'Percentiles are not supported across clusters';
       }
       // a pair's ranking is exact only top first, by sessions or a sum (a pair
