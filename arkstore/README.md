@@ -283,7 +283,7 @@ be in, reads and writes, other accounts can't. A store made by an Arkime build f
 
 ## Building
 
-`easybutton-build.sh` builds it, and the top-level `make install` builds and installs it with the rest of Arkime, so
+`easybutton-build.sh` and the top-level `make` build it, and `make install` installs it with the rest of Arkime, so
 the packages have it. By hand, after `./configure`, from the top of the tree:
 
 ```bash

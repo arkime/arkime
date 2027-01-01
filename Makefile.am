@@ -24,7 +24,15 @@ SUBDIRS += tests
 # Fetching the headers first (a no-op once they are cached) means none of them download.
 NODE_GYP_ENSURE = npx --yes node-gyp install --ensure
 
-# arkstore is built here, not in SUBDIRS: arkstore.node needs node's headers, and node is only on the PATH for install
+# arkstore is built here, not in SUBDIRS: it needs node's headers and SQLite, and a build without them, like
+# easybutton's before it has node, skips it. install needs it, so there it's an error.
+all-local:
+	@if $(MAKE) -s -C arkstore check 2>/dev/null; then \
+	  $(MAKE) -C arkstore all; \
+	else \
+	  echo "ARKIME: skipping arkstore"; \
+	fi
+
 install-exec-local:
 	$(MKDIR_P) $(DESTDIR)@prefix@
 	$(NODE_GYP_ENSURE)
