@@ -1,5 +1,5 @@
 # ESProxy
-use Test::More tests => 449;
+use Test::More tests => 486;
 use ArkimeTest;
 use Cwd;
 use URI::Escape;
@@ -162,6 +162,7 @@ sub bulkPost {
     return $ArkimeTest::userAgent->request($r);
 }
 my $nodeField = esGet("/tests_fields/_doc/node")->{_source};
+my $protoStats = esGet("/tests_stats/_doc/test");
 
 # capture logs any error, so a bulk with nothing left after dropping keys is answered as a success
 $response = bulkPost("test", qq({"update":{"_index":"tests_fields","_id":"node"}}\n{"doc":{"dbField2":"esproxyhack"}}\n));
@@ -204,6 +205,42 @@ ok (esGet("/tests_fields/_doc/esproxy.del1")->{found}, "first dropped field dele
 ok (esGet("/tests_fields/_doc/esproxy.del2")->{found}, "second dropped field delete left the field");
 esDelete("/tests_fields/_doc/esproxy.del1?refresh=true");
 esDelete("/tests_fields/_doc/esproxy.del2?refresh=true");
+
+# An update can't give an existing field a value that makes viewers skip it
+foreach my $test (
+    ['{"help":5}', "number help"],
+    ['{"help":null}', "null help"],
+    ['{"friendlyName":["a"]}', "array friendlyName"],
+    ['{"category":{"a":1}}', "object category"],
+    ['{"aliases":"a"}', "string aliases"],
+    ['{"aliases":["toString"]}', "builtin name alias"],
+) {
+    $response = bulkPost("test", qq({"update":{"_index":"tests_fields","_id":"node"}}\n{"doc":$test->[0]}\n));
+    is ($response->code, 200, "bulk field update with $test->[1] answered");
+    like ($response->content, qr/"items":\[\]/, "bulk field update with $test->[1] not applied");
+}
+eq_or_diff (esGet("/tests_fields/_doc/node")->{_source}, $nodeField, "field unchanged by bad updates");
+
+# Viewers can't read any reply with one of these keys in it, so never store them
+foreach my $key ('"__proto__":"x"', '"\\u005f_proto__":"x"', '"a":[{"__proto__":{}}]', '"constructor":{"prototype":{}}') {
+    foreach my $test (
+        [qq({"index":{"_index":"tests_fields","_id":"esproxy.protokey"}}\n{"friendlyName":"x","group":"general","help":"x","type":"termfield","dbField2":"esproxyproto",$key}\n), "new field"],
+        [qq({"update":{"_index":"tests_fields","_id":"node"}}\n{"doc":{"help":"x",$key}}\n), "field update"],
+        [qq({"index":{"_index":"tests_sessions3-2024","_id":"protokey"}}\n{"node":"test",$key}\n), "session"],
+    ) {
+        is (bulkPost("test", $test->[0])->code, 400, "bulk $test->[1] with $key rejected");
+    }
+    foreach my $test (
+        ["tests_stats/_doc/test", qq({"hostname":"$protoStats->{_source}->{hostname}",$key})],
+        ["tests_dstats/_doc/test-1-5", qq({"nodeName":"test",$key})],
+        ["tests_files/_doc/test-99999", qq({"node":"test","num":99999,$key})],
+    ) {
+        my $r = HTTP::Request->new('POST', "http://test:test\@$ArkimeTest::host:7200/$test->[0]");
+        $r->header('Content-Type' => 'application/json');
+        $r->content($test->[1]);
+        is ($ArkimeTest::userAgent->request($r)->code, 400, "POST $test->[0] with $key rejected");
+    }
+}
 
 # A new field has to be a definition viewers can use, dropped before it is stored
 foreach my $test (

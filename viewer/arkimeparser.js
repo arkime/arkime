@@ -616,12 +616,18 @@ function formatQuery (yy, field, op, value, completed) {
   const nonShortcuts = ListToArray(value, true);
 
   const shortcutsObj = formatShortcutsQuery(yy, field, op, value);
-  if (nonShortcuts.length === 0) { return shortcutsObj; }
+  if (nonShortcuts.length === 0) {
+    // Nothing here could turn into matching everything once it is negated
+    if (!shortcutsObj) { throw value + ' - Shortcut not found'; }
+    return shortcutsObj;
+  }
 
-  const normalObj = formatNormalQuery(yy, field, op, value, completed);
-  if (!shortcutsObj) { return normalObj; }
+  if (!shortcutsObj) { return formatNormalQuery(yy, field, op, value, completed); }
 
-  if (op === 'eq') { return { bool: { should: [normalObj, shortcutsObj] } }; } else { return { bool: { must_not: [normalObj, shortcutsObj] } }; }
+  if (op === 'eq') { return { bool: { should: [formatNormalQuery(yy, field, op, value, completed), shortcutsObj] } }; }
+
+  // Not either of them, so both have to be the eq version
+  return { bool: { must_not: [formatNormalQuery(yy, field, 'eq', value, completed), formatShortcutsQuery(yy, field, 'eq', value)] } };
 }
 
 function formatShortcutsQuery (yy, field, op, value, shortcutParent) {
@@ -1136,7 +1142,7 @@ function ListToArrayShortcuts (yy, text) {
     if (str.match(/[*?]/)) {
       const re = new RE2('^' + str.substring(1).replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
       for (const s of Object.keys(yy.shortcuts)) {
-        if (s.match(re)) { nstrs.push('$' + s); }
+        if (s.match(re) && (!yy.wildcardShortcut || yy.wildcardShortcut(yy.shortcuts[s]))) { nstrs.push('$' + s); }
       }
     } else {
       nstrs.push(str);
