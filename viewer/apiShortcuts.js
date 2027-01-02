@@ -11,6 +11,7 @@ const Db = require('./db.js');
 const util = require('util');
 const ArkimeUtil = require('../common/arkimeUtil');
 const User = require('../common/user');
+const ViewerUtils = require('./viewerUtils');
 const internals = require('./internals');
 
 class Mutex {
@@ -67,13 +68,17 @@ class ShortcutAPIs {
   // clean rejection.
   static #validTypes = new Set(['ip', 'string', 'number']);
 
-  static async #normalizeShortcut (shortcut) {
+  static async #normalizeShortcut (shortcut, old) {
     if (!ArkimeUtil.isString(shortcut.type) || !ShortcutAPIs.#validTypes.has(shortcut.type)) {
       return { type: shortcut.type, values: [], invalidUsers: [], error: 'Invalid shortcut type', errorI18n: 'api.shortcuts.invalidType' };
     }
 
     // comma/newline separated value -> array of values
     const values = ArkimeUtil.commaOrNewlineStringToArray(shortcut.value);
+    // one that already had more can still be changed when it doesn't grow
+    if (values.length > Math.max(ViewerUtils.MAX_SHORTCUT_VALUES, old?.[shortcut.type]?.length ?? 0)) {
+      return { type: shortcut.type, values: [], invalidUsers: [], error: `A shortcut can have at most ${ViewerUtils.MAX_SHORTCUT_VALUES} values`, errorI18n: 'api.shortcuts.tooManyValues', errorParams: { max: ViewerUtils.MAX_SHORTCUT_VALUES } };
+    }
     shortcut[shortcut.type] = values;
 
     const type = shortcut.type;
@@ -316,15 +321,19 @@ class ShortcutAPIs {
         };
         if (system) { newShortcut.system = true; }
 
-        const { type, values, invalidUsers, error, errorI18n } = await ShortcutAPIs.#normalizeShortcut(newShortcut);
+        const { type, values, invalidUsers, error, errorI18n, errorParams } = await ShortcutAPIs.#normalizeShortcut(newShortcut);
 
         if (error) {
           ShortcutAPIs.#shortcutMutex.unlock();
-          return res.serverError(403, error, errorI18n);
+          return res.serverError(403, error, errorI18n, errorParams);
         }
 
         try {
-          const id = await Db.createShortcut(newShortcut);
+          const id = await ViewerUtils.saveNew(req, `shortcut ${user.userId}`, () => Db.numberOfShortcutsBy(user.userId), () => Db.createShortcut(newShortcut));
+          if (id === undefined) {
+            ShortcutAPIs.#shortcutMutex.unlock();
+            return res.serverError(403, `You can't have more than ${ViewerUtils.MAX_SAVED} shortcuts, delete some first`, 'api.shortcuts.tooMany', { max: ViewerUtils.MAX_SAVED });
+          }
           newShortcut.id = id;
           newShortcut.type = type;
           newShortcut.value = values.join('\n');
@@ -451,11 +460,11 @@ class ShortcutAPIs {
             }
           }
 
-          const { values, invalidUsers, error, errorI18n } = await ShortcutAPIs.#normalizeShortcut(sentShortcut);
+          const { values, invalidUsers, error, errorI18n, errorParams } = await ShortcutAPIs.#normalizeShortcut(sentShortcut, fetchedSource);
 
           if (error) {
             ShortcutAPIs.#shortcutMutex.unlock();
-            return res.serverError(403, error, errorI18n);
+            return res.serverError(403, error, errorI18n, errorParams);
           }
 
           // sets the owner if it has changed
@@ -465,8 +474,11 @@ class ShortcutAPIs {
           }
 
           try {
-            await Db.setShortcut(req.params.id, sentShortcut);
+            const saved = await ViewerUtils.saveOwned(req, 'shortcut', sentShortcut.userId, fetchedSource.userId, Db.numberOfShortcutsBy, () => Db.setShortcut(req.params.id, sentShortcut));
             ShortcutAPIs.#shortcutMutex.unlock();
+            if (!saved) {
+              return res.serverError(403, `${sentShortcut.userId} can't have more than ${ViewerUtils.MAX_SAVED} shortcuts`, 'api.shortcuts.ownerTooMany', { user: sentShortcut.userId, max: ViewerUtils.MAX_SAVED });
+            }
             sentShortcut.value = values.join('\n');
             sentShortcut.users = sentShortcut.users.join(',');
 

@@ -151,12 +151,23 @@ NOTICE: Create a parliament config file before upgrading (see https://arkime.com
   - #4688 Fix requests waiting for the next keepalive when a packet portal's node went away
   - #4688 Fix a bad answer from another node stopping the viewer or all hunts
   - #4688 Fix [user-role-mappings] not being used when the users db is read only
+  - #4689 A user, except an admin, can have up to 100 each of views, shortcuts and every type of layout and dashboard. Views, layouts and dashboards can be up to 256KB and shortcuts can have up to 65,536 values. What is already saved still works
+  - #4689 The packets of a session stop at 32MB of data, a find highlights up to 1MB of matches, and a search expression with too many values is an error
+  - #4689 The ES Tasks tab only shows the text of searches to users with the dbAdmin role
+  - #4689 Adding or removing tags from a page on another web site is refused, scripts still work
+  - #4689 esProxy doesn't let a sensor replace another node's sessions, change or reuse an existing field's names and aliases, or add fields once there are 5,000
+  - #4689 Large downloads use much less memory, and Connections, Featherprint and searches with long lists of ips are faster
+  - #4689 Fix a slow export of many sessions ending early without an error
+  - #4689 Fix one bad periodic query, detection or session stopping the others from being handled, and only the first 1,000 periodic queries running
+  - #4689 Fix a hunt that says it is running but isn't never continuing, and playing a hunt that is already running or queued is an error
+  - #4689 Fix History not having requests whose client left before the response, or searches of a cluster that doesn't exist
 ## Multies
   - #4688 multies can reach a cluster through its node's packet portal, for example several arkstore hosts behind NAT, with portal://<node name> in multiESNodes and multiESEndpoint=true on the node. Set multiESPortalUrl if multies can't find the multi viewer at its viewPort on this host
   - #4688 Percentiles and box plots work in dashboards and SPI Graph when one cluster is selected, with several selected they say to pick one
   - #4688 Unique counts of several clusters show as 50+ in dashboards and SPI Graph, since clusters may have seen the same values
   - #4688 When clusters define a field differently the first one in multiESNodes is used, and a warning is logged, so list the cluster you trust most first. A portal:// cluster can only add new fields
   - #4688 Fix every search failing when one cluster's fields couldn't be loaded
+  - #4689 A file expression can match up to 10,000 files in each cluster, and more than that is an error, it used to only look at the first 500
   - #4660 multies can reach a cluster through its viewer instead of its databases, for example several arkstore hosts, with type:viewer in multiESNodes and multiESEndpoint=true on that viewer. The viewer only answers the searches a multi viewer makes, and only lets it change session tags, hunts, detection triage and history
   - #4627 Fix a request multies doesn't support never being answered, which held the viewer's connection open and kept it from shutting down for 20 seconds, it gets a 404 now
   - #4627 Fix the names of a cluster's OpenSearch/Elasticsearch nodes not being saved through multies, and the viewer logging an unhandled rejection when they can't be

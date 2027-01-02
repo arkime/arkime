@@ -97,7 +97,7 @@ Notes on the diagram:
 | Anonymous / unauthenticated web clients | Untrusted | See [What needs no login](#what-needs-no-login). |
 | `arkimeUser` and the other per-app user roles (`cont3xtUser`, `wiseUser`, `parliamentUser`, `mcpUser`) | Partly trusted | Authenticated analysts. They are kept within their roles and settings (below), but those settings are mostly *limits*, not hard isolation. |
 | Custom `role:` roles | Same as the roles and settings they carry | A custom role only grants the system roles and settings put in it, and adds its own forced expression and time limit. Users in a role's `roleAssigners` can add and remove users from it, so they are trusted to hand out what the role grants. |
-| Editors of a shared item (in its `editRoles` / `editUsers`) | Trusted for that item | They can change everything about it except admin-only flags. For a **system shortcut** that includes its values, which feed capture's rules (see [Detections and rules](#detections-and-rules)). |
+| Editors of a shared item (in its `editRoles` / `editUsers`) | Trusted for that item | They can change everything about it except admin-only flags. Editing doesn't change the owner, so for a **periodic query** that means searching with its creator's access (see [Things that are by design](#things-that-are-by-design)). For a **system shortcut** that includes its values, which feed capture's rules (see [Detections and rules](#detections-and-rules)). |
 | `arkimeAdmin`, `usersAdmin`, `cont3xtAdmin`, `wiseAdmin`, `parliamentAdmin`, `dbAdmin` | Trusted for their area | They can change config, users, notifiers, sources and the database. Pointing these at bad or dangerous URLs is not a vulnerability. |
 | `superAdmin` | Trusted | Has every role. Restrictions that come **from roles** don't apply to it, but its **own** forced expression, time limit and hide settings still do. |
 | Config files, command-line options, environment variables | Fully trusted | Bad config that crashes or misbehaves at startup is out of scope. |
@@ -111,15 +111,15 @@ esProxy exists so that a compromised sensor can't take over the cluster. A senso
 
 A sensor **may**:
 - Write session documents, but only for its own node.
-- Add new fields. Those fields can't take a database name that another field already uses.
-- Change the display keys of a field: `category`, `friendlyName`, `help`, `aliases`.
+- Add new fields, until there are 5,000. Those fields can't take a database name, ECS name or alias that another field already uses.
+- Change the display keys of a field: `category`, `friendlyName`, `help`.
 - Write its own stats, sequence and file documents.
 - Create new detections for its own node, and update only the `seen` counts of detections it created (with the detections work).
 - Read what capture needs, such as `lookups` for shortcuts.
 
 A sensor **may not**:
-- Redefine or delete an existing field. Field definitions control how every viewer compiles queries, including forced expressions.
-- Write sessions for another node, or pin or version session documents.
+- Redefine or delete an existing field, or change its aliases. Field definitions control how every viewer compiles queries, including forced expressions.
+- Write sessions for another node, replace one of another node's by its id, or pin or version session documents.
 - Change another sensor's documents, change triage on any detection, or replace an existing detection.
 - Read or write users, hunts, views, settings or other user data.
 
@@ -150,7 +150,7 @@ They do **not** filter **derived stores**, which have their own data and are not
 |---|---|---|
 | Detections (`/api/detections*`, `/api/detection/:id`, triage) | Every detection: rule, severity, hosts, IPs | `hideDetections` |
 | Featherprint devices (`/api/featherprint/ip/:ip`, `/search`, `/history/:ip`, `/state`) | Every tracked device: IP, MAC, hostnames, device type | `hideFeatherprint` |
-| Stats | Capture node and database health | `hideStats` |
+| Stats | Capture node and database health, and who is running searches, but the query text only with `dbAdmin` | `hideStats` |
 | Files | Pcap file names and paths | `hideFiles` |
 
 Opening the sessions behind a detection or a device *is* a session search, so the user's restrictions apply there. A user with a forced expression usually needs `hideDetections` and `hideFeatherprint` set on the same role. Featherprint's device changes are raised as detections, so `hideFeatherprint` alone does not hide them. Getting past a hide setting is in scope. A user without one seeing the whole store is by design.
@@ -211,6 +211,8 @@ These come up often in reports and scans. They are not vulnerabilities.
 
 - **Session id access.** Anyone who has a session id can open that session and its packets (subject to `hidePcap`/`disablePcapDownload`). Session ids are not secrets, and there is no per-session ACL.
 - **No per-user field ACL.** Except for `emailSearch`, every user can query, aggregate and see every field.
+- **Periodic query editors search as the creator.** A periodic query always runs as its creator, with the creator's forced expressions, shortcuts and `emailSearch`. Editing one doesn't change its owner, so its editors can run any search with the creator's access and see how many sessions matched. Only give edit roles to users trusted with that. Changing the owner does turn the query off and clears its edit roles.
+- **The default `serverSecret`.** With neither `serverSecret` nor `passwordSecret` set, nodes sign their requests to each other with a well known default. Setting one is the operator's job.
 - **Cluster selection.** In multi-viewer, a missing `cluster` parameter means all clusters. There is no per-user cluster ACL.
 - **multies has no per-user auth.** It is meant to run on localhost or behind `multiESBasicAuth`. It is a database proxy, so treat it like the database.
 - **Packet portal nodes can read users.** With `packetPortalUsers=true`, a node that passes the portal's checks can read every user, view and shortcut, never `passStore`, `totpSecret` or `cont3xt`, and that request can change none of them. It can also send any text through any notifier whose id it knows, 60 a minute, but never sees a notifier's settings. What it sees of a user is what esProxy lets a sensor see. `packetPortalUsers` won't start without a `[packetportal-nodes]` (or `[esproxy-sensors]`) section.

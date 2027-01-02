@@ -1,4 +1,4 @@
-use Test::More tests => 86;
+use Test::More tests => 93;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -125,3 +125,18 @@ my $json;
     esGet("/_flush");
     esGet("/_refresh");
     countTest(0, "date=-1&expression=" . uri_escape("tags==MANY1"));
+
+# a browser says when another site sent the request, those need the token. Scripts send neither header
+    foreach my $test (
+        [["Sec-Fetch-Site" => "cross-site"], 500, "cross-site"],
+        [["Sec-Fetch-Site" => "same-site"], 500, "same-site"],
+        [["Origin" => "http://example.com"], 500, "other origin"],
+        [["Origin" => "null"], 500, "null origin"],
+        [["Sec-Fetch-Site" => "same-origin", "Origin" => "http://$ArkimeTest::host:8123"], 200, "same-origin"],
+        [[], 200, "script"],
+    ) {
+        my $response = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8123/api/sessions/addtags?date=-1&expression=" . uri_escape("tags==nosuchtag"), Content => "tags=CROSSSITE", @{$test->[0]});
+        is ($response->code, $test->[1], "addtags without a token $test->[2]");
+    }
+    my $response = $ArkimeTest::userAgent->post("http://$ArkimeTest::host:8123/api/sessions/removetags?date=-1&expression=" . uri_escape("tags==nosuchtag"), Content => "tags=CROSSSITE");
+    is ($response->code, 200, "removetags without a token script");

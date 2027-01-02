@@ -64,6 +64,23 @@ describe('decode uncompressed body limits', () => {
     assert.ok(!bodies[0].truncated);
   });
 
+  test('many bodies only have a few decoders at once and all come out in order', async (t) => {
+    const createGunzip = zlib.createGunzip;
+    let now = 0;
+    let most = 0;
+    t.mock.method(cjsRequire('zlib'), 'createGunzip', () => {
+      most = Math.max(most, ++now);
+      const gunzip = createGunzip();
+      gunzip.on('close', () => { now--; });
+      return gunzip;
+    });
+    const wanted = Array.from({ length: 500 }, (_, i) => Buffer.from(`body ${i}`));
+    const { called, bodies } = await run(httpItems(wanted, { cutLast: 1 }));
+    assert.ok(called);
+    assert.deepEqual(bodies.map(b => b.data.toString()), wanted.map(String));
+    assert.ok(most > 1 && most <= 20, `${most} at once`);
+  });
+
   test('gzip bodies stop at 64MB in all, each still ends', async () => {
     const { called, bodies } = await run(httpItems(Array(4).fill(Buffer.alloc(30 * MB))));
     assert.ok(called, 'the decode called back');
@@ -288,5 +305,73 @@ describe('decode smtp BDAT', () => {
       assert.ok(called, size);
       assert.ok(text(items).includes('NOOP\n'), size);
     }
+  });
+});
+
+describe('decode html limits', () => {
+  // Plain data that isn't http, formatted the way the session packets page does
+  function render (format, size, size2 = size, findOptions = undefined) {
+    return new Promise((resolve) => {
+      const options = {
+        order: ['ITEM-BYTES', 'ITEM-SORTER', format, 'ITEM-CB'],
+        find: findOptions,
+        'ITEM-HEX': { showOffsets: true },
+        'ITEM-CB': { cb: (err, out) => resolve(out) }
+      };
+      const items = [{ data: Buffer.alloc(size, '"'), ts: 1 }, { data: Buffer.alloc(size2, '"'), ts: 2 }];
+      decode.createPipeline(options, options.order, new decode.Pcap2ItemStream(options, items));
+    });
+  }
+
+  for (const format of ['ITEM-HEX', 'ITEM-ASCII', 'ITEM-UTF8', 'ITEM-NATURAL']) {
+    test(`${format} shows small items whole`, async () => {
+      const out = await render(format, 1000);
+      assert.equal(out.length, 2);
+      assert.ok(out.every(item => !item.truncated && item.html.length > 1000));
+    });
+
+    test(`${format} shows 10000 packets of 1500 bytes whole, but limits all the items together`, async () => {
+      const out = await render(format, 10000 * 1500, 20 * MB);
+      assert.ok(!out[0].truncated);
+      assert.ok(out[0].html.length > 10000 * 1500);
+      assert.ok(out[1].truncated);
+      assert.ok(out[0].html.length + out[1].html.length < 500 * MB);
+    });
+
+    test(`${format} limits how much a find highlights`, async () => {
+      const out = await render(format, 2 * MB, 1000, { search: '.', searchType: 'regex', regex: /./g });
+      assert.ok(out.every(item => !item.truncated));
+      assert.ok(out[0].html.includes('find-hit'));
+      assert.ok(!out[1].html.includes('find-hit'));
+      assert.ok(out[0].html.length < 120 * MB);
+    });
+  }
+});
+
+describe('decode mail headers', () => {
+  const mail = (header) => [
+    { data: Buffer.from('EHLO a\r\n'), ts: 1 },
+    { data: Buffer.from('250 ok\r\n'), ts: 2 },
+    {
+      data: Buffer.from('DATA\r\nContent-Type: multipart/mixed; boundary="b"\r\n\r\n--b\r\n' +
+        `Content-Type: text/plain; name="a.txt"\r\n${header}\r\n\r\n${Buffer.from('hello').toString('base64')}\r\n--b--\r\n.\r\n`),
+      ts: 3
+    }
+  ];
+
+  for (const header of ['Content-Transfer-Encoding: base64', 'content-transfer-encoding:\r\n BASE64']) {
+    test(JSON.stringify(header), async () => {
+      const { called, bodies } = await run(mail(header), { unbase64: true });
+      assert.ok(called);
+      assert.equal(bodies.length, 1);
+      assert.equal(bodies[0].data.toString(), 'hello');
+    });
+  }
+
+  test('a very long one is quick', async () => {
+    const start = Date.now();
+    const { called } = await run(mail('content-transfer-encoding:'.repeat(200000)), { unbase64: true });
+    assert.ok(called);
+    assert.ok(Date.now() - start < 3000, `took ${Date.now() - start}ms`);
   });
 });

@@ -854,7 +854,8 @@ function checkS2SToken (req, res, next) {
 
 // use for APIs that can be used from places other than just the UI
 function checkHeaderToken (req, res, next) {
-  if (req.headers.cookie || req.headers.referer) { // if there's a cookie or referer, check for token
+  // if there's a cookie or referer, or another site sent it, check for token
+  if (req.headers.cookie || req.headers.referer || !Auth.isSameSiteRequest(req)) {
     return checkCookieToken(req, res, next);
   } else { // if there's no cookie, just continue so the API still works
     return next();
@@ -899,6 +900,29 @@ function historyKeyword (value) {
   if (value === undefined) { return undefined; }
   const str = ArkimeUtil.isString(value, 0) ? value : JSON.stringify(value);
   return str.length > 8192 ? str.slice(0, 8192) : str;
+}
+
+// The most of a request body kept in its history row, rows are loaded many at a time
+const MAX_HISTORY_BODY = 16 * 1024;
+function historyBody (body) {
+  const kept = {};
+  let left = MAX_HISTORY_BODY;
+  for (const key in body) {
+    let value = body[key];
+    const size = key.length + (JSON.stringify(value)?.length ?? 0);
+    if (size > left) {
+      // Show the start of a long string like ids, the other types can't be cut
+      left -= key.length;
+      if (left <= 0) { break; }
+      value = ArkimeUtil.isString(value) ? value.slice(0, left) + '...' : 'Too large to save';
+      left = 0;
+    } else {
+      left -= size;
+    }
+    kept[key] = value;
+    if (left <= 0) { break; }
+  }
+  return kept;
 }
 
 // esProxy's validateHistoryDoc requires userId, api, method and a numeric timestamp
@@ -989,7 +1013,7 @@ function logAction (uiPage, avoid) {
     }
 
     if (Object.keys(bodyClone).length > 0) {
-      log.body = bodyClone;
+      log.body = historyBody(bodyClone);
     }
 
     res.logCounts = (recordsReturned, recordsFiltered, recordsTotal) => {
@@ -1000,8 +1024,10 @@ function logAction (uiPage, avoid) {
 
     req._arkimeStartTime = new Date();
 
+    let finished = false;
     async function finish () {
-      res.removeListener('finish', finish);
+      if (finished) { return; }
+      finished = true;
 
       log.queryTime = new Date() - req._arkimeStartTime;
 
@@ -1010,20 +1036,29 @@ function logAction (uiPage, avoid) {
 
       if (viewPromise) { await viewPromise; }
 
-      try {
-        await Db.historyIt(log, req.body.cluster ?? req.query.cluster);
-      } catch (err) {
-        console.log('log history error', err);
-        // Never let a request go unaudited, record at least who did what and when
+      // The cluster the handler used, a GET's body isn't looked at
+      const cluster = req.query.cluster ?? (req.method === 'GET' ? undefined : req.body?.cluster);
+
+      // Never let a request go unaudited. A cluster that isn't known can't save it so try them all, and then
+      // at least who did what and when
+      const attempts = [() => Db.historyIt(log, cluster)];
+      if (cluster !== undefined) { attempts.push(() => Db.historyIt(log)); }
+      attempts.push(() => Db.historyIt({ timestamp: log.timestamp, method: log.method, userId: log.userId, api: log.api, uiPage: log.uiPage }));
+      for (const attempt of attempts) {
         try {
-          await Db.historyIt({ timestamp: log.timestamp, method: log.method, userId: log.userId, api: log.api, uiPage: log.uiPage });
-        } catch (err2) {
-          console.log('log history fallback error', err2);
+          return await attempt();
+        } catch (err) {
+          console.log('log history error', err);
         }
       }
     }
 
-    res.on('finish', finish);
+    // There is only a finish when the client got the whole response, one that left early may still have its
+    // request run. Db.outsideRequest so its leaving doesn't stop the write.
+    const logIt = () => Db.outsideRequest(finish);
+    res.on('finish', logIt);
+    res.on('close', logIt);
+    if (res.destroyed || res.closed) { logIt(); }
 
     return next();
   };

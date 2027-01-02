@@ -39,7 +39,8 @@
  * Webhooks - plain http on <port> - 1, for clients that won't take the self
  *           signed cert. POST /webhook/<name> records the body and headers,
  *           GET /webhook/<name> returns what was recorded and forgets it,
- *           PUT /webhook/<name>?status=500 answers posts with that status.
+ *           PUT /webhook/<name>?status=500 answers posts with that status,
+ *           with &match=text only the ones whose body has the text.
  *           The detections forwarder webhook and a Slack notifier use it.
  *
  * Usage: node mini-wise-source.js [--debug] <port>
@@ -614,13 +615,14 @@ const webhookServer = http.createServer((req, res) => {
     const hook = req.url.split('?')[0].match(/^\/webhook\/([\w-]+)$/)?.[1];
     if (!hook) { return send(res, 404, 'text/plain', 'not found'); }
     if (req.method === 'PUT') {
-      webhookStatus.set(hook, parseInt(new URLSearchParams(req.url.split('?')[1]).get('status'), 10) || 200);
+      const params = new URLSearchParams(req.url.split('?')[1]);
+      webhookStatus.set(hook, { status: parseInt(params.get('status'), 10) || 200, match: params.get('match') ?? '' });
       return sendJSON(res, { ok: true });
     }
     if (req.method === 'POST') {
-      const answer = webhookStatus.get(hook) ?? 200;
-      if (answer !== 200) { return send(res, answer, 'text/plain', 'failing'); }
       const body = Buffer.concat(chunks).toString('utf8');
+      const answer = webhookStatus.get(hook);
+      if (answer && answer.status !== 200 && body.includes(answer.match)) { return send(res, answer.status, 'text/plain', 'failing'); }
       log(`WEBHOOK ${hook} ${body.length} bytes`);
       if (!webhooks.has(hook)) { webhooks.set(hook, []); }
       webhooks.get(hook).push({ headers: req.headers, body });

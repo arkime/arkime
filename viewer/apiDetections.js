@@ -52,6 +52,8 @@ function ip (d, which) {
 class DetectionAPIs {
   static #forwarding = false;
   static #warned = new Set();
+  static #webhookDone = new Set();
+  static #webhookProbe = 0;
 
   // The db.pl schema version that adds the detections indices
   static DB_VERSION = 91;
@@ -714,6 +716,14 @@ class DetectionAPIs {
     console.log(msg);
   }
 
+  // A record an output refused, without its evidence and with its long values cut
+  static #shorterLine (line) {
+    return JSON.parse(JSON.stringify(line), (key, value) => {
+      if (key === 'evidence') { return undefined; }
+      return typeof value === 'string' && value.length > 500 ? value.slice(0, 500) + '...' : value;
+    });
+  }
+
   // RFC 5424 with the record as the message, one per datagram or line
   static async #sendSyslog (url, records) {
     const m = String(url).match(/^(udp|tcp):\/\/(\[[^\]]+\]|[^:/]+)(?::(\d+))?\/?$/);
@@ -722,16 +732,28 @@ class DetectionAPIs {
     const host = rawHost.replace(/^\[|\]$/g, '');
     const port = parseInt(rawPort ?? '514', 10);
     const hostname = os.hostname();
-    const lines = records.map(({ doc, line }) => {
+    const format = (doc, line) => {
       const pri = 16 * 8 + ({ 1: 3, 2: 4, 3: 5 }[doc.event?.severity] ?? 6);
       return Buffer.from(`<${pri}>1 ${new Date().toISOString()} ${hostname} arkime - detection - ${JSON.stringify(line)}\n`);
-    });
+    };
 
     if (proto === 'udp') {
       const sock = dgram.createSocket(net.isIP(host) === 6 ? 'udp6' : 'udp4');
       try {
-        for (const buf of lines) {
-          await new Promise((resolve, reject) => sock.send(buf, port, host, err => err ? reject(err) : resolve()));
+        const send = buf => new Promise((resolve, reject) => sock.send(buf, port, host, err => err ? reject(err) : resolve()));
+        for (const { id, doc, line } of records) {
+          try {
+            await send(format(doc, line));
+          } catch (err) {
+            if (err.code !== 'EMSGSIZE') { throw err; }
+            // Too big for a datagram, it always will be so it mustn't stop the ones after it
+            try {
+              await send(format(doc, DetectionAPIs.#shorterLine(line)));
+            } catch (err2) {
+              if (err2.code !== 'EMSGSIZE') { throw err2; }
+              console.log(`WARNING - detections forwarder skipping record ${id}, too big for syslog over udp`);
+            }
+          }
         }
       } finally {
         sock.close();
@@ -741,7 +763,7 @@ class DetectionAPIs {
 
     await new Promise((resolve, reject) => {
       const sock = net.connect({ host, port }, () => {
-        sock.end(Buffer.concat(lines), resolve);
+        sock.end(Buffer.concat(records.map(({ doc, line }) => format(doc, line))), resolve);
       });
       sock.setTimeout(10000, () => sock.destroy(new Error('syslog timed out')));
       sock.on('error', reject);
@@ -753,8 +775,74 @@ class DetectionAPIs {
     if (url.protocol !== 'http:' && url.protocol !== 'https:') { throw new Error('detectionsForwardWebhook must be http or https'); }
     const headers = { 'Content-Type': 'application/json' };
     if (auth) { headers.Authorization = auth; }
-    const resp = await fetch(url, { method: 'POST', headers, body: JSON.stringify(records.map(r => r.line)), signal: AbortSignal.timeout(15000) });
-    if (!resp.ok) { throw new Error(`webhook answered ${resp.status}`); }
+    // Whether the receiver took the lines, false when it refused what was in them
+    let refused;
+    const post = async (lines) => {
+      const resp = await fetch(url, { method: 'POST', headers, body: JSON.stringify(lines), signal: AbortSignal.timeout(15000) });
+      if (resp.ok) { return true; }
+      const err = new Error(`webhook answered ${resp.status}`);
+      if (![400, 413, 422].includes(resp.status)) { throw err; }
+      refused = { err, size: resp.status === 413 };
+      return false;
+    };
+
+    // What the webhook already took of this page in a run that failed later, so it isn't sent again
+    const key = r => JSON.stringify([webhook, r.id, r.doc.seen?.updated]);
+    const before = DetectionAPIs.#webhookDone;
+    const done = DetectionAPIs.#webhookDone = new Set(records.map(key).filter(k => before.has(k)));
+    let works = done.size > 0;
+    const tried = new Set();
+    let skipped = [];
+    const took = (recs) => {
+      works = true;
+      for (const r of recs) { done.add(key(r)); }
+    };
+    const skip = () => {
+      for (const r of skipped) {
+        done.add(key(r));
+        console.log(`WARNING - detections forwarder skipping record ${r.id}, the webhook refused it`);
+      }
+      skipped = [];
+    };
+    // A refused record is tried once more without its long values
+    const sendOne = async (r) => {
+      tried.add(r);
+      if (await post([r.line]) || await post([DetectionAPIs.#shorterLine(r.line)])) { return took([r]); }
+      skipped.push(r);
+    };
+
+    // When everything is refused it's the webhook that is wrong, keep the records for when it's fixed.
+    // So after 10 in a row try 10 spread over the others, different ones each run.
+    const checkWorks = async () => {
+      if (works || refused.size || (skipped.length < 10 && tried.size < records.length)) { return; }
+      const others = records.filter(r => !tried.has(r));
+      for (let i = 0; i < 10 && i < others.length && !works; i++) {
+        await sendOne(others[(DetectionAPIs.#webhookProbe + Math.floor(i * others.length / 10)) % others.length]);
+      }
+      DetectionAPIs.#webhookProbe++;
+      if (!works) { throw refused.err; }
+    };
+
+    // A page that is refused is split to find the records at fault, so they don't stop the others
+    const send = async (page) => {
+      const recs = page.filter(r => !tried.has(r) && !done.has(key(r)));
+      if (!recs.length) { return; }
+      if (recs.length === 1) {
+        await sendOne(recs[0]);
+        return checkWorks();
+      }
+      if (await post(recs.map(r => r.line))) { return took(recs); }
+      const half = recs.length >> 1;
+      await send(recs.slice(0, half));
+      await send(recs.slice(half));
+    };
+    try {
+      await send(records);
+      works = true;
+    } finally {
+      if (works) { skip(); }
+    }
+    DetectionAPIs.#webhookDone = new Set();
   }
 
   // The outputs a record is forwarded to, each with its own cursor so one failing doesn't resend to the others
@@ -769,16 +857,20 @@ class DetectionAPIs {
   // Past notifierMaxPerRun alerts in a run the rest are only counted by rule, for one summary alert
   static #notify (cfg, hits, run) {
     for (const { id, doc } of hits) {
-      if (run.sent >= cfg.notifierMaxPerRun) {
-        const rule = String(doc.rule?.id ?? '?');
-        run.more.set(rule, (run.more.get(rule) ?? 0) + 1);
-        continue;
+      try {
+        if (run.sent >= cfg.notifierMaxPerRun) {
+          const rule = String(doc.rule?.id ?? '?');
+          run.more.set(rule, (run.more.get(rule) ?? 0) + 1);
+          continue;
+        }
+        const text = `Arkime ${doc.arkime?.severity ?? ''} detection ${doc.rule?.name ?? doc.rule?.id}: ${doc.message ?? ''}` +
+          `${doc.source?.ip ? ` ${ip(doc, 'source')}` : ''}${doc.destination?.ip ? ` -> ${ip(doc, 'destination')}` : ''}` +
+          ` on ${doc.observer?.name ?? '?'} (${id})`;
+        run.sent++;
+        Notifier.issueAlerts(cfg.notifier, text);
+      } catch (err) { // a bad record mustn't stop the ones after it
+        console.log(`WARNING - detections forwarder not alerting for record ${id},`, util(err));
       }
-      run.sent++;
-      const text = `Arkime ${doc.arkime?.severity ?? ''} detection ${doc.rule?.name ?? doc.rule?.id}: ${doc.message ?? ''}` +
-        `${doc.source?.ip ? ` ${ip(doc, 'source')}` : ''}${doc.destination?.ip ? ` -> ${ip(doc, 'destination')}` : ''}` +
-        ` on ${doc.observer?.name ?? '?'} (${id})`;
-      Notifier.issueAlerts(cfg.notifier, text);
     }
   }
 

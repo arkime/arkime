@@ -1550,6 +1550,9 @@ Db.numberOfShortcuts = async (params) => {
 async function withUpdateTime (doc) {
   return (await User.loadedSchemaVersion() < 91) ? doc : { ...doc, updateTime: Date.now() };
 }
+Db.numberOfShortcutsBy = async (userId) => {
+  return internals.usersImpl.numberOfShortcutsBy(userId);
+};
 Db.createShortcut = async (doc) => {
   internals.shortcutsCache.clear();
   const id = await internals.usersImpl.createShortcut(await withUpdateTime(doc));
@@ -1643,6 +1646,9 @@ Db.searchViews = async (params) => {
 Db.numberOfViews = async (params) => {
   return internals.usersImpl.numberOfViews(params);
 };
+Db.numberOfViewsBy = async (user) => {
+  return internals.usersImpl.numberOfViewsBy(user);
+};
 Db.createView = async (doc) => {
   return internals.usersImpl.createView(doc);
 };
@@ -1668,6 +1674,11 @@ Db.searchShareables = async (params) => {
 
 Db.numberOfShareables = async (params) => {
   return internals.usersImpl.numberOfShareables(params);
+};
+
+// Of one type, or of them all without it
+Db.numberOfShareablesBy = async (creator, type) => {
+  return internals.usersImpl.numberOfShareablesBy(creator, type);
 };
 
 Db.createShareable = async (doc) => {
@@ -2137,7 +2148,9 @@ Db.clusterCollection = (collName) => {
 // [{ id, doc }] every field definition, sorted by id so field groups (like ip) expand
 // in the same order whatever order the backend returns unsorted hits in
 Db.loadFields = async () => {
-  return (await internals.clusterImpl.fields.find({ size: 10000 })).data
+  const { total, data } = await internals.clusterImpl.fields.find({ size: 10000 });
+  if (total > data.length) { console.log(`ERROR - only loaded ${data.length} of the ${total} fields, remove the ones that aren't used`); }
+  return data
     .sort((a, b) => a.id.localeCompare(b.id));
 };
 

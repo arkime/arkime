@@ -25,7 +25,7 @@ SPDX-License-Identifier: Apache-2.0
             icon="mdi:mdi-menu-down" />
           <v-tooltip
             v-if="tooltip"
-            :activator="`#${activatorId}`"
+            activator="parent"
             location="top">
             {{ tooltip }}
           </v-tooltip>

@@ -458,22 +458,22 @@ export default {
     // add segments to data instead of url parameters
     const data = { segments: params.segments };
 
-    // merge params and routeParams, the action's own params win so a crafted
-    // link can't change what the action applies to or does
-    const combinedParams = { // last object property overwrites the previous one
-      ...routeParams,
-      ...params
-    };
-
-    // fallback to store time values if not in route query (can happen when navigating directly to /sessions)
-    if (!combinedParams.date && !combinedParams.startTime && !combinedParams.stopTime) {
-      if (parseInt(store.state.timeRange, 10) === -1) {
-        combinedParams.date = store.state.timeRange;
-      } else {
-        combinedParams.startTime = store.state.time.startTime;
-        combinedParams.stopTime = store.state.time.stopTime;
-      }
+    // Only the route params the sessions page searches with, see buildSessionParams. Anything else
+    // in the url isn't shown on the page, but could change which sessions are acted on
+    const combinedParams = {};
+    for (const param of ['view', 'expression', 'bounding', 'cluster']) {
+      if (routeParams?.[param]) { combinedParams[param] = routeParams[param]; }
     }
+
+    // the time shown on the page, the url can have a date and a different startTime
+    if (parseInt(store.state.timeRange, 10) === -1) {
+      combinedParams.date = store.state.timeRange;
+    } else {
+      combinedParams.startTime = store.state.time.startTime;
+      combinedParams.stopTime = store.state.time.stopTime;
+    }
+
+    Object.assign(combinedParams, params);
 
     if (!combinedParams.applyTo || combinedParams.applyTo === 'open') {
       // specific sessions that have been opened

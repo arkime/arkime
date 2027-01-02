@@ -12,7 +12,7 @@ use strict;
 
 # The test writes its records straight to Elasticsearch, the viewer can't write detections
 plan skip_all => "the detections aren't in Elasticsearch" if ($ArkimeTest::clusterDbNonES || $ArkimeTest::noEs);
-plan tests => 25;
+plan tests => 29;
 
 # tests.pl --splitprefix gives the cluster db indices <prefix>cl_
 my $prefix = $ENV{ARKIME_TEST_SPLIT} ? "testscl_" : "tests_";
@@ -155,6 +155,27 @@ $ua->put("$hooks/forward?status=200");
 forward();
 is_deeply([map { $_->{event}->{id} } @{forwarded()}], ["fwdtest-down"], "webhook back: it gets the record it missed");
 is_deeply(filed(), ["fwdtest-down"], "webhook back: the file still has it once");
+truncate($file, 0);
+
+### A record the webhook refuses doesn't hold up the others, but when it refuses everything they are kept
+$ua->put("$hooks/forward?status=413&match=fwdtest-refused");
+my $refused = soon();
+put("fwdtest-okay1", 4, $refused, $refused);
+put("fwdtest-refused", 4, $refused + 1, $refused + 1);
+put("fwdtest-okay2", 4, $refused + 2, $refused + 2);
+$pending = $refused + 2;
+forward();
+is_deeply([sort map { $_->{event}->{id} } @{forwarded()}], ["fwdtest-okay1", "fwdtest-okay2"], "refused: the others are forwarded");
+forward();
+is(scalar @{forwarded()}, 0, "refused: and only once");
+$ua->put("$hooks/forward?status=400");
+my $kept = soon();
+put("fwdtest-kept", 4, $kept, $kept);
+forward();
+is(scalar @{forwarded()}, 0, "refused all: nothing posted");
+$ua->put("$hooks/forward?status=200");
+forward();
+is_deeply([map { $_->{event}->{id} } @{forwarded()}], ["fwdtest-kept"], "refused all: forwarded once the webhook is fixed");
 truncate($file, 0);
 
 ### More records than a page with the same time are all forwarded once

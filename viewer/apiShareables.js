@@ -10,6 +10,7 @@ const Db = require('./db');
 const util = require('util');
 const ArkimeUtil = require('../common/arkimeUtil');
 const User = require('../common/user');
+const ViewerUtils = require('./viewerUtils');
 
 // Long enough for db.pl's ' (legacy N)' import suffix on top of a full length
 // name, and far short of the 32766 byte ES keyword limit.
@@ -290,8 +291,20 @@ class ShareableAPIs {
       data
     };
 
+    if (ViewerUtils.tooBigToSave(doc)) {
+      return res.serverError(403, `Shareable item is too large, the most is ${ViewerUtils.MAX_SAVED_BYTES / 1024}KB`, 'api.shareables.tooLarge', { max: ViewerUtils.MAX_SAVED_BYTES / 1024 });
+    }
+
     try {
-      const id = await Db.createShareable(doc);
+      // The type can be any string, so there is also a limit on all of them
+      const count = async () => {
+        const [ofType, all] = await Promise.all([Db.numberOfShareablesBy(user.userId, doc.type), Db.numberOfShareablesBy(user.userId)]);
+        return all >= ViewerUtils.MAX_SAVED * 10 ? all : ofType;
+      };
+      const id = await ViewerUtils.saveNew(req, `shareable ${user.userId}`, count, () => Db.createShareable(doc));
+      if (id === undefined) {
+        return res.serverError(403, `You can't have more than ${ViewerUtils.MAX_SAVED} of these, delete some first`, 'api.shareables.tooMany', { max: ViewerUtils.MAX_SAVED });
+      }
       const shareable = await Db.getShareable(id);
 
       shareable.id = id;
@@ -431,6 +444,10 @@ class ShareableAPIs {
         editUsers,
         data
       };
+
+      if (ViewerUtils.tooBigToSave(doc, shareable)) {
+        return res.serverError(403, `Shareable item is too large, the most is ${ViewerUtils.MAX_SAVED_BYTES / 1024}KB`, 'api.shareables.tooLarge', { max: ViewerUtils.MAX_SAVED_BYTES / 1024 });
+      }
 
       // a delete or another edit since the read must not be overwritten (or a
       // deleted item brought back)

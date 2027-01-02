@@ -753,6 +753,165 @@ class CronAPIs {
   }
 
   // --------------------------------------------------------------------------
+  // Run one periodic query up to endTime. Returns true when there is more for it to do.
+  static async #runQuery (qid, cq, endTime) {
+    let cluster = null;
+
+    if (Config.debug > 1) {
+      console.log('CRON - Running', qid, cq);
+    }
+
+    if (!cq.enabled || endTime < cq.lpValue) {
+      return false;
+    }
+
+    if (cq.action.indexOf('forward:') === 0) {
+      cluster = cq.action.substring(8);
+    }
+
+    const user = await ViewerUtils.getUserCacheIncAnon(cq.creator);
+    if (!user) {
+      console.log(`CRON - User ${cq.creator} doesn't exist`);
+      return false;
+    }
+    if (!user.enabled) {
+      console.log(`CRON - User '${cq.creator}' has been disabled on users tab, either delete their cron jobs or enable them`);
+      return false;
+    }
+    if (user.getPermission('disableCron') === true) {
+      if (Config.debug) {
+        console.log(`CRON - User '${cq.creator}' has disableCron set, skipping '${cq.name}', either transfer their cron jobs or clear disableCron`);
+      }
+      return false;
+    }
+
+    const options = {
+      user,
+      cluster,
+      saveId: Config.nodeName() + '-' + new Date().getTime().toString(36),
+      tags: (cq.tags ?? '').replace(/[^-a-zA-Z0-9_:,]/g, '').split(',').filter(t => t).join(','),
+      qid
+    };
+
+    if (cq.detection?.enabled) {
+      const instead = options.tags ? 'it only tags' : 'it does nothing';
+      if (!await DetectionAPIs.raiseSupported()) {
+        CronAPIs.#warnOnce(`raise-${qid}`, `CRON - '${cq.name}' raises detections, which needs database version 92, run 'db/db.pl <host:port> upgrade', ${instead}`);
+      } else if (!DetectionAPIs.canRaise(user)) {
+        CronAPIs.#warnOnce(`raise-${qid}`, `CRON - '${cq.name}' raises detections but its creator '${cq.creator}' isn't in detectionsCreateRoles, ${instead}`);
+      } else {
+        CronAPIs.#warned.delete(`raise-${qid}`);
+        options.detection = true;
+      }
+    }
+
+    let shortcuts;
+    try { // try to fetch shortcuts
+      shortcuts = await Db.getShortcutsCache(user);
+    } catch (err) { // don't need to do anything, there will just be no
+      // shortcuts sent to the parser. but still log the error.
+      console.log('ERROR CRON - fetching shortcuts cache when processing periodic query', err);
+    }
+
+    // always complete building the query regardless of shortcuts
+    const yy = {
+      emailSearch: user.getPermission('emailSearch') === true,
+      fieldsMap: Config.getFieldsMap(),
+      dbFieldsMap: Config.getDBFieldsMap(),
+      prefix: internals.prefix,
+      shortcuts,
+      defaultShortcuts: internals.defaultShortcuts,
+      shortcutTypeMap: internals.shortcutTypeMap
+    };
+
+    const query = {
+      from: 0,
+      size: 10000000, // >10000 forces searchSessionsIterator to scroll ALL hits in the window (2000/chunk)
+      query: { bool: { filter: [{}] } },
+      _source: options.detection ? ['_id', ...DetectionWriter.SESSION_FIELDS] : ['_id', 'node']
+    };
+
+    try {
+      query.query.bool.filter.push(BuildQuery.parse(cq.query, yy));
+    } catch (e) {
+      console.log("CRON - Couldn't compile periodic query expression", cq, e);
+      return false;
+    }
+
+    if (user.getExpressions().length > 0) {
+      try {
+        query.query.bool.filter.push(...BuildQuery.parseForced(user, yy));
+      } catch (e) {
+        console.log("CRON - Couldn't compile user forced expression", user.getExpression(), e);
+        return false;
+      }
+    }
+
+    const lookupErr = await BuildQuery.lookupQueryItems(query.query.bool.filter);
+    if (lookupErr) { throw lookupErr; }
+    const { count, lpValue } = await Db.asJob('cron', cq.creator, () => CronAPIs.#processCronQuery(cq, options, query, endTime));
+
+    if (Config.debug > 1) {
+      console.log('CRON - setting lpValue', new Date(lpValue * 1000));
+    }
+    // Do the OpenSearch/Elasticsearch update
+    const doc = {
+      doc: {
+        lpValue,
+        lastRun: Math.floor(Date.now() / 1000),
+        count: (cq.count || 0) + count,
+        lastCount: count
+      }
+    };
+
+    try {
+      await Db.updateQuery(qid, doc.doc);
+    } catch (err) {
+      console.log('ERROR CRON - updating query', err);
+    }
+
+    // issue alert via notifier(s) if the count has changed and it has been at least 10 minutes
+    if (cq.notifier && count && cq.count !== doc.doc.count &&
+      (!cq.lastNotified || (Math.floor(Date.now() / 1000) - cq.lastNotified >= 600))) {
+      const newMatchCount = cq.lastNotifiedCount ? (doc.doc.count - cq.lastNotifiedCount) : doc.doc.count;
+      doc.doc.lastNotifiedCount = doc.doc.count;
+      doc.doc.lastNotified = Math.floor(Date.now() / 1000);
+
+      let urlPath = 'sessions?expression=';
+      const tags = options.tags ? options.tags.split(',') : []; // sanitized, cq.tags is raw user input
+      for (let t = 0, tlen = tags.length; t < tlen; t++) {
+        const tag = tags[t];
+        urlPath += `tags%20%3D%3D%20${tag}`; // encoded ' == '
+        if (t !== tlen - 1) { urlPath += '%20%26%26%20'; } // encoded ' && '
+      }
+      if (!tags.length) { urlPath += `detection.rule%20%3D%3D%20query.${encodeURIComponent(qid)}`; }
+
+      const message = `
+*${ArkimeUtil.safeStr(cq.name)}* periodic query match alert:
+*${newMatchCount} new* matches
+*${doc.doc.count} total* matches
+${Config.arkimeWebURL()}${urlPath}${cq.description ? '\n' + ArkimeUtil.safeStr(cq.description) : ''}
+            `;
+
+      Db.refresh('*'); // Before sending alert make sure everything has been refreshed
+
+      Notifier.issueAlerts(cq.notifier, message);
+
+      // persist the notification state so the 10-minute throttle works
+      try {
+        await Db.updateQuery(qid, {
+          lastNotified: doc.doc.lastNotified,
+          lastNotifiedCount: doc.doc.lastNotifiedCount
+        });
+      } catch (err) {
+        console.log('ERROR CRON - updating lastNotified', err);
+      }
+    }
+
+    return lpValue !== endTime;
+  }
+
+  // --------------------------------------------------------------------------
   // Runs outside any request that started it, so a client going away can't stop it
   static processCronQueries () {
     return Db.asApp(() => CronAPIs.#processCronQueries());
@@ -772,7 +931,8 @@ class CronAPIs {
     async.doWhilst(async () => {
       repeat = false;
       try {
-        const data = await Db.searchQueries({ size: 1000 });
+        // All of them, oldest first
+        const data = await Db.searchQueries({ sort: { created: 'asc' } });
 
         const queries = {};
         for (const item of data.data) {
@@ -784,158 +944,10 @@ class CronAPIs {
 
         // Go thru the queries, fetch the user, make the query
         for (const qid of Object.keys(queries)) {
-          const cq = queries[qid];
-          let cluster = null;
-
-          if (Config.debug > 1) {
-            console.log('CRON - Running', qid, cq);
-          }
-
-          if (!cq.enabled || endTime < cq.lpValue) {
-            continue;
-          }
-
-          if (cq.action.indexOf('forward:') === 0) {
-            cluster = cq.action.substring(8);
-          }
-
-          const user = await ViewerUtils.getUserCacheIncAnon(cq.creator);
-          if (!user) {
-            console.log(`CRON - User ${cq.creator} doesn't exist`);
-            continue;
-          }
-          if (!user.enabled) {
-            console.log(`CRON - User '${cq.creator}' has been disabled on users tab, either delete their cron jobs or enable them`);
-            continue;
-          }
-          if (user.getPermission('disableCron') === true) {
-            if (Config.debug) {
-              console.log(`CRON - User '${cq.creator}' has disableCron set, skipping '${cq.name}', either transfer their cron jobs or clear disableCron`);
-            }
-            continue;
-          }
-
-          const options = {
-            user,
-            cluster,
-            saveId: Config.nodeName() + '-' + new Date().getTime().toString(36),
-            tags: (cq.tags ?? '').replace(/[^-a-zA-Z0-9_:,]/g, '').split(',').filter(t => t).join(','),
-            qid
-          };
-
-          if (cq.detection?.enabled) {
-            const instead = options.tags ? 'it only tags' : 'it does nothing';
-            if (!await DetectionAPIs.raiseSupported()) {
-              CronAPIs.#warnOnce(`raise-${qid}`, `CRON - '${cq.name}' raises detections, which needs database version 92, run 'db/db.pl <host:port> upgrade', ${instead}`);
-            } else if (!DetectionAPIs.canRaise(user)) {
-              CronAPIs.#warnOnce(`raise-${qid}`, `CRON - '${cq.name}' raises detections but its creator '${cq.creator}' isn't in detectionsCreateRoles, ${instead}`);
-            } else {
-              CronAPIs.#warned.delete(`raise-${qid}`);
-              options.detection = true;
-            }
-          }
-
-          let shortcuts;
-          try { // try to fetch shortcuts
-            shortcuts = await Db.getShortcutsCache(user);
-          } catch (err) { // don't need to do anything, there will just be no
-            // shortcuts sent to the parser. but still log the error.
-            console.log('ERROR CRON - fetching shortcuts cache when processing periodic query', err);
-          }
-
-          // always complete building the query regardless of shortcuts
-          const yy = {
-            emailSearch: user.getPermission('emailSearch') === true,
-            fieldsMap: Config.getFieldsMap(),
-            dbFieldsMap: Config.getDBFieldsMap(),
-            prefix: internals.prefix,
-            shortcuts,
-            defaultShortcuts: internals.defaultShortcuts,
-            shortcutTypeMap: internals.shortcutTypeMap
-          };
-
-          const query = {
-            from: 0,
-            size: 10000000, // >10000 forces searchSessionsIterator to scroll ALL hits in the window (2000/chunk)
-            query: { bool: { filter: [{}] } },
-            _source: options.detection ? ['_id', ...DetectionWriter.SESSION_FIELDS] : ['_id', 'node']
-          };
-
           try {
-            query.query.bool.filter.push(BuildQuery.parse(cq.query, yy));
-          } catch (e) {
-            console.log("CRON - Couldn't compile periodic query expression", cq, e);
-            continue;
-          }
-
-          if (user.getExpressions().length > 0) {
-            try {
-              query.query.bool.filter.push(...BuildQuery.parseForced(user, yy));
-            } catch (e) {
-              console.log("CRON - Couldn't compile user forced expression", user.getExpression(), e);
-              continue;
-            }
-          }
-
-          await BuildQuery.lookupQueryItems(query.query.bool.filter);
-          const { count, lpValue } = await Db.asJob('cron', cq.creator, () => CronAPIs.#processCronQuery(cq, options, query, endTime));
-
-          if (Config.debug > 1) {
-            console.log('CRON - setting lpValue', new Date(lpValue * 1000));
-          }
-          // Do the OpenSearch/Elasticsearch update
-          const doc = {
-            doc: {
-              lpValue,
-              lastRun: Math.floor(Date.now() / 1000),
-              count: (cq.count || 0) + count,
-              lastCount: count
-            }
-          };
-
-          try {
-            await Db.updateQuery(qid, doc.doc);
-          } catch (err) {
-            console.log('ERROR CRON - updating query', err);
-          }
-          if (lpValue !== endTime) { repeat = true; }
-
-          // issue alert via notifier(s) if the count has changed and it has been at least 10 minutes
-          if (cq.notifier && count && cq.count !== doc.doc.count &&
-            (!cq.lastNotified || (Math.floor(Date.now() / 1000) - cq.lastNotified >= 600))) {
-            const newMatchCount = cq.lastNotifiedCount ? (doc.doc.count - cq.lastNotifiedCount) : doc.doc.count;
-            doc.doc.lastNotifiedCount = doc.doc.count;
-            doc.doc.lastNotified = Math.floor(Date.now() / 1000);
-
-            let urlPath = 'sessions?expression=';
-            const tags = options.tags ? options.tags.split(',') : []; // sanitized, cq.tags is raw user input
-            for (let t = 0, tlen = tags.length; t < tlen; t++) {
-              const tag = tags[t];
-              urlPath += `tags%20%3D%3D%20${tag}`; // encoded ' == '
-              if (t !== tlen - 1) { urlPath += '%20%26%26%20'; } // encoded ' && '
-            }
-            if (!tags.length) { urlPath += `detection.rule%20%3D%3D%20query.${encodeURIComponent(qid)}`; }
-
-            const message = `
-*${ArkimeUtil.safeStr(cq.name)}* periodic query match alert:
-*${newMatchCount} new* matches
-*${doc.doc.count} total* matches
-${Config.arkimeWebURL()}${urlPath}${cq.description ? '\n' + ArkimeUtil.safeStr(cq.description) : ''}
-            `;
-
-            Db.refresh('*'); // Before sending alert make sure everything has been refreshed
-
-            Notifier.issueAlerts(cq.notifier, message);
-
-            // persist the notification state so the 10-minute throttle works
-            try {
-              await Db.updateQuery(qid, {
-                lastNotified: doc.doc.lastNotified,
-                lastNotifiedCount: doc.doc.lastNotifiedCount
-              });
-            } catch (err) {
-              console.log('ERROR CRON - updating lastNotified', err);
-            }
+            if (await CronAPIs.#runQuery(qid, queries[qid], endTime)) { repeat = true; }
+          } catch (err) { // one that fails doesn't stop the ones after it
+            console.log(`ERROR CRON - running query ${qid}`, err);
           }
         }
 

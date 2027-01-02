@@ -229,24 +229,8 @@ class SessionAPIs {
       const options = ViewerUtils.addCluster(req.query.cluster);
       options.arkime_unflatten = false;
 
-      const iterator = Db.searchSessionsIterator(indices, query, options);
-
-      // 0. Start the first fetch
-      let nextFetch = iterator.next();
-
-      while (true) {
-        // 1. Wait for the previously initiated database request to complete.
-        const result = await nextFetch;
-
-        if (result.done) {
-          break; // Iterator is finished
-        }
-
-        // 2. Prefetch the next chunk
-        nextFetch = iterator.next();
-
-        // 3. Process the current chunk
-        const list = result.value.hits.hits;
+      for await (const result of ViewerUtils.readAhead(Db.searchSessionsIterator(indices, query, options))) {
+        const list = result.hits.hits;
 
         if (startCb) {
           startCb();
@@ -256,7 +240,7 @@ class SessionAPIs {
         total += list.length;
         await chunkCb(null, list);
 
-        // 4. If segments are requested, fetch and process them, could probably optimize more, but we warned you in the UI
+        // If segments are requested, fetch and process them, could probably optimize more, but we warned you in the UI
         if (req.query.segments && SEGMENTS_REGEX.test(req.query.segments)) {
           const segList = await SessionAPIs.#sessionsListAddSegments(req, indices, query, list);
           if (segList.length > 0) {
@@ -885,7 +869,7 @@ class SessionAPIs {
       block = Buffer.concat([block, block2]);
     }
 
-    return block.slice(0, len);
+    return Pcap.ownPacket(block.subarray(0, len));
   }
 
   // --------------------------------------------------------------------------
@@ -965,7 +949,7 @@ class SessionAPIs {
     await async.eachLimit(list, 10, async (item) => {
       const fields = item.fields;
 
-      if (writerOptions.error) { return; }
+      if (writerOptions.error || res.destroyed) { return; }
 
       if (await ViewerUtils.isLocalView(fields.node)) {
         if (check) { return; }
@@ -1043,7 +1027,7 @@ class SessionAPIs {
                 } else {
                   SessionAPIs.#writeRemotePcap(res, buffer, writerOptions);
                 }
-                resolve();
+                SessionAPIs.#whenRead(res, resolve);
               });
             });
             preq.on('error', (e) => {
@@ -1194,7 +1178,16 @@ class SessionAPIs {
         async (err, list) => {
           await SessionAPIs.#sessionsPcapList(req, res, list, pcapWriter, extension);
         }, (err, total) => {
-          return sendResult(total);
+          if (!err) { return sendResult(total); }
+          // Part of the list is missing, so a download that has started has to look cut off
+          if (res.headersSent || req.arkimeWriterOptions?.out?.committed) {
+            console.log('ERROR - aborting pcap download already in progress, could not fetch all the sessions');
+            return res.destroy();
+          }
+          const text = err.message ?? String(err);
+          return err.i18n
+            ? res.serverError(400, text, err.i18n, err.i18nParams)
+            : res.serverError(400, text, 'api.sessions.cantBuildQuery', { error: String(err) });
         });
     }
   }
@@ -1213,6 +1206,27 @@ class SessionAPIs {
     if (SessionAPIs.#writePcapPool.length < 30) {
       SessionAPIs.#writePcapPool.push(buf);
     }
+  }
+
+  // --------------------------------------------------------------------------
+  // Call cb when a download's client has read enough for more to be written, at once unless it is far behind
+  static #MAX_UNREAD = 8 * 1024 * 1024;
+  static #unread = new WeakMap(); // res => the cbs waiting for its client
+  static #whenRead (res, cb) {
+    if (res.destroyed || !(res.writableLength > SessionAPIs.#MAX_UNREAD)) { return cb(null); }
+    const waiting = SessionAPIs.#unread.get(res);
+    if (waiting) { return waiting.push(cb); }
+
+    const cbs = [cb];
+    SessionAPIs.#unread.set(res, cbs);
+    const go = () => {
+      res.removeListener('drain', go);
+      res.removeListener('close', go);
+      SessionAPIs.#unread.delete(res);
+      for (const waitingCb of cbs) { waitingCb(null); }
+    };
+    res.on('drain', go);
+    res.on('close', go);
   }
 
   // --------------------------------------------------------------------------
@@ -1428,6 +1442,7 @@ class SessionAPIs {
     SessionAPIs.processSessionId(id, false, (pcap, header) => {
       out.useSourceHeader(pcap, header);
     }, (pcap, packet, cb, pos) => {
+      if (res.destroyed) { return cb('client left'); }
       if (formatErr) { return cb(formatErr); }
       formatErr = out.check(Pcap.packetLinkType(pcap, packet));
       if (formatErr) { return cb(formatErr); }
@@ -1452,8 +1467,12 @@ class SessionAPIs {
         packet.copy(b, boffset, 0, packet.length);
         boffset += packet.length;
       }
-      cb(null);
+      SessionAPIs.#whenRead(res, cb);
     }, (err, session) => {
+      if (res.destroyed) {
+        SessionAPIs.#putWritePcapBuffer(b);
+        return doneCb(null);
+      }
       // processSessionId drops per packet errors once it has the session
       // fields, so the link type conflict has to be carried out by hand
       err = formatErr ?? err;
@@ -1517,6 +1536,7 @@ class SessionAPIs {
         writerOptions.writeHeader = false;
       }
     }, (pcap, buffer, cb) => {
+      if (res.destroyed) { return cb('client left'); }
       buffer = Pcap.exportRecord(pcap, buffer);
       const interfaceId = interfaceIdFor(pcap, buffer);
 
@@ -1546,8 +1566,9 @@ class SessionAPIs {
       b.writeUInt32LE(len, boffset + 4); // Block Len 2
       boffset += 8;
 
-      cb(null);
+      SessionAPIs.#whenRead(res, cb);
     }, (err) => {
+      if (res.destroyed) { return doneCb(null); }
       if (err) {
         console.log('ERROR - writePcapNg', util.inspect(err, false, 50));
         return doneCb(err);

@@ -262,17 +262,10 @@ class ConnectionAPIs {
           if (field.type === 'integer' && field.category !== 'port') {
             property[dbField] = (property[dbField] ?? 0) + data[dbField];
           } else { // make a list of values
-            if (!property[dbField]) { property[dbField] = []; }
+            property[dbField] ??= new Set(); // unique only, listValues makes it an array
             // make all values an array (because sometimes they are by default)
-            let values = [data[dbField]];
-            if (Array.isArray(data[dbField])) {
-              values = data[dbField];
-            }
-            for (const value of values) {
-              property[dbField].push(value);
-            }
-            if (property[dbField] && Array.isArray(property[dbField])) {
-              property[dbField] = [...new Set(property[dbField])]; // unique only
+            for (const value of [data[dbField]].flat()) {
+              property[dbField].add(value);
             }
           }
         } else if (property[dbField] === undefined && field.type === 'integer' && field.category !== 'port') {
@@ -280,6 +273,12 @@ class ConnectionAPIs {
         }
       }
     } // updateValues
+
+    function listValues (property, fields) {
+      for (const dbField of fields) {
+        if (property[dbField] instanceof Set) { property[dbField] = [...property[dbField]]; }
+      }
+    }
 
     // ------------------------------------------------------------------------
     function doProcess (vsrc, vdst, f, fields, resultId) {
@@ -439,6 +438,7 @@ class ConnectionAPIs {
                 node.pos = -1;
               } else {
                 node.pos = nodes.length;
+                listValues(node, reqFields);
                 nodes.push(node);
               }
             }
@@ -447,6 +447,7 @@ class ConnectionAPIs {
               link.source = nodesHash.get(link.source).pos;
               link.target = nodesHash.get(link.target).pos;
               if (link.source >= 0 && link.target >= 0) {
+                listValues(link, reqFields);
                 links.push(link);
               }
             }

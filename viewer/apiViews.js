@@ -9,6 +9,7 @@
 const Db = require('./db');
 const util = require('util');
 const User = require('../common/user');
+const ViewerUtils = require('./viewerUtils');
 const ArkimeUtil = require('../common/arkimeUtil');
 
 class ViewAPIs {
@@ -145,8 +146,15 @@ class ViewAPIs {
       doc.sessionsColConfig = req.body.sessionsColConfig;
     }
 
+    if (ViewerUtils.tooBigToSave(doc)) {
+      return res.serverError(403, `View is too large, the most is ${ViewerUtils.MAX_SAVED_BYTES / 1024}KB`, 'api.views.tooLarge', { max: ViewerUtils.MAX_SAVED_BYTES / 1024 });
+    }
+
     try {
-      const id = await Db.createView(doc);
+      const id = await ViewerUtils.saveNew(req, `view ${user.userId}`, () => Db.numberOfViewsBy(user.userId), () => Db.createView(doc));
+      if (id === undefined) {
+        return res.serverError(403, `You can't have more than ${ViewerUtils.MAX_SAVED} views, delete some first`, 'api.views.tooMany', { max: ViewerUtils.MAX_SAVED });
+      }
       const view = await Db.getView(id);
 
       view.id = id;
@@ -242,6 +250,10 @@ class ViewAPIs {
         doc.sessionsColConfig = dbViewSource.sessionsColConfig;
       }
 
+      if (ViewerUtils.tooBigToSave(doc, dbViewSource)) {
+        return res.serverError(403, `View is too large, the most is ${ViewerUtils.MAX_SAVED_BYTES / 1024}KB`, 'api.views.tooLarge', { max: ViewerUtils.MAX_SAVED_BYTES / 1024 });
+      }
+
       // checks permission and validates new owner (only creator/admin can transfer)
       if (!await User.setOwner(req, res, doc, dbViewSource, 'user')) {
         return;
@@ -256,7 +268,9 @@ class ViewAPIs {
       }
 
       try {
-        await Db.setView(req.params.id, doc);
+        if (!await ViewerUtils.saveOwned(req, 'view', doc.user, dbViewSource.user, Db.numberOfViewsBy, () => Db.setView(req.params.id, doc))) {
+          return res.serverError(403, `${doc.user} can't have more than ${ViewerUtils.MAX_SAVED} views`, 'api.views.ownerTooMany', { user: doc.user, max: ViewerUtils.MAX_SAVED });
+        }
         const newView = await Db.getView(req.params.id);
         newView.users = newView.users?.join(',') ?? '';
         newView.id = req.params.id;

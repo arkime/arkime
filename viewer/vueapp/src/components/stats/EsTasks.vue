@@ -141,7 +141,7 @@ export default {
         return obj;
       }
 
-      return [ // es tasks table columns
+      const columns = [ // es tasks table columns
         // default columns
         intl({ id: 'action', classes: 'text-start', sort: 'action', default: true, width: 200 }),
         intl({ id: 'description', classes: 'text-start break-all', sort: 'description', default: true, width: 300 }),
@@ -156,6 +156,8 @@ export default {
         intl({ id: 'taskId', sort: 'taskId', width: 150 }),
         intl({ id: 'type', sort: 'type', width: 100 })
       ];
+      // only dbAdmin users are sent the query text
+      return columns.filter(c => c.id !== 'description' || this.user.roles?.includes('dbAdmin'));
     },
     loading: {
       get: function () {

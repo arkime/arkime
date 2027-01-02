@@ -1894,6 +1894,24 @@ class Auth {
   }
 
   // ----------------------------------------------------------------------------
+  // Did this request come from our own pages or a script, and not another site.
+  // Browsers set Sec-Fetch-Site and pages can't. Older browsers don't send it, but do
+  // send Origin on a cross-site POST. Scripts send neither.
+  static isSameSiteRequest (req) {
+    const fetchSite = req.headers['sec-fetch-site'];
+    if (fetchSite !== undefined) {
+      return fetchSite === 'same-origin' || fetchSite === 'none';
+    }
+    if (req.headers.origin === undefined) { return true; }
+    try {
+      const host = new URL(req.headers.origin).host;
+      return host === req.headers.host || host === req.headers['x-forwarded-host'];
+    } catch (err) {
+      return false; // includes the 'null' origin a sandboxed page sends
+    }
+  }
+
+  // ----------------------------------------------------------------------------
   // Parse and fully validate a request's x-arkime-auth header. Returns
   // { obj } when it is a genuine s2s token for this request, otherwise
   // { error }. Anything that needs to make its own s2s decision (the s2s

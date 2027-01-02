@@ -321,6 +321,7 @@ SPDX-License-Identifier: Apache-2.0
                   :roles="roles"
                   class="d-inline ms-1"
                   :display-text="$t('common.rolesCanEdit')"
+                  :tooltip="$t('settings.cron.editRolesTip')"
                   :selected-roles="newCronQueryEditRoles"
                   @selected-roles-updated="updateNewCronQueryEditRoles" />
               </div>
@@ -916,6 +917,7 @@ SPDX-License-Identifier: Apache-2.0
                             class="d-inline ms-1"
                             :selected-roles="w.item.editRoles"
                             @selected-roles-updated="updateCronQueryEditRoles"
+                            :tooltip="$t('settings.cron.editRolesTip')"
                             :display-text="w.item.editRoles && w.item.editRoles.length ? undefined : $t('common.rolesCanEdit')" />
                         </div>
                       </template>

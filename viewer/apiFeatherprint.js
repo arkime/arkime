@@ -570,7 +570,7 @@ class FeatherprintClassify {
       }
       for (const n of toArray(src?.ssdp?.nt)) {
         signals.ssdp.nt.add(n);
-        if (n.startsWith('urn:')) { // UPnP device/service type URNs
+        if (typeof n === 'string' && n.startsWith('urn:')) { // UPnP device/service type URNs
           signals.services.push({ type: n, proto: 'ssdp', ts });
         }
       }
@@ -596,7 +596,7 @@ class FeatherprintClassify {
     // reprocessing window never ratchets a stored firstSeen forward.
     const seen = new Map();
     for (const n of names) {
-      if (!n.name) continue;
+      if (!n.name || typeof n.name !== 'string') continue;
       const k = `${n.name}|${n.source}`;
       const first = n.firstSeen ?? n.ts;
       const last = n.lastSeen ?? n.ts;
@@ -632,8 +632,8 @@ class FeatherprintClassify {
     const out = Array.from(seen.values());
     // A PTR sighting records the type without a port; drop it once an SRV
     // sighting supplies the ported entry for the same type+proto.
-    const deduped = out.filter(s => s.port !== undefined ||
-      !out.some(o => o !== s && o.type === s.type && o.proto === s.proto && o.port !== undefined));
+    const ported = new Set(out.filter(s => s.port !== undefined).map(s => `${s.type ?? ''}|${s.proto}`));
+    const deduped = out.filter(s => s.port !== undefined || !ported.has(`${s.type ?? ''}|${s.proto}`));
     return deduped.sort((a, b) => b.lastSeen - a.lastSeen).slice(0, MAX_SERVICES);
   }
 
@@ -856,7 +856,7 @@ class FeatherprintClassify {
     const srcMacRank = RULES.macSourceRank.srcMac ?? 0;
     let bestMac = null;
     for (const m of signals.macs) {
-      if (!m.value) continue;
+      if (!m.value || typeof m.value !== 'string') continue;
       const candidate = { value: m.value.toLowerCase(), source: m.source, ts: m.ts };
       if (ownerMacs && !ownerMacs.has(candidate.value) && (RULES.macSourceRank[candidate.source] ?? 0) > srcMacRank) continue;
       bestMac = FeatherprintClassify.#pickBetterMac(bestMac, candidate);
@@ -1273,13 +1273,19 @@ class FeatherprintAPIs {
         const startMs = state.lpValue * 1000;
         const endMs = chunkEnd * 1000;
         let result;
+        // A window that fails every time would stop the monitor for good. After a few ticks leave out the
+        // devices that fail, as long as the db still saves the state, so it isn't the db that is down.
+        if (i.failing?.lpValue !== state.lpValue) { i.failing = { lpValue: state.lpValue, count: 0 }; }
+        const skipFailed = i.failing.count >= 5 ? () => FeatherprintDb.saveState(state) : undefined;
         try {
           result = await FeatherprintAPIs.aggregate({
             timeRange: { start: startMs, end: endMs },
             mode: 'persist',
-            notify: true
+            notify: true,
+            skipFailed
           });
         } catch (e) {
+          i.failing.count++;
           console.log('featherprint: tick chunk error:', e?.message || e);
           break;
         }
@@ -1346,7 +1352,9 @@ class FeatherprintAPIs {
   //         `user.expression` cannot read session data outside their scope.
   //         The background monitor passes no user (it is scoped by the admin's
   //         [featherprint-subnet] config instead).
-  static async aggregate ({ timeRange, ipFilter, policy, mode = 'transient', notify = false, timeField = '@timestamp', newestOwner = false, user } = {}) {
+  //   skipFailed: when set an IP that fails is logged and left out, unless this
+  //         async check throws too.
+  static async aggregate ({ timeRange, ipFilter, policy, mode = 'transient', notify = false, timeField = '@timestamp', newestOwner = false, user, skipFailed } = {}) {
     const i = FeatherprintAPIs.#internals;
     if (!i) throw new Error('featherprint not initialized');
     const t0 = Date.now();
@@ -1376,7 +1384,7 @@ class FeatherprintAPIs {
 
     const out = [];
     let alerts = 0;
-    for (const [ip, allSessions] of byIp.entries()) {
+    const doIp = async (ip, allSessions) => {
       const previous = mode === 'persist' ? FeatherprintClassify.upgradeRecord(await FeatherprintDb.getIp(ip)) : null;
       const { flags } = effectivePolicy.lookup(ip);
       let ipSessions = allSessions;
@@ -1411,6 +1419,15 @@ class FeatherprintAPIs {
         }
       }
       out.push(record);
+    };
+    for (const [ip, allSessions] of byIp.entries()) {
+      try {
+        await doIp(ip, allSessions);
+      } catch (e) {
+        if (!skipFailed) { throw e; }
+        await skipFailed();
+        console.log(`WARNING - featherprint: skipping ${ip} for this window, it keeps failing:`, e?.message || e);
+      }
     }
 
     return {

@@ -1,4 +1,4 @@
-use Test::More tests => 109;
+use Test::More tests => 115;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -6,6 +6,8 @@ use JSON;
 use Test::Differences;
 use Data::Dumper;
 use Time::HiRes;
+use IO::Socket::INET;
+use HTTP::Request;
 use strict;
 
 my $pwd = "*/pcap";
@@ -423,3 +425,31 @@ my ($check) = @_;
     $json = viewerGet("/api/histories?userId=anonymous&api=sessions&sortField=timestamp&desc=true");
     is (length($json->{data}->[0]->{view}->{expression}), 8192, "Long view expression is recorded truncated");
     viewerDeleteToken("/api/view/$view->{view}->{id}", $token);
+
+# A large request body is cut short, every row keeps one
+    nextSecond();
+    viewerPost("/api/sessions", '{"date":-1,"length":1,"ids":"' . ("x" x 40000) . '","historyafter":"y"}');
+    waitForNewestSessions(sub { defined $_[0]->{body}->{ids} });
+    esGet("/_flush");
+    esGet("/_refresh");
+    $json = viewerGet("/api/histories?userId=anonymous&api=sessions&sortField=timestamp&desc=true");
+    cmp_ok (length($json->{data}->[0]->{body}->{ids}), "<", 17000, "Large body value is cut short");
+    cmp_ok (length($json->{data}->[0]->{body}->{ids}), ">", 10000, "Large body value keeps its start");
+    is ($json->{data}->[0]->{body}->{length}, 1, "Small body values before it are kept");
+
+# A client that leaves before the response still gets a row
+    my $left = "ip.src == 10.99.99." . int(rand(250));
+    my $sock = IO::Socket::INET->new(PeerAddr => $ArkimeTest::host, PeerPort => 8123, Proto => "tcp");
+    print $sock "GET /api/sessions?date=-1&length=1&expression=" . uri_escape($left) . " HTTP/1.1\r\nHost: $ArkimeTest::host\r\n\r\n";
+    close($sock);
+    waitForHistory("/api/histories?userId=anonymous&api=sessions&sortField=timestamp&desc=true", sub { grep { ($_->{expression} // "") eq $left } @{$_[0]->{data}} });
+    $json = viewerGet("/api/histories?userId=anonymous&api=sessions&sortField=timestamp&desc=true");
+    is (scalar(grep { ($_->{expression} // "") eq $left } @{$json->{data}}), 1, "Left early: one row");
+
+# A cluster the multi viewer doesn't know, or one only in a GET's body, doesn't lose the row
+    foreach my $test (["body", '{"cluster":"nope"}', ""], ["url", "", "&cluster=nope"]) {
+        my $exp = "ip.src == 10.99.98." . int(rand(250));
+        my $req = HTTP::Request->new("GET", "http://$ArkimeTest::host:8125/api/sessions?date=-1&length=1$test->[2]&expression=" . uri_escape($exp), ["Content-Type" => "application/json"], $test->[1]);
+        $ArkimeTest::userAgent->request($req);
+        ok (waitUntil(sub { grep { ($_->{expression} // "") eq $exp } @{viewerGet("/api/histories?userId=anonymous&api=sessions&sortField=timestamp&desc=true")->{data}} }, 30), "Unknown cluster in the $test->[0] still has a row");
+    }
