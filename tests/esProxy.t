@@ -283,6 +283,8 @@ ok (esGet("/tests_fields/_doc/esproxy.goodfield")->{found}, "good field in mixed
 esDelete("/tests_fields/_doc/esproxy.goodfield?refresh=true");
 
 # A new field can't take over the db name of an existing field, viewers look fields up by it
+# Capture's own fields are in the cluster db, which may not be OpenSearch, so add one with an alias
+esPut("/tests_fields/_doc/esproxy.aliased?refresh=true", '{"friendlyName":"x","group":"general","help":"x","type":"termfield","dbField2":"esproxyaliased","aliases":["esproxy.isalias"]}');
 foreach my $test (
     ['"dbField2":"srcIp"', "dbField2 of ip.src"],
     ['"dbField2":"source.ip"', "fieldECS of ip.src as dbField2"],
@@ -290,7 +292,7 @@ foreach my $test (
     ['"dbField2":"esproxycollide","dbField":"srcIp"', "dbField2 of ip.src as dbField"],
     ['"dbField2":"esproxycollide","aliases":["esproxy.alias"],"dbField":"node"', "dbField2 of node as dbField"],
     ['"dbField2":"esproxycollide","aliases":["source.ip"]', "fieldECS of ip.src as an alias"],
-    ['"dbField2":"esproxycollide","aliases":["http.host"]', "alias of host.http as an alias"],
+    ['"dbField2":"esproxycollide","aliases":["esproxy.isalias"]', "alias of another field as an alias"],
 ) {
     $response = bulkPost("test", qq({"index":{"_index":"tests_fields","_id":"esproxy.collide"}}\n{"friendlyName":"x","group":"general","help":"x","type":"termfield",$test->[0]}\n));
     is ($response->code, 200, "bulk field index with $test->[1] answered");
@@ -300,11 +302,12 @@ esGet("/_refresh");
 ok (!esGet("/tests_fields/_doc/esproxy.collide")->{found}, "colliding field not created");
 
 # Or have an ECS name or alias of one as its id, an expression would then mean the new field
-foreach my $id ("source.ip", "http.host") {
+foreach my $id ("source.ip", "esproxy.isalias") {
     $response = bulkPost("test", qq({"index":{"_index":"tests_fields","_id":"$id"}}\n{"friendlyName":"x","group":"general","help":"x","type":"termfield","dbField2":"esproxycollide"}\n));
     like ($response->content, qr/"items":\[\]/, "bulk field index with id $id not applied");
     ok (!esGet("/tests_fields/_doc/$id")->{found}, "field with id $id not created");
 }
+esDelete("/tests_fields/_doc/esproxy.aliased?refresh=true");
 
 # Unrelated db names in the same bulk still go through
 $response = bulkPost("test", qq({"index":{"_index":"tests_fields","_id":"esproxy.collide"}}\n{"friendlyName":"x","group":"general","help":"x","type":"termfield","dbField2":"srcIp"}\n{"index":{"_index":"tests_fields","_id":"esproxy.nocollide"}}\n{"friendlyName":"x","group":"general","help":"x","type":"termfield","dbField2":"esproxynocollide"}\n));
