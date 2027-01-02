@@ -969,7 +969,7 @@ int arkime_int_cmp(const void *keyv, const void *elementv)
 /******************************************************************************/
 int arkime_atoin(const char *str, int len)
 {
-    int result = 0;
+    int64_t result = 0;
     int sign = 1;
     int i = 0;
 
@@ -987,11 +987,15 @@ int arkime_atoin(const char *str, int len)
     }
 
     while (i < len && isdigit((uint8_t)str[i])) {
-        result = result * 10 + (str[i] - '0');
+        if (result <= UINT32_MAX)
+            result = result * 10 + (str[i] - '0');
         i++;
     }
 
-    return sign * result;
+    // Some callers want a uint32_t, so only stop at UINT32_MAX
+    if (sign < 0)
+        return (int)MAX(-result, INT32_MIN);
+    return (int)MIN(result, UINT32_MAX);
 }
 /******************************************************************************/
 typedef struct {
