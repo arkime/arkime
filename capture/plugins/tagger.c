@@ -1,6 +1,7 @@
 /* tagger.c  -- Simple plugin that tags sessions by using ip, hosts, md5s
- *              lists fetched from the ES database.  taggerUpload.pl is
- *              used to upload files to the database.  tagger checks
+ *              lists fetched from the ES database, or the cluster db's
+ *              tagger table with no ES.  taggerUpload.pl or taggerUpload.js
+ *              is used to upload files to the database.  tagger checks
  *              once a minute to see if the files in the database have
  *              changed.
  *
@@ -20,7 +21,7 @@
 
 extern ArkimeConfig_t        config;
 
-extern void                 *esServer;
+LOCAL  void                 *esServer;
 
 LOCAL  int                   httpHostField;
 LOCAL  int                   httpXffField;
@@ -38,7 +39,7 @@ LOCAL  int                   dstIpField;
 
 typedef struct tagger_string {
     struct tagger_string *s_next, *s_prev;
-    char                 *str;
+    char                 *str;   // the TaggerData_t it came from has the memory
     GPtrArray            *infos;
     uint32_t              s_hash;
     uint16_t              s_bucket;
@@ -61,11 +62,10 @@ typedef struct tagger_file {
     struct tagger_file   *s_next, *s_prev;
     char                 *str;
     char                 *md5;
-    char                 *type;
-    char                **tags;
-    char                **elements;
+    struct tagger_data   *data;    // what is in the tables, NULL if nothing
     uint32_t              s_hash;
     uint16_t              s_bucket;
+    uint8_t               loading; // waiting for its data, only main thread
 } TaggerFile_t;
 
 typedef struct {
@@ -76,36 +76,79 @@ typedef struct {
 /******************************************************************************/
 
 typedef struct tagger_info {
-    ArkimeFieldOps_t  ops;
-    TaggerFile_t     *file;
+    ArkimeFieldOps_t          ops;
+    char                     *key;
+    const struct tagger_data *data;
 } TaggerInfo_t;
 
 /******************************************************************************/
 typedef HASH_VAR(s_, TaggerStringHash_t, TaggerStringHead_t, 37277);
 
-TaggerStringHash_t allDomains;
-TaggerStringHash_t allMD5s;
-TaggerStringHash_t allEmails;
-TaggerStringHash_t allURIs;
-
-HASH_VAR(s_, allFiles, TaggerFileHead_t, 101);
-
-LOCAL  patricia_tree_t *allIps;
+typedef enum {
+    TAGGER_HOST,
+    TAGGER_MD5,
+    TAGGER_EMAIL,
+    TAGGER_URI,
+    TAGGER_IP,
+    TAGGER_TYPES
+} TaggerType_t;
 
 /******************************************************************************/
-LOCAL void tagger_process_match(ArkimeSession_t *session, GPtrArray *infos, int matchPos)
+/*
+ * The contents of a file. Never changed once it is in a table.
+ */
+typedef struct tagger_data {
+    TaggerType_t   type;
+    char         **tags;
+    char         **elements;   // what the key and ops values of the infos point into
+    TaggerInfo_t  *infos;
+    int            infosCnt;
+} TaggerData_t;
+
+/******************************************************************************/
+/*
+ * Everything of one type from all the files. Packet threads use the tables without
+ * a lock, so a table is never changed. When a file changes the main thread makes a
+ * new table, swaps it in, and frees the old one later.
+ */
+typedef struct {
+    TaggerStringHash_t *strings;  // all but TAGGER_IP
+    patricia_tree_t    *ips;      // only TAGGER_IP
+    GPtrArray          *oldData;  // TaggerData_t only this table uses, set when it is replaced
+} TaggerTable_t;
+
+LOCAL TaggerTable_t *tables[TAGGER_TYPES];
+
+// These are only used by the main thread
+LOCAL HASH_VAR(s_, allFiles, TaggerFileHead_t, 101);
+LOCAL gboolean       changed[TAGGER_TYPES];  // needs a new table
+LOCAL GPtrArray     *oldData[TAGGER_TYPES];  // for the current table's oldData
+LOCAL int            loadingCnt;             // files waiting for their data
+
+/******************************************************************************/
+// claimed is a value the traffic names, like an X-Forwarded-For ip, which
+// only gets the tags and fields, not the special ops
+LOCAL void tagger_process_match_claimed(ArkimeSession_t *session, GPtrArray *infos, int matchPos, gboolean claimed)
 {
     uint32_t f, t;
     for (f = 0; f < infos->len; f++) {
         TaggerInfo_t *info = g_ptr_array_index(infos, f);
-        const TaggerFile_t *file = info->file;
-        if (file->tags) {
-            for (t = 0; file->tags[t]; t++) {
-                arkime_session_add_tag(session, file->tags[t]);
+        char **tags = info->data->tags;
+        if (tags) {
+            for (t = 0; tags[t]; t++) {
+                arkime_session_add_tag(session, tags[t]);
             }
         }
-        arkime_field_ops_run_match(session, &info->ops, matchPos);
+        if (claimed)
+            arkime_field_ops_run_match_claimed(session, &info->ops, matchPos);
+        else
+            arkime_field_ops_run_match(session, &info->ops, matchPos);
     }
+}
+/******************************************************************************/
+LOCAL void tagger_process_match(ArkimeSession_t *session, GPtrArray *infos, int matchPos)
+{
+    tagger_process_match_claimed(session, infos, matchPos, FALSE);
 }
 /******************************************************************************/
 /*
@@ -149,6 +192,13 @@ LOCAL void tagger_plugin_save(ArkimeSession_t *session, int UNUSED(final))
 {
     TaggerString_t *tstring;
 
+    // Once each, so everything below uses the same tables
+    const TaggerStringHash_t *hosts  = ARKIME_THREAD_ATOMIC_LOAD(tables[TAGGER_HOST])->strings;
+    const TaggerStringHash_t *md5s   = ARKIME_THREAD_ATOMIC_LOAD(tables[TAGGER_MD5])->strings;
+    const TaggerStringHash_t *emails = ARKIME_THREAD_ATOMIC_LOAD(tables[TAGGER_EMAIL])->strings;
+    const TaggerStringHash_t *uris   = ARKIME_THREAD_ATOMIC_LOAD(tables[TAGGER_URI])->strings;
+    patricia_tree_t          *ips    = ARKIME_THREAD_ATOMIC_LOAD(tables[TAGGER_IP])->ips;
+
     patricia_node_t *nodes[PATRICIA_MAXBITS + 1];
     int cnt;
     prefix_t prefix;
@@ -161,13 +211,13 @@ LOCAL void tagger_plugin_save(ArkimeSession_t *session, int UNUSED(final))
     prefix.bitlen = 128;
 
     memcpy(&prefix.add.sin6.s6_addr, &session->addr1, 16);
-    cnt = patricia_search_all(allIps, &prefix, 1, nodes);
+    cnt = patricia_search_all(ips, &prefix, 1, nodes);
     for (i = 0; i < cnt; i++) {
         tagger_process_match(session, ((TaggerIP_t *)(nodes[i]->data))->infos, srcIpField);
     }
 
     memcpy(&prefix.add.sin6.s6_addr, &session->addr2, 16);
-    cnt = patricia_search_all(allIps, &prefix, 1, nodes);
+    cnt = patricia_search_all(ips, &prefix, 1, nodes);
     for (i = 0; i < cnt; i++) {
         tagger_process_match(session, ((TaggerIP_t *)(nodes[i]->data))->infos, dstIpField);
     }
@@ -178,12 +228,12 @@ LOCAL void tagger_plugin_save(ArkimeSession_t *session, int UNUSED(final))
         gpointer               ikey;
 
         ghash = session->fields[httpXffField]->ghash;
-        g_hash_table_iter_init (&iter, ghash);
-        while (g_hash_table_iter_next (&iter, &ikey, NULL)) {
+        g_hash_table_iter_init(&iter, ghash);
+        while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
             memcpy(&prefix.add.sin6.s6_addr, ikey, 16);
-            cnt = patricia_search_all(allIps, &prefix, 1, nodes);
+            cnt = patricia_search_all(ips, &prefix, 1, nodes);
             for (i = 0; i < cnt; i++) {
-                tagger_process_match(session, ((TaggerIP_t *)(nodes[i]->data))->infos, httpXffField);
+                tagger_process_match_claimed(session, ((TaggerIP_t *)(nodes[i]->data))->infos, httpXffField, TRUE);
             }
         }
     }
@@ -192,12 +242,12 @@ LOCAL void tagger_plugin_save(ArkimeSession_t *session, int UNUSED(final))
     if (httpHostField != -1 && session->fields[httpHostField]) {
         const ArkimeStringHashStd_t *shash = session->fields[httpHostField]->shash;
         HASH_FORALL2(s_, *shash, hstring) {
-            HASH_FIND_HASH(s_, allDomains, hstring->s_hash, hstring->str, tstring);
+            HASH_FIND_HASH(s_, *hosts, hstring->s_hash, hstring->str, tstring);
             if (tstring)
                 tagger_process_match(session, tstring->infos, httpHostField);
             char *dot = strchr(hstring->str, '.');
             if (dot && *(dot + 1)) {
-                HASH_FIND(s_, allDomains, dot + 1, tstring);
+                HASH_FIND(s_, *hosts, dot + 1, tstring);
                 if (tstring)
                     tagger_process_match(session, tstring->infos, httpHostField);
             }
@@ -212,14 +262,14 @@ LOCAL void tagger_plugin_save(ArkimeSession_t *session, int UNUSED(final))
         ghash = config.fields[dnsHostField]->getCb(session, dnsHostField);
 
         if (ghash) {
-            g_hash_table_iter_init (&iter, ghash);
-            while (g_hash_table_iter_next (&iter, &ikey, NULL)) {
-                HASH_FIND(s_, allDomains, ikey, tstring);
+            g_hash_table_iter_init(&iter, ghash);
+            while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
+                HASH_FIND(s_, *hosts, ikey, tstring);
                 if (tstring)
                     tagger_process_match(session, tstring->infos, dnsHostField);
                 char *dot = strchr(ikey, '.');
                 if (dot && *(dot + 1)) {
-                    HASH_FIND(s_, allDomains, dot + 1, tstring);
+                    HASH_FIND(s_, *hosts, dot + 1, tstring);
                     if (tstring)
                         tagger_process_match(session, tstring->infos, dnsHostField);
                 }
@@ -235,15 +285,15 @@ LOCAL void tagger_plugin_save(ArkimeSession_t *session, int UNUSED(final))
         ghash = config.fields[dnsMailServerField]->getCb(session, dnsMailServerField);
 
         if (ghash) {
-            g_hash_table_iter_init (&iter, ghash);
-            while (g_hash_table_iter_next (&iter, &ikey, NULL)) {
-                HASH_FIND(s_, allDomains, ikey, tstring);
+            g_hash_table_iter_init(&iter, ghash);
+            while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
+                HASH_FIND(s_, *hosts, ikey, tstring);
                 if (tstring) {
                     tagger_process_match(session, tstring->infos, dnsMailServerField);
                 }
                 char *dot = strchr(ikey, '.');
                 if (dot && *(dot + 1)) {
-                    HASH_FIND(s_, allDomains, dot + 1, tstring);
+                    HASH_FIND(s_, *hosts, dot + 1, tstring);
                     if (tstring) {
                         tagger_process_match(session, tstring->infos, dnsMailServerField);
                     }
@@ -255,7 +305,7 @@ LOCAL void tagger_plugin_save(ArkimeSession_t *session, int UNUSED(final))
     if (httpMd5Field != -1 && session->fields[httpMd5Field]) {
         const ArkimeStringHashStd_t *shash = session->fields[httpMd5Field]->shash;
         HASH_FORALL2(s_, *shash, hstring) {
-            HASH_FIND_HASH(s_, allMD5s, hstring->s_hash, hstring->str, tstring);
+            HASH_FIND_HASH(s_, *md5s, hstring->s_hash, hstring->str, tstring);
             if (tstring)
                 tagger_process_match(session, tstring->infos, httpMd5Field);
         }
@@ -264,7 +314,7 @@ LOCAL void tagger_plugin_save(ArkimeSession_t *session, int UNUSED(final))
     if (httpPathField != -1 && session->fields[httpPathField]) {
         const ArkimeStringHashStd_t *shash = session->fields[httpPathField]->shash;
         HASH_FORALL2(s_, *shash, hstring) {
-            HASH_FIND_HASH(s_, allURIs, hstring->s_hash, hstring->str, tstring);
+            HASH_FIND_HASH(s_, *uris, hstring->s_hash, hstring->str, tstring);
             if (tstring) {
                 tagger_process_match(session, tstring->infos, httpPathField);
             }
@@ -274,7 +324,7 @@ LOCAL void tagger_plugin_save(ArkimeSession_t *session, int UNUSED(final))
     if (emailMd5Field != -1 && session->fields[emailMd5Field]) {
         const ArkimeStringHashStd_t *shash = session->fields[emailMd5Field]->shash;
         HASH_FORALL2(s_, *shash, hstring) {
-            HASH_FIND_HASH(s_, allMD5s, hstring->s_hash, hstring->str, tstring);
+            HASH_FIND_HASH(s_, *md5s, hstring->s_hash, hstring->str, tstring);
             if (tstring)
                 tagger_process_match(session, tstring->infos, emailMd5Field);
         }
@@ -283,7 +333,7 @@ LOCAL void tagger_plugin_save(ArkimeSession_t *session, int UNUSED(final))
     if (emailSrcField != -1 && session->fields[emailSrcField]) {
         const ArkimeStringHashStd_t *shash = session->fields[emailSrcField]->shash;
         HASH_FORALL2(s_, *shash, hstring) {
-            HASH_FIND_HASH(s_, allEmails, hstring->s_hash, hstring->str, tstring);
+            HASH_FIND_HASH(s_, *emails, hstring->s_hash, hstring->str, tstring);
             if (tstring)
                 tagger_process_match(session, tstring->infos, emailSrcField);
         }
@@ -292,7 +342,7 @@ LOCAL void tagger_plugin_save(ArkimeSession_t *session, int UNUSED(final))
     if (emailDstField != -1 && session->fields[emailDstField]) {
         const ArkimeStringHashStd_t *shash = session->fields[emailDstField]->shash;
         HASH_FORALL2(s_, *shash, hstring) {
-            HASH_FIND_HASH(s_, allEmails, hstring->s_hash, hstring->str, tstring);
+            HASH_FIND_HASH(s_, *emails, hstring->s_hash, hstring->str, tstring);
             if (tstring)
                 tagger_process_match(session, tstring->infos, emailDstField);
         }
@@ -300,26 +350,139 @@ LOCAL void tagger_plugin_save(ArkimeSession_t *session, int UNUSED(final))
 }
 
 /******************************************************************************/
-LOCAL void tagger_free_ip (TaggerIP_t *tip)
+LOCAL void tagger_free_ip(TaggerIP_t *tip)
 {
     g_ptr_array_free(tip->infos, TRUE);
     ARKIME_TYPE_FREE(TaggerIP_t, tip);
 }
 /******************************************************************************/
-/*
- * Free a TaggerFile_t and all its members
- */
-LOCAL void tagger_file_free(gpointer data)
+LOCAL void tagger_data_free(gpointer uw)
 {
-    TaggerFile_t *file = data;
+    TaggerData_t *data = uw;
 
-    free(file->str);
+    for (int i = 0; i < data->infosCnt; i++)
+        arkime_field_ops_free(&data->infos[i].ops);
+    g_free(data->infos);
+    g_strfreev(data->tags);
+    g_strfreev(data->elements);
+    ARKIME_TYPE_FREE(TaggerData_t, data);
+}
+/******************************************************************************/
+LOCAL void tagger_table_free(gpointer uw)
+{
+    TaggerTable_t *table = uw;
+
+    if (table->strings) {
+        TaggerString_t *tstring;
+        HASH_FORALL_POP_HEAD2(s_, *table->strings, tstring) {
+            g_ptr_array_free(tstring->infos, TRUE);
+            ARKIME_TYPE_FREE(TaggerString_t, tstring);
+        }
+        ARKIME_TYPE_FREE(TaggerStringHash_t, table->strings);
+    }
+    if (table->ips)
+        Destroy_Patricia(table->ips, (patricia_fn_data_t)tagger_free_ip);
+    if (table->oldData)
+        g_ptr_array_free(table->oldData, TRUE);
+    ARKIME_TYPE_FREE(TaggerTable_t, table);
+}
+/******************************************************************************/
+/*
+ * Make a table with what all the files of this type have now
+ */
+LOCAL TaggerTable_t *tagger_table_create(TaggerType_t type)
+{
+    TaggerTable_t *table = ARKIME_TYPE_ALLOC0(TaggerTable_t);
+
+    if (type == TAGGER_IP) {
+        table->ips = New_Patricia(128);
+    } else {
+        table->strings = ARKIME_TYPE_ALLOC(TaggerStringHash_t);
+        HASH_INIT(s_, *table->strings, arkime_string_hash, arkime_string_cmp);
+    }
+
+    TaggerFile_t *file;
+    HASH_FORALL2(s_, allFiles, file) {
+        if (!file->data || file->data->type != type)
+            continue;
+
+        for (int i = 0; i < file->data->infosCnt; i++) {
+            TaggerInfo_t *info = &file->data->infos[i];
+
+            if (type == TAGGER_IP) {
+                patricia_node_t *node = tagger_make_and_lookup(table->ips, info->key);
+                if (!node->data) {
+                    TaggerIP_t *tip = ARKIME_TYPE_ALLOC(TaggerIP_t);
+                    tip->infos = g_ptr_array_new();
+                    node->data = tip;
+                }
+                g_ptr_array_add(((TaggerIP_t *)node->data)->infos, info);
+                continue;
+            }
+
+            TaggerString_t *tstring;
+            uint32_t hhash = arkime_string_hash(info->key);
+            HASH_FIND_HASH(s_, *table->strings, hhash, info->key, tstring);
+            if (!tstring) {
+                tstring = ARKIME_TYPE_ALLOC(TaggerString_t);
+                tstring->str = info->key;
+                tstring->infos = g_ptr_array_new();
+                HASH_ADD_HASH(s_, *table->strings, hhash, tstring->str, tstring);
+            }
+            g_ptr_array_add(tstring->infos, info);
+        }
+    }
+    return table;
+}
+/******************************************************************************/
+/*
+ * Swap in new tables for the types that changed, once all the files that are
+ * loading have their data so many changed files don't each make a new table
+ */
+LOCAL void tagger_update_tables()
+{
+    if (loadingCnt > 0)
+        return;
+
+    for (int type = 0; type < TAGGER_TYPES; type++) {
+        if (!changed[type])
+            continue;
+        changed[type] = FALSE;
+
+        TaggerTable_t *old = tables[type];
+        ARKIME_THREAD_ATOMIC_STORE(tables[type], tagger_table_create(type));
+
+        // Packet threads can still be using the old table and the data it points to
+        old->oldData = oldData[type];
+        oldData[type] = NULL;
+        arkime_free_later(old, tagger_table_free);
+    }
+}
+/******************************************************************************/
+/*
+ * Change what a file has, the current table still uses the old data
+ */
+LOCAL void tagger_file_set_data(TaggerFile_t *file, TaggerData_t *data)
+{
+    if (file->data) {
+        const TaggerType_t type = file->data->type;
+        if (!oldData[type])
+            oldData[type] = g_ptr_array_new_with_free_func(tagger_data_free);
+        g_ptr_array_add(oldData[type], file->data);
+        changed[type] = TRUE;
+    }
+    if (data)
+        changed[data->type] = TRUE;
+    file->data = data;
+}
+/******************************************************************************/
+/*
+ * Free a file, its data has to be out of the tables or handed to them already
+ */
+LOCAL void tagger_file_free(TaggerFile_t *file)
+{
+    g_free(file->str);
     g_free(file->md5);
-    g_free(file->type);
-    if (file->tags)
-        g_strfreev(file->tags);
-    if (file->elements)
-        g_strfreev(file->elements);
     ARKIME_TYPE_FREE(TaggerFile_t, file);
 }
 /******************************************************************************/
@@ -328,157 +491,66 @@ LOCAL void tagger_file_free(gpointer data)
  */
 LOCAL void tagger_plugin_exit()
 {
-    TaggerString_t *tstring;
-    HASH_FORALL_POP_HEAD2(s_, allDomains, tstring) {
-        free(tstring->str);
-        g_ptr_array_free(tstring->infos, TRUE);
-        ARKIME_TYPE_FREE(TaggerString_t, tstring);
-    }
-
-    HASH_FORALL_POP_HEAD2(s_, allMD5s, tstring) {
-        free(tstring->str);
-        g_ptr_array_free(tstring->infos, TRUE);
-        ARKIME_TYPE_FREE(TaggerString_t, tstring);
-    }
-
-    HASH_FORALL_POP_HEAD2(s_, allEmails, tstring) {
-        free(tstring->str);
-        g_ptr_array_free(tstring->infos, TRUE);
-        ARKIME_TYPE_FREE(TaggerString_t, tstring);
-    }
-
-    HASH_FORALL_POP_HEAD2(s_, allURIs, tstring) {
-        free(tstring->str);
-        g_ptr_array_free(tstring->infos, TRUE);
-        ARKIME_TYPE_FREE(TaggerString_t, tstring);
+    for (int type = 0; type < TAGGER_TYPES; type++) {
+        tagger_table_free(tables[type]);
+        if (oldData[type])
+            g_ptr_array_free(oldData[type], TRUE);
     }
 
     TaggerFile_t *file;
     HASH_FORALL_POP_HEAD2(s_, allFiles, file) {
+        if (file->data)
+            tagger_data_free(file->data);
         tagger_file_free(file);
     }
-
-    Destroy_Patricia(allIps, (patricia_fn_data_t)tagger_free_ip);
-}
-
-/******************************************************************************/
-LOCAL void tagger_info_free(gpointer data);
-LOCAL void tagger_remove_file(GPtrArray *infos, const TaggerFile_t *file)
-{
-    int f;
-    for (f = 0; f < (int)infos->len; f++) {
-        if (file == ((TaggerInfo_t *)g_ptr_array_index(infos, f))->file) {
-            TaggerInfo_t *info = g_ptr_array_index(infos, f);
-            // Steal without invoking the free func; packet threads may still
-            // be reading this info in tagger_plugin_save, so free later
-            g_ptr_array_set_free_func(infos, NULL);
-            g_ptr_array_remove_index_fast(infos, f);
-            g_ptr_array_set_free_func(infos, tagger_info_free);
-            arkime_free_later(info, tagger_info_free);
-            return;
-        }
-    }
 }
 /******************************************************************************/
-/*
- * Free most of the memory used by a file
- */
-LOCAL void tagger_unload_file(TaggerFile_t *file)
+LOCAL gboolean tagger_type(const char *str, TaggerType_t *type)
 {
-    int i;
-    if (file->type[0] == 'i') {
-        prefix_t prefix;
-        char     mapped[80];
-
-        for (i = 0; file->elements[i]; i++) {
-            // Entries were inserted v4-mapped; search the same way
-            if (!tagger_map_v4(file->elements[i], mapped, sizeof(mapped)) ||
-                !ascii2prefix2(0, mapped, &prefix)) {
-                LOG("Couldn't unload %s", file->elements[i]);
-                continue;
-            }
-
-            patricia_node_t *node = patricia_search_exact(allIps, &prefix);
-            if (!node || !(node->data)) {
-                LOG("Couldn't unload %s", file->elements[i]);
-                continue;
-            }
-
-            tagger_remove_file(((TaggerIP_t *)(node->data))->infos, file);
-        }
-        return;
-    }
-
-    TaggerStringHash_t *hash = 0;
-    switch (file->type[0]) {
+    switch (str[0]) {
     case 'h':
-        hash = (TaggerStringHash_t *)&allDomains;
-        break;
+        *type = TAGGER_HOST;
+        return TRUE;
     case 'm':
-        hash = (TaggerStringHash_t *)&allMD5s;
-        break;
+        *type = TAGGER_MD5;
+        return TRUE;
     case 'e':
-        hash = (TaggerStringHash_t *)&allEmails;
-        break;
+        *type = TAGGER_EMAIL;
+        return TRUE;
     case 'u':
-        hash = (TaggerStringHash_t *)&allURIs;
-        break;
+        *type = TAGGER_URI;
+        return TRUE;
+    case 'i':
+        *type = TAGGER_IP;
+        return TRUE;
     default:
-        LOG("ERROR - Unknown tagger type %s for %s", file->type, file->str);
+        return FALSE;
     }
-
-    TaggerString_t *tstring;
-    if (hash) {
-        for (i = 0; file->elements[i]; i++) {
-            HASH_FIND(s_, *hash, file->elements[i], tstring);
-            if (tstring) {
-                tagger_remove_file(tstring->infos, file);
-                // We could check if infos is now empty and remove the node, but the
-                // theory is most of the time it will be just re-added in the load_file
-            }
-        }
-    }
-
-    // Packet threads may still be reading these via TaggerInfo_t pointers
-    // (file->tags in tagger_process_match, ops values pointing into elements)
-    arkime_free_later(file->md5, g_free);
-    file->md5 = NULL;
-
-    arkime_free_later(file->type, g_free);
-    file->type = NULL;
-
-    if (file->tags) {
-        arkime_free_later(file->tags, (GDestroyNotify)g_strfreev);
-        file->tags = NULL;
-    }
-
-    arkime_free_later(file->elements, (GDestroyNotify)g_strfreev);
-    file->elements = NULL;
 }
 /******************************************************************************/
-LOCAL void tagger_info_free(gpointer data)
+LOCAL gboolean tagger_valid_ip(const char *ip)
 {
-    TaggerInfo_t *info = data;
+    char     mapped[80];
+    prefix_t prefix;
 
-    arkime_field_ops_free(&info->ops);
-    ARKIME_TYPE_FREE(TaggerInfo_t, info);
+    return tagger_map_v4(ip, mapped, sizeof(mapped)) && ascii2prefix2(0, mapped, &prefix);
 }
 /******************************************************************************/
 /*
- * File data from ES
+ * Parse a file's document. Can free file. The caller calls tagger_update_tables after.
  */
-LOCAL void tagger_load_file_cb(int UNUSED(code), uint8_t *data, int data_len, gpointer uw)
+LOCAL void tagger_load_doc(TaggerFile_t *file, uint8_t *data, int data_len)
 {
-    TaggerFile_t *file = uw;
     uint32_t out[4 * 100];
 
-    if (file->md5)
-        tagger_unload_file(file);
+    g_free(file->md5);
+    file->md5 = NULL;
+    tagger_file_set_data(file, NULL);
 
     memset(out, 0, sizeof(out));
     if (!data_len || !data) {
         HASH_REMOVE(s_, allFiles, file);
-        arkime_free_later(file, tagger_file_free);
+        tagger_file_free(file);
         return;
     }
 
@@ -486,25 +558,33 @@ LOCAL void tagger_load_file_cb(int UNUSED(code), uint8_t *data, int data_len, gp
     if ((rc = js0n(data, data_len, out, sizeof(out))) != 0) {
         LOG("ERROR: Parse error %d in >%.*s<\n", rc, data_len, data);
         HASH_REMOVE(s_, allFiles, file);
-        arkime_free_later(file, tagger_file_free);
+        tagger_file_free(file);
         return;
     }
 
     unsigned int fieldShortHand[20];
     memset(fieldShortHand, 0xff, sizeof(fieldShortHand));
 
+    char  *typeStr = NULL;
+    char **tags = NULL;
+    char **elements = NULL;
+
     int i;
     for (i = 0; out[i] && out[i + 2]; i += 4) {
         if (out[i + 1] == 3 && memcmp("md5", data + out[i], sizeof("md5") - 1) == 0) {
+            g_free(file->md5);
             file->md5 = g_strndup((char *)data + out[i + 2], out[i + 3]);
         } else if (out[i + 1] == 4 && memcmp("tags", data + out[i], sizeof("tags") - 1) == 0) {
             data[out[i + 2] + out[i + 3]] = 0;
-            file->tags = g_strsplit((char *)data + out[i + 2], ",", 0);
+            g_strfreev(tags);
+            tags = g_strsplit((char *)data + out[i + 2], ",", 0);
         } else if (out[i + 1] == sizeof("type") - 1 && memcmp("type", data + out[i], sizeof("type") - 1) == 0) {
-            file->type = g_strndup((char *)data + out[i + 2], out[i + 3]);
+            g_free(typeStr);
+            typeStr = g_strndup((char *)data + out[i + 2], out[i + 3]);
         } else if (out[i + 1] == sizeof("data") - 1 && memcmp("data", data + out[i], sizeof("data") - 1) == 0) {
             data[out[i + 2] + out[i + 3]] = 0;
-            file->elements = g_strsplit((char *)data + out[i + 2], ",", 0);
+            g_strfreev(elements);
+            elements = g_strsplit((char *)data + out[i + 2], ",", 0);
         } else if (out[i + 1] == sizeof("fields") - 1 && memcmp("fields", data + out[i], sizeof("fields") - 1) == 0) {
             data[out[i + 2] + out[i + 3]] = 0;
             char **fields = g_strsplit((char *)data + out[i + 2], ",", 0);
@@ -518,23 +598,40 @@ LOCAL void tagger_load_file_cb(int UNUSED(code), uint8_t *data, int data_len, gp
         }
     }
 
-    patricia_node_t *node;
-    TaggerIP_t *tip;
-
-    if (!file->type || !file->elements) {
+    if (!typeStr || !elements) {
         LOG("WARNING - Tagger file %s missing required 'type' or 'data' field", file->str);
         HASH_REMOVE(s_, allFiles, file);
-        arkime_free_later(file, tagger_file_free);
+        tagger_file_free(file);
+        g_free(typeStr);
+        g_strfreev(tags);
+        g_strfreev(elements);
         return;
     }
 
-    for (i = 0; file->elements[i]; i++) {
+    TaggerType_t type;
+    if (!tagger_type(typeStr, &type)) {
+        // Keep the file with its md5, so it isn't loaded again until it changes
+        LOG("ERROR - Unknown tagger type %s for %s", typeStr, file->str);
+        g_free(typeStr);
+        g_strfreev(tags);
+        g_strfreev(elements);
+        return;
+    }
+    g_free(typeStr);
+
+    TaggerData_t *tdata = ARKIME_TYPE_ALLOC0(TaggerData_t);
+    tdata->type     = type;
+    tdata->tags     = tags;
+    tdata->elements = elements;
+    tdata->infos    = g_new0(TaggerInfo_t, g_strv_length(elements));
+
+    for (i = 0; elements[i]; i++) {
 
         int p = 2;
         char *parts[100];
-        char *str = file->elements[i];
+        char *str = elements[i];
 
-        parts[0] = file->elements[i];
+        parts[0] = elements[i];
         parts[1] = 0;
         while (*str && p < 100) {
             if (*str == ';' || *str == '=') {
@@ -547,8 +644,14 @@ LOCAL void tagger_load_file_cb(int UNUSED(code), uint8_t *data, int data_len, gp
             str++;
         }
 
-        TaggerInfo_t *info = ARKIME_TYPE_ALLOC(TaggerInfo_t);
-        info->file = file;
+        if (type == TAGGER_IP && !tagger_valid_ip(parts[0])) {
+            LOG("Couldn't create node for %s", parts[0]);
+            continue;
+        }
+
+        TaggerInfo_t *info = &tdata->infos[tdata->infosCnt++];
+        info->key = parts[0];
+        info->data = tdata;
         arkime_field_ops_init(&info->ops, p - 2, 0);
 
         int j;
@@ -568,55 +671,22 @@ LOCAL void tagger_load_file_cb(int UNUSED(code), uint8_t *data, int data_len, gp
 
             arkime_field_ops_add(&info->ops, pos, parts[j + 1], strlen(parts[j + 1]));
         }
-
-        TaggerStringHash_t *hash = 0;
-        switch (file->type[0]) {
-        case 'i':
-            node = tagger_make_and_lookup(allIps, parts[0]);
-            if (!node) {
-                LOG("Couldn't create node for %s", parts[0]);
-                tagger_info_free(info);
-                continue;
-            }
-            if (!node->data) {
-                tip = ARKIME_TYPE_ALLOC(TaggerIP_t);
-                tip->infos = g_ptr_array_new_with_free_func(tagger_info_free);
-                node->data = tip;
-            } else {
-                tip = node->data;
-            }
-            g_ptr_array_add(tip->infos, info);
-            continue;
-        case 'h':
-            hash = (TaggerStringHash_t *)&allDomains;
-            break;
-        case 'm':
-            hash = (TaggerStringHash_t *)&allMD5s;
-            break;
-        case 'e':
-            hash = (TaggerStringHash_t *)&allEmails;
-            break;
-        case 'u':
-            hash = (TaggerStringHash_t *)&allURIs;
-            break;
-        default:
-            LOG("ERROR - Unknown tagger type %s for %s", file->type, file->str);
-            tagger_info_free(info);
-            continue;
-        }
-
-        TaggerString_t *tstring;
-
-        uint32_t hhash = arkime_string_hash(parts[0]);
-        HASH_FIND_HASH(s_, *hash, hhash, parts[0], tstring);
-        if (!tstring) {
-            tstring = ARKIME_TYPE_ALLOC(TaggerString_t);
-            tstring->str = strdup(parts[0]); // Need to strdup since file might be unloaded
-            tstring->infos = g_ptr_array_new_with_free_func(tagger_info_free);
-            HASH_ADD_HASH(s_, *hash, hhash, tstring->str, tstring);
-        }
-        g_ptr_array_add(tstring->infos, info);
     } /* for elements */
+    tagger_file_set_data(file, tdata);
+}
+/******************************************************************************/
+/*
+ * File data from ES
+ */
+LOCAL void tagger_load_file_cb(int UNUSED(code), uint8_t *data, int data_len, gpointer uw)
+{
+    TaggerFile_t *file = uw;
+
+    file->loading = 0;
+    loadingCnt--;
+
+    tagger_load_doc(file, data, data_len);
+    tagger_update_tables();
 }
 /******************************************************************************/
 /*
@@ -627,9 +697,15 @@ LOCAL void tagger_load_file(TaggerFile_t *file)
     char                key[500];
     int                 key_len;
 
+    // The callback can free file, so only one can be outstanding
+    if (file->loading)
+        return;
+
     key_len = arkime_snprintf_len(key, sizeof(key), "/tagger/_source/%s", file->str);
 
-    arkime_http_send(esServer, "GET", key, key_len, NULL, 0, NULL, FALSE, tagger_load_file_cb, file);
+    file->loading = !arkime_http_send(esServer, "GET", key, key_len, NULL, 0, NULL, FALSE, tagger_load_file_cb, file);
+    if (file->loading)
+        loadingCnt++;
 }
 /******************************************************************************/
 /*
@@ -700,7 +776,7 @@ LOCAL void tagger_fetch_files_cb(int UNUSED(code), uint8_t *data, int data_len, 
 /*
  * Get the list of files from ES, when called at start up it will be a sync call
  */
-LOCAL gboolean tagger_fetch_files (gpointer sync)
+LOCAL gboolean tagger_fetch_files(gpointer sync)
 {
     char                key[500];
     int                 key_len;
@@ -721,6 +797,84 @@ LOCAL gboolean tagger_fetch_files (gpointer sync)
 }
 /******************************************************************************/
 /*
+ * With no ES the files are rows of the cluster db's tagger table. A blocking read,
+ * so after startup it runs on a thread and the rows load on the main thread.
+ */
+typedef struct {
+    char    *id;
+    uint8_t *doc;
+    int      doc_len;
+} TaggerRow_t;
+
+LOCAL GPtrArray *dbRows;
+LOCAL gboolean   dbFetching;
+
+LOCAL void tagger_db_row(const uint8_t *id, int id_len, const uint8_t *doc, int doc_len)
+{
+    TaggerRow_t *row = g_new(TaggerRow_t, 1);
+    row->id = g_strndup((const char *)id, id_len);
+    row->doc = (uint8_t *)g_strndup((const char *)doc, doc_len);
+    row->doc_len = doc_len;
+    g_ptr_array_add(dbRows, row);
+}
+/******************************************************************************/
+LOCAL void tagger_db_load(GPtrArray *rows)
+{
+    for (guint r = 0; r < rows->len; r++) {
+        TaggerRow_t *row = g_ptr_array_index(rows, r);
+        char *md5 = arkime_js0n_get_str(row->doc, row->doc_len, "md5");
+
+        TaggerFile_t *file;
+        uint32_t hhash = arkime_string_hash(row->id);
+        HASH_FIND_HASH(s_, allFiles, hhash, row->id, file);
+        if (!md5) {
+        } else if (!file) {
+            file = ARKIME_TYPE_ALLOC0(TaggerFile_t);
+            file->str = row->id;
+            row->id = NULL;
+            HASH_ADD_HASH(s_, allFiles, hhash, file->str, file);
+            tagger_load_doc(file, row->doc, row->doc_len);
+        } else if (!file->md5 || strcmp(file->md5, md5) != 0) {
+            tagger_load_doc(file, row->doc, row->doc_len);
+        }
+        g_free(md5);
+        g_free(row->id);
+        g_free(row->doc);
+        g_free(row);
+    }
+    g_ptr_array_free(rows, TRUE);
+    tagger_update_tables();
+}
+/******************************************************************************/
+LOCAL gboolean tagger_db_loaded(gpointer rows)
+{
+    tagger_db_load(rows);
+    dbFetching = FALSE;
+    return G_SOURCE_REMOVE;
+}
+/******************************************************************************/
+LOCAL gpointer tagger_db_fetch_thread(gpointer UNUSED(uw))
+{
+    dbRows = g_ptr_array_new();
+    arkime_db_cluster_each("tagger", tagger_db_row);
+    g_idle_add(tagger_db_loaded, dbRows);
+    return NULL;
+}
+/******************************************************************************/
+LOCAL gboolean tagger_db_fetch(gpointer sync)
+{
+    if (sync) {
+        dbRows = g_ptr_array_new();
+        arkime_db_cluster_each("tagger", tagger_db_row);
+        tagger_db_load(dbRows);
+    } else if (!dbFetching) {
+        dbFetching = TRUE;
+        g_thread_unref(g_thread_new("arkime-tagger", tagger_db_fetch_thread, NULL));
+    }
+    return G_SOURCE_CONTINUE;
+}
+/******************************************************************************/
+/*
  * Called by arkime when the plugin is loaded
  */
 void arkime_plugin_init()
@@ -729,13 +883,11 @@ void arkime_plugin_init()
         LOG("Not enabling in dryRun mode");
         return;
     }
+    esServer = arkime_db_es_server();
 
     HASH_INIT(s_, allFiles, arkime_string_hash, arkime_string_cmp);
-    HASH_INIT(s_, allDomains, arkime_string_hash, arkime_string_cmp);
-    HASH_INIT(s_, allMD5s, arkime_string_hash, arkime_string_cmp);
-    HASH_INIT(s_, allEmails, arkime_string_hash, arkime_string_cmp);
-    HASH_INIT(s_, allURIs, arkime_string_hash, arkime_string_cmp);
-    allIps = New_Patricia(128);
+    for (int type = 0; type < TAGGER_TYPES; type++)
+        tables[type] = tagger_table_create(type);
 
     arkime_plugins_register("tagger", FALSE);
 
@@ -763,7 +915,12 @@ void arkime_plugin_init()
     dstIpField         = arkime_field_by_exp("ip.dst");
 
     /* Call right away sync, and schedule every 60 seconds async */
-    tagger_fetch_files(GINT_TO_POINTER(1));
-    g_timeout_add_seconds(60, tagger_fetch_files, 0);
+    if (esServer) {
+        tagger_fetch_files(GINT_TO_POINTER(1));
+        g_timeout_add_seconds(60, tagger_fetch_files, 0);
+    } else {
+        tagger_db_fetch(GINT_TO_POINTER(1));
+        g_timeout_add_seconds(60, tagger_db_fetch, 0);
+    }
 
 }

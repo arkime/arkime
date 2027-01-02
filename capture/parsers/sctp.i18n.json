@@ -1,0 +1,138 @@
+{
+  "en": {
+    "groups": {
+      "sctp": "SCTP"
+    },
+    "fields": {
+      "sctp.protoId": {
+        "name": "Proto Id"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "sctp": "SCTP"
+    },
+    "fields": {
+      "sctp.protoId": {
+        "name": "Protokoll-ID",
+        "help": "SCTP-Protokoll-ID"
+      }
+    },
+    "strings": {
+      "sctp.title": "SCTP"
+    }
+  },
+  "es": {
+    "groups": {
+      "sctp": "SCTP"
+    },
+    "fields": {
+      "sctp.protoId": {
+        "name": "Id de protocolo",
+        "help": "Id de protocolo de SCTP"
+      }
+    },
+    "strings": {
+      "sctp.title": "SCTP"
+    }
+  },
+  "et": {
+    "groups": {
+      "sctp": "SCTP"
+    },
+    "fields": {
+      "sctp.protoId": {
+        "name": "Protokolli ID",
+        "help": "SCTP protokolli ID"
+      }
+    },
+    "strings": {
+      "sctp.title": "SCTP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "sctp": "SCTP"
+    },
+    "fields": {
+      "sctp.protoId": {
+        "name": "ID de proto",
+        "help": "ID de protocole SCTP"
+      }
+    },
+    "strings": {
+      "sctp.title": "SCTP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "sctp": "SCTP"
+    },
+    "fields": {
+      "sctp.protoId": {
+        "name": "プロトコル ID",
+        "help": "SCTP プロトコル ID"
+      }
+    },
+    "strings": {
+      "sctp.title": "SCTP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "sctp": "SCTP"
+    },
+    "fields": {
+      "sctp.protoId": {
+        "name": "프로토콜 ID",
+        "help": "SCTP 프로토콜 ID"
+      }
+    },
+    "strings": {
+      "sctp.title": "SCTP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "sctp": "SCTP"
+    },
+    "fields": {
+      "sctp.protoId": {
+        "name": "ID do protocolo",
+        "help": "ID do protocolo SCTP"
+      }
+    },
+    "strings": {
+      "sctp.title": "SCTP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "sctp": "SCTP"
+    },
+    "fields": {
+      "sctp.protoId": {
+        "name": "协议 ID",
+        "help": "SCTP 协议 ID"
+      }
+    },
+    "strings": {
+      "sctp.title": "SCTP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "sctp": "SCTPay"
+    },
+    "fields": {
+      "sctp.protoId": {
+        "name": "Otopray Idway",
+        "help": "SCTPay otocolpray idway"
+      }
+    },
+    "strings": {
+      "sctp.title": "SCTPay"
+    }
+  }
+}

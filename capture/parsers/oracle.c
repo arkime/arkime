@@ -32,8 +32,31 @@ LOCAL char *oracle_get_item(const uint8_t *data, char *needle, int needle_len, i
     return NULL;
 }
 /******************************************************************************/
+// The server answers the CONNECT with an ACCEPT, REFUSE, REDIRECT or RESEND.
+// TNS header: length(2) checksum(2) type(1) flags(1) header checksum(2), newer
+// versions use all four leading bytes for the length.
+LOCAL int oracle_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t *data, int len, int which)
+{
+    // The classifier only matches a CONNECT from 0
+    if (which == 0)
+        return 0;
+
+    if (len >= 8 && data[6] == 0 && data[7] == 0 &&
+        (data[4] == 2 || data[4] == 4 || data[4] == 5 || data[4] == 11)) {
+        const uint32_t tnsLen = (data[2] == 0 && data[3] == 0) ? (uint32_t)(data[0] << 8 | data[1]) :
+                                (data[0] == 0 && data[1] == 0) ? (uint32_t)(data[2] << 8 | data[3]) : 0;
+        if (tnsLen >= 8)
+            arkime_session_confirm_protocol(session, "oracle");
+    }
+
+    return ARKIME_PARSER_UNREGISTER;
+}
+/******************************************************************************/
 LOCAL void oracle_classify(ArkimeSession_t *session, const uint8_t *data, int len, int which, void *UNUSED(uw))
 {
+    if (arkime_session_has_protocol(session, "oracle"))
+        return;
+
     // Connect-data length (bytes 24-25) and offset (bytes 26-27) are both
     // big-endian 16-bit fields
     if (which != 0 || len <= 27 || len != (data[0] << 8 | data[1]) ||
@@ -60,6 +83,7 @@ LOCAL void oracle_classify(ArkimeSession_t *session, const uint8_t *data, int le
     }
 
     arkime_session_add_protocol(session, "oracle");
+    arkime_parsers_register(session, oracle_parser, NULL, NULL);
 }
 /******************************************************************************/
 void arkime_parser_init()

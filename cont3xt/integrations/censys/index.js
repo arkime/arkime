@@ -133,7 +133,7 @@ class CensysIntegration extends Integration {
 
       return c.data;
     } catch (err) {
-      console.log(this.name, ip, err);
+      this.logError(ip, err);
       return undefined;
     }
   }

@@ -13,9 +13,9 @@ const express = require('express');
 const cryptoLib = require('crypto');
 const http = require('http');
 const https = require('https');
-const fs = require('fs');
 const basicAuth = require('basic-auth');
 const zlib = require('zlib');
+const { LRUCache } = require('lru-cache');
 const sjson = require('secure-json-parse');
 const { isUtf8 } = require('buffer');
 const ArkimeUtil = require('../common/arkimeUtil');
@@ -23,6 +23,9 @@ const ArkimeConfig = require('../common/arkimeConfig');
 const aws4 = require('aws4');
 const EsProxyCredentials = require('./esProxyCredentials');
 const DbESImpl = require('./db.es.js');
+const ArkimeDb = require('../common/arkimeDb');
+const EsQuery = require('../common/esQuery');
+const { tokenFields, addAllTokens } = require('./sessionTokens');
 
 // express app
 const app = express();
@@ -50,7 +53,11 @@ let sessionsIndexRe;
 let historyDocRe;
 let usersDocRe;
 let huntsDocRe;
-const esSSLOptions = { rejectUnauthorized: !ArkimeConfig.insecure };
+let detectionsDocRe;
+let detectionsIndexRe;
+// The detection records a sensor has shown it owns, so its seen updates don't look each one up
+const ownDetections = new LRUCache({ max: 100000 });
+let esSSLOptions; // set once the config is loaded
 let authHeader;
 let sigV4Signer = null;
 let sigV4Credentials = null;
@@ -61,6 +68,7 @@ ArkimeConfig.loaded(() => {
   elasticsearch = Config.get('elasticsearch');
   sensors = Config.configMap('esproxy-sensors');
   prefix = ArkimeUtil.formatPrefix(Config.get('prefix', 'arkime_'));
+  // Arkime 6 and older sensor viewers still name sessions2 indices, which had no arkime_ prefix
   oldprefix = prefix === 'arkime_' ? '' : prefix;
   // Sessions indices only, with our configured prefix
   const esc = str => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -69,8 +77,11 @@ ArkimeConfig.loaded(() => {
   historyDocRe = new RegExp(`^/${esc(prefix)}history_v1-\\d+w\\d+/_doc$`);
   usersDocRe = new RegExp(`^/${esc(prefix)}users/_doc/([^/]+)$`);
   huntsDocRe = new RegExp(`^/${esc(prefix)}hunts/_doc/([^/]+)$`);
+  // A detection record, its id starts with the week of its weekly index
+  detectionsDocRe = new RegExp(`^/${esc(prefix)}detections_v1-(\\d\\dw\\d\\d)/(_doc|_update)/(\\1-[A-Za-z0-9_-]{22})$`);
+  detectionsIndexRe = new RegExp(`^${esc(prefix)}detections_v1-(\\d\\dw\\d\\d)$`);
   // has the sensor passwords
-  if (Config.debug) {
+  if (Config.debug > 1) {
     console.log('sensors', sensors);
   }
 
@@ -95,18 +106,13 @@ ArkimeConfig.loaded(() => {
   }
   console.log(`PREFIX: ${prefix} OLDPREFIX: ${oldprefix}`);
 
-  const esClientKey = Config.get('esClientKey');
-  const esClientCert = Config.get('esClientCert');
-  const caTrustFile = Config.getFull(Config.nodeName(), 'caTrustFile');
-  if (caTrustFile) { esSSLOptions.ca = ArkimeUtil.certificateFileToArray(caTrustFile); }
-  if (esClientKey) {
-    esSSLOptions.key = fs.readFileSync(esClientKey);
-    esSSLOptions.cert = fs.readFileSync(esClientCert);
-    const esClientKeyPass = Config.get('esClientKeyPass');
-    if (esClientKeyPass) {
-      esSSLOptions.passphrase = esClientKeyPass;
-    }
-  }
+  esSSLOptions = ArkimeUtil.tlsOptionsOrExit({
+    insecure: ArkimeConfig.insecure,
+    caTrustFile: Config.getFull(Config.nodeName(), 'caTrustFile'),
+    clientKey: Config.get('esClientKey'),
+    clientCert: Config.get('esClientCert'),
+    clientKeyPass: Config.get('esClientKeyPass')
+  }, 'OpenSearch/Elasticsearch');
 
   const esAPIKey = Config.get('elasticsearchAPIKey');
   const esBasicAuth = Config.get('elasticsearchBasicAuth');
@@ -121,7 +127,8 @@ ArkimeConfig.loaded(() => {
     }
   }
 
-  const sigV4Enabled = Config.get('esProxySigV4', false) === 'true' || Config.get('esProxySigV4', false) === true;
+  // getFull turns 'true'/'false' into booleans, anything else stays a string
+  const sigV4Enabled = Config.get('esProxySigV4', false) === true;
   if (sigV4Enabled) {
     const region = Config.get('esProxySigV4Region');
     const service = Config.get('esProxySigV4Service', 'es');
@@ -146,6 +153,8 @@ ArkimeConfig.loaded(() => {
 // Optional tee stuff
 let elasticsearchTee;
 let authHeaderTee;
+let sessionsTees = [];
+let shuttingDown = false;
 
 ArkimeConfig.loaded(() => {
   elasticsearchTee = Config.sectionGet('tee', 'elasticsearch');
@@ -162,7 +171,7 @@ ArkimeConfig.loaded(() => {
     }
   }
 
-  const teeSigV4Enabled = Config.sectionGet('tee', 'esProxySigV4', false) === 'true' || Config.sectionGet('tee', 'esProxySigV4', false) === true;
+  const teeSigV4Enabled = Config.sectionGet('tee', 'esProxySigV4', false) === true;
   if (teeSigV4Enabled) {
     const teeRegion = Config.sectionGet('tee', 'esProxySigV4Region');
     const teeService = Config.sectionGet('tee', 'esProxySigV4Service', 'es');
@@ -181,7 +190,403 @@ ArkimeConfig.loaded(() => {
     authHeaderTee = null;
     console.log('SigV4 signing enabled for tee, region:', teeRegion);
   }
+
+  // The sessions also go to sessions dbs, ; between them (a comma is already several nodes of one db), everything else
+  // only es has a place for. Each has its own queue, one that is slow or down doesn't hold up the others; the other
+  // [tee] settings are shared, each db takes the ones for its scheme
+  const teeSessionsDbUrls = [...new Set((Config.sectionGet('tee', 'sessionsDbUrl') ?? '').split(';').map(url => url.trim()).filter(Boolean))];
+  const teeSettings = Object.fromEntries(Config.keys('tee').map(key => [key, Config.sectionGet('tee', key)]));
+  const teePrefix = ArkimeUtil.formatPrefix(Config.sectionGet('tee', 'prefix', prefix));
+  for (const teeSessionsDbUrl of teeSessionsDbUrls) {
+    const SessionsImpl = ArkimeDb.sessionsImpl(teeSessionsDbUrl);
+    if (typeof SessionsImpl?.prototype.writeSessions !== 'function') {
+      console.log(`ERROR - [tee] sessionsDbUrl '${teeSessionsDbUrl.split(':')[0]}' can't be written to, use arkstore, ClickHouse or a dbPlugins sessions scheme`);
+      process.exit(1);
+    }
+    let db;
+    try {
+      db = new SessionsImpl({
+        ...teeSettings,
+        sessionsDbUrl: teeSessionsDbUrl,
+        prefix: teePrefix,
+        insecure: ArkimeConfig.insecure,
+        caTrustFile: Config.getFull(Config.nodeName(), 'caTrustFile'),
+        // the ip fields, so a db that keeps them as ips does for fields whose name doesn't say so
+        fieldsMap: () => teeFieldsMap,
+        EsQuery
+      });
+    } catch (err) {
+      console.log(`ERROR - [tee] sessionsDbUrl ${teeName(teeSessionsDbUrl)} can't be opened`, err.message);
+      process.exit(1);
+    }
+    sessionsTees.push(new SessionsTee(db, {
+      prefix: teePrefix,
+      maxBatchBytes: parseInt(Config.sectionGet('tee', 'maxBatchBytes'), 10) || undefined,
+      label: teeSessionsDbUrls.length > 1 ? teeName(teeSessionsDbUrl) : undefined
+    }));
+  }
 });
+
+// A tee's db for its log lines, without the user and password a url can hold
+function teeName (url) {
+  try {
+    const u = new URL(url);
+    return `${u.protocol}//${u.host}${u.pathname}`;
+  } catch {
+    return url.split(':')[0];
+  }
+}
+
+// ============================================================================
+// [tee] sessionsDbUrl, the bulked sessions written to another sessions db as capture would write them
+
+// exp -> { type: 'ip', dbField } of the ip fields, loaded from es with the *Tokens fields
+let teeFieldsMap = {};
+
+// Deeper than any session, a writer serializing it would overflow the stack
+function tooDeep (doc, max) {
+  const stack = [[doc, 0]];
+  while (stack.length > 0) {
+    const [obj, depth] = stack.pop();
+    if (obj === null || typeof obj !== 'object') { continue; }
+    if (depth >= max) { return true; }
+    for (const v of Object.values(obj)) { stack.push([v, depth + 1]); }
+  }
+  return false;
+}
+
+class SessionsTee {
+  static FLUSH_MS = 1000;
+  static MAX_INFLIGHT = 4;
+  static MAX_HUNTS = 16;
+  // arkstore holds new sessions in its buffer up to arkstoreFlushSeconds, a hunt on one waits that long at most
+  static HUNT_RETRY_MS = [2000, 5000, 10000, 30000, 60000];
+  // 404s waiting to be tried again, apart from MAX_HUNTS: a hunt over sessions from before the tee started is all 404s
+  // and would otherwise hold every slot while the updates for sessions it has are dropped
+  static MAX_HUNT_RETRIES = 4096;
+  static MAX_DEPTH = 64;
+  // a teed session past this is dropped and counted
+  static MAX_LINE_BYTES = 16 * 1024 * 1024;
+  static FIELDS_WAIT_MS = 30000;
+
+  #db;
+  #name;
+  #log;
+  #prefix;
+  #maxBytes;
+  #queue = [];
+  #queueBytes = 0;
+  #inflight = 0;
+  #hunts = 0;
+  #huntRetries = []; // [{ args, step, due }], due in order
+  #huntRetryTimer;
+  #huntRetrying = false;
+  #dropped = 0; // arkstore's dropped sessions already moved from sent to failed
+  #timer;
+  #tokens = [];
+  // The ip fields are written as ips only once their types are known, so sessions wait for the first load, up to
+  // FIELDS_WAIT_MS. A field a sensor creates is known from its bulk, es can't search it until its next refresh.
+  #fieldsStale = Date.now();
+  #searched = []; // the ip and *Tokens fields from es, [id, dbField2, type]
+  // id -> [id, dbField2, type, when] from the bulks, until es's search has them. One a search well after it doesn't
+  // have was refused by es (a create of an existing field), and is dropped.
+  #created = new Map();
+  static CREATED_SEARCHABLE_MS = 60000;
+  #fieldsLoading;
+  #fieldsAgain = false;
+  #closing = false;
+  #counts = { rows: 0, sent: 0, failed: 0, dropped: 0 };
+  #lastLog = 0;
+
+  constructor (db, { prefix: teePrefix, maxBatchBytes, label }) {
+    this.#db = db;
+    // what its log lines start with, naming the db when there are several
+    this.#name = label ? `Sessions tee ${ArkimeUtil.sanitizeStr(label)}` : 'Sessions tee';
+    this.#log = `${this.#name}:`;
+    this.#prefix = teePrefix;
+    this.#maxBytes = maxBatchBytes || 4 * 1024 * 1024;
+    this.#tokens = tokenFields();
+  }
+
+  get name () { return this.#name; }
+
+  // An id for a session sent without one, its index's date then random like capture's
+  static newId (index) {
+    return `${index.slice(index.lastIndexOf('sessions3-') + 'sessions3-'.length)}-${cryptoLib.randomBytes(15).toString('base64url')}`;
+  }
+
+  // Once es can be asked for the fields, throws when the sessions db can't be written
+  async check () {
+    await this.#reloadFields();
+    setInterval(() => this.#reloadFields(), 5 * 60 * 1000).unref();
+    await this.#db.checkWriteSessions?.();
+  }
+
+  // A sensor's bulk created these fields, sources as sent, its sessions after them are written knowing them
+  fieldsCreated (fields) {
+    let changed = false;
+    for (const { id, source } of fields) {
+      const dbField = source?.dbField2;
+      if (typeof id !== 'string' || typeof dbField !== 'string') { continue; }
+      if (source.type === 'ip' || dbField.endsWith('Tokens')) {
+        this.#created.set(id, [id, dbField, source.type, Date.now()]);
+        changed = true;
+      }
+    }
+    if (changed) { this.#applyFields(); }
+  }
+
+  #applyFields () {
+    const all = [...this.#searched, ...this.#created.values()];
+    const dbFields = all.map(([, dbField]) => dbField).filter(f => f.endsWith('Tokens'));
+    if (dbFields.length) { this.#tokens = tokenFields(dbFields); }
+    const ips = {};
+    for (const [id, dbField, type] of all) {
+      if (type === 'ip') { ips[id] = { type: 'ip', dbField }; }
+    }
+    teeFieldsMap = ips;
+  }
+
+  // One load at a time, a change during one loads again after it
+  #reloadFields () {
+    if (this.#fieldsLoading) {
+      this.#fieldsAgain = true;
+      return this.#fieldsLoading;
+    }
+    this.#fieldsLoading = this.#loadTokens().then((loaded) => {
+      this.#fieldsLoading = undefined;
+      if (this.#fieldsAgain) {
+        this.#fieldsAgain = false;
+        return this.#reloadFields();
+      }
+      if (loaded) { this.#fieldsStale = 0; }
+      if (this.#queue.length > 0) { this.#flush(); }
+    });
+    return this.#fieldsLoading;
+  }
+
+  // true once es answered
+  async #loadTokens () {
+    const started = Date.now();
+    try {
+      const { statusCode, body } = await esRequestJson('POST', `/${prefix}fields/_search`, {
+        size: 10000,
+        _source: ['dbField2', 'type'],
+        query: { bool: { should: [{ wildcard: { dbField2: '*Tokens' } }, { term: { type: 'ip' } }] } }
+      });
+      if (statusCode !== 200 || !Array.isArray(body?.hits?.hits)) { return false; }
+      this.#searched = body.hits.hits.filter(h => typeof h._source?.dbField2 === 'string').map(h => [h._id, h._source.dbField2, h._source.type]);
+      const found = new Set(this.#searched.map(([id]) => id));
+      for (const [id, , , createdAt] of this.#created.values()) {
+        if (found.has(id) || createdAt < started - SessionsTee.CREATED_SEARCHABLE_MS) { this.#created.delete(id); }
+      }
+      this.#applyFields();
+      return true;
+    } catch (err) {
+      console.log(`${this.#log} loading the *Tokens fields failed, using the defaults`, ArkimeUtil.sanitizeLine(err.message));
+      return false;
+    }
+  }
+
+  // The index with the tee's prefix, like capture with that prefix names it
+  #index (index) {
+    const at = index.lastIndexOf('sessions3-');
+    return at === -1 ? undefined : `${index.startsWith('partial-') ? 'partial-' : ''}${this.#prefix}${index.slice(at)}`;
+  }
+
+  /**
+   * Queue one session from a bulk, op is the index or create metadata and line its unparsed doc
+   */
+  addSession (op, line, sensor) {
+    const index = this.#index(op._index);
+    if (!index) { return; }
+    // far past any session capture writes, a db parses each into many times its size
+    if (line.length > SessionsTee.MAX_LINE_BYTES) {
+      this.#counts.dropped++;
+      this.#logCounts();
+      return;
+    }
+    let doc;
+    try {
+      doc = JSON.parse(line);
+    } catch (err) {
+      return;
+    }
+    if (doc === null || typeof doc !== 'object' || Array.isArray(doc) || tooDeep(doc, SessionsTee.MAX_DEPTH)) { return; }
+    if (this.#queueBytes + line.length > this.#maxBytes * 16) {
+      this.#counts.dropped++;
+      this.#logCounts();
+      return;
+    }
+    try {
+      addAllTokens(doc, this.#tokens);
+      doc.index = index;
+      doc._id = String(op._id ?? SessionsTee.newId(index));
+    } catch (err) {
+      console.log(`${this.#log} dropping a bad session`, ArkimeUtil.sanitizeStr(err?.message ?? String(err)));
+      return;
+    }
+
+    this.#counts.rows++;
+    this.#queue.push({ doc, sensor, bytes: line.length + 1 });
+    this.#queueBytes += line.length + 1;
+    if (this.#queueBytes >= this.#maxBytes) {
+      this.#flush();
+    } else if (!this.#timer) {
+      this.#timer = setTimeout(() => this.#flush(), SessionsTee.FLUSH_MS);
+    }
+  }
+
+  /**
+   * A sensor's add hunt update, only to its own nodes' sessions like the ES script
+   */
+  addHunt (index, id, huntId, huntName, nodes) {
+    index = this.#index(index);
+    // Capture always names a dated index, an undated one would update every partition
+    if (!index || !/-(\d{6}(h\d{2})?|\d{2}[wm]\d{2})$/.test(index)) { return; }
+    if (this.#hunts >= SessionsTee.MAX_HUNTS) {
+      this.#counts.dropped++;
+      this.#logCounts();
+      return;
+    }
+    this.#hunts++;
+    this.#addHunt([index, id, huntId, huntName, nodes], 0).finally(() => { this.#hunts--; });
+  }
+
+  // A hunt can reach the session before the tee has written it, a 404 waits in #huntRetries and is tried again until
+  // it would have been
+  async #addHunt (args, step) {
+    try {
+      await this.#db.addHuntToSession(...args);
+    } catch (err) {
+      if (err.statusCode !== 404) {
+        console.log(`${this.#log} hunt update failed`, ArkimeUtil.sanitizeLine(err.message));
+        return;
+      }
+      if (step >= SessionsTee.HUNT_RETRY_MS.length || this.#huntRetries.length >= SessionsTee.MAX_HUNT_RETRIES) {
+        this.#counts.failed++;
+        return;
+      }
+      const due = Date.now() + SessionsTee.HUNT_RETRY_MS[step];
+      // waits only grow, so a later due goes after; one that doesn't is put in place
+      let at = this.#huntRetries.length;
+      while (at > 0 && this.#huntRetries[at - 1].due > due) { at--; }
+      this.#huntRetries.splice(at, 0, { args, step: step + 1, due });
+      // while closing they wait for close's last try, after the final write
+      if (this.#closing) { return; }
+      this.#huntRetryTimer ??= setTimeout(() => this.#runHuntRetries(), Math.max(0, this.#huntRetries[0].due - Date.now()));
+    }
+  }
+
+  // The retries that are due, one at a time so they never crowd out new hunt updates
+  async #runHuntRetries () {
+    this.#huntRetryTimer = undefined;
+    if (this.#huntRetrying) { return; }
+    this.#huntRetrying = true;
+    try {
+      while (this.#huntRetries.length && this.#huntRetries[0].due <= Date.now() && !this.#closing) {
+        const { args, step } = this.#huntRetries.shift();
+        await this.#addHunt(args, step);
+      }
+    } finally {
+      this.#huntRetrying = false;
+    }
+    if (!this.#closing && this.#huntRetries.length) {
+      this.#huntRetryTimer ??= setTimeout(() => this.#runHuntRetries(), Math.max(0, this.#huntRetries[0].due - Date.now()));
+    }
+  }
+
+  async #write (items) {
+    try {
+      await this.#db.writeSessions(items.map(item => item.doc));
+      this.#counts.sent += items.length;
+      // sessions arkstore took but skipped as bad, or buffered and gave up on after its flushes kept failing, were
+      // counted as sent
+      const dropped = this.#db.droppedSessions?.() ?? 0;
+      if (dropped > this.#dropped) {
+        this.#counts.sent -= dropped - this.#dropped;
+        this.#counts.failed += dropped - this.#dropped;
+        console.log(`${this.#log} ${dropped - this.#dropped} sessions weren't written, bad or their writes kept failing`);
+        this.#dropped = dropped;
+      }
+    } catch (err) {
+      const bySensor = Map.groupBy(items, item => item.sensor);
+      if (bySensor.size === 1) {
+        this.#counts.failed += items.length;
+        console.log(`${this.#log} writing ${items.length} sessions from ${ArkimeUtil.sanitizeStr(String(items[0].sensor))} failed`, ArkimeUtil.sanitizeLine(err.message.slice(0, 500)));
+        return;
+      }
+      // One sensor's bad session fails the whole insert, retry each sensor's alone
+      for (const group of bySensor.values()) { await this.#write(group); }
+    }
+  }
+
+  #flush () {
+    clearTimeout(this.#timer);
+    this.#timer = undefined;
+    // Waiting for the fields, tried again when they load or on the timer
+    if (this.#fieldsStale && !this.#closing && Date.now() - this.#fieldsStale < SessionsTee.FIELDS_WAIT_MS) {
+      if (!this.#fieldsLoading) { this.#reloadFields(); }
+      this.#timer = setTimeout(() => this.#flush(), SessionsTee.FLUSH_MS);
+      return;
+    }
+    while (this.#queue.length > 0 && this.#inflight < SessionsTee.MAX_INFLIGHT) {
+      const items = [];
+      let bytes = 0;
+      while (this.#queue.length > 0 && (items.length === 0 || bytes + this.#queue[0].bytes < this.#maxBytes)) {
+        const item = this.#queue.shift();
+        items.push(item);
+        bytes += item.bytes;
+      }
+      this.#queueBytes -= bytes;
+      this.#inflight++;
+      this.#write(items).catch(() => {}).finally(() => {
+        this.#inflight--;
+        if (this.#queue.length > 0 && !this.#timer) { this.#flush(); }
+      });
+    }
+    if (this.#queue.length > 0 && !this.#timer) {
+      this.#timer = setTimeout(() => this.#flush(), SessionsTee.FLUSH_MS);
+    }
+  }
+
+  // On shutdown: the queued sessions written and the db closed, a db that buffers (arkstore) writes what it holds
+  async close () {
+    this.#closing = true;
+    clearTimeout(this.#timer);
+    this.#timer = undefined;
+    // the hunts still waiting for their session get one last try once the queued sessions are written
+    clearTimeout(this.#huntRetryTimer);
+    this.#huntRetryTimer = undefined;
+    const deadline = Date.now() + 30000;
+    while ((this.#queue.length > 0 || this.#inflight > 0 || this.#hunts > 0 || this.#huntRetrying) && Date.now() < deadline) {
+      if (this.#queue.length > 0) { this.#flush(); }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    clearTimeout(this.#timer);
+    if (this.#huntRetries.length) {
+      // a db that buffers (arkstore) has the sessions they wait for only once it writes them
+      await this.#db.flushSessions?.().catch(err => console.log(`${this.#log} final write failed`, ArkimeUtil.sanitizeLine(err.message)));
+      const waiting = this.#huntRetries;
+      this.#huntRetries = [];
+      for (const { args } of waiting) {
+        if (Date.now() >= deadline) {
+          this.#counts.failed++;
+          continue;
+        }
+        await this.#db.addHuntToSession(...args).catch(() => { this.#counts.failed++; });
+      }
+    }
+    await this.#db.close?.();
+  }
+
+  #logCounts () {
+    if (Date.now() - this.#lastLog < 60000) { return; }
+    this.#lastLog = Date.now();
+    const c = this.#counts;
+    console.log(`${this.#log} queue full, dropping sessions and hunt updates. rows: ${c.rows} sent: ${c.sent} failed: ${c.failed} dropped: ${c.dropped}`);
+  }
+}
 
 // ============================================================================
 // GET calls we can match exactly
@@ -203,9 +608,11 @@ const putExact = {
 
 ArkimeConfig.loaded(() => {
   getExact[`/_template/${prefix}sessions3_template`] = 1;
+  getExact[`/${prefix}sessions3-*/_alias`] = 1;
+  getExact[`/partial-${prefix}sessions3-*,${prefix}sessions3-*/_alias`] = 1;
+  // Arkime 6 and older sensor viewers, remove with Arkime 8
   getExact[`/_template/${oldprefix}sessions2_template`] = 1;
   getExact[`/${oldprefix}sessions2-*/_alias`] = 1;
-  getExact[`/${prefix}sessions3-*/_alias`] = 1;
   getExact[`/${oldprefix}sessions2-*,${prefix}sessions3-*/_alias`] = 1;
   getExact[`/${oldprefix}sessions2-*,partial-${prefix}sessions3-*,${prefix}sessions3-*/_alias`] = 1;
   getExact[`/${prefix}*/_refresh`] = 1;
@@ -219,6 +626,8 @@ ArkimeConfig.loaded(() => {
   getExact[`/${prefix}queries/_mapping`] = 1;
   getExact[`/${prefix}queries/_doc/primary-viewer`] = 1;
   getExact[`/${prefix}files/_mapping`] = 1;
+  // capture's $shortcuts for its network sets, no body so no query
+  getExact[`/${prefix}lookups/_search`] = 1;
 
   postExact[`/${prefix}stats/_search`] = 1;
   postExact[`/${prefix}fields/_search`] = 1;
@@ -237,6 +646,13 @@ if (ArkimeConfig.regressionTests) {
 // ============================================================================
 // Auth
 // ===========================================================================
+
+// While the tee writes its last sessions on shutdown, a bulk would reach es and never arkstore: refused, the sensor
+// sends it again once esProxy is back
+app.use((req, res, next) => {
+  if (shuttingDown) { return res.status(503).send('esProxy is shutting down'); }
+  next();
+});
 
 app.use((req, res, next) => {
   const credentials = basicAuth(req);
@@ -442,7 +858,7 @@ async function doProxyFull (config, req, res) {
   // Stream the response, buffering a large one could exhaust memory. Still always a
   // 200, which is what capture and the sensor viewers have always gotten from esProxy.
   const preq = client.request(url, options, (pres) => {
-    if (!res.pipeable) {
+    if (!res.pipeable || res.headersSent) {
       pres.resume();
       return;
     }
@@ -483,6 +899,20 @@ async function doProxyFull (config, req, res) {
 async function doProxy (req, res) {
   res.pipeable = true;
   await doProxyFull({ elasticsearch, authHeader, sigV4Signer, sigV4Credentials }, req, res);
+  if (sessionsTees.length && (req.teeSessions?.length || req.teeHunt || req.teeFieldsCreated)) {
+    const tee = () => {
+      if (res.statusCode >= 300) { return; }
+      // a session sent without an id gets the same one in every sessions db
+      const teeSessions = (req.teeSessions ?? []).map(([op, line]) => [op?._id === undefined && typeof op?._index === 'string' ? { ...op, _id: SessionsTee.newId(op._index) } : op, line]);
+      for (const sessionsTee of sessionsTees) {
+        if (req.teeFieldsCreated) { sessionsTee.fieldsCreated(req.teeFieldsCreated); }
+        for (const [op, line] of teeSessions) { sessionsTee.addSession(op, line, req.sensor.node); }
+        if (req.teeHunt) { sessionsTee.addHunt(...req.teeHunt); }
+      }
+    };
+    // Only once the sensor has es's answer: a bulk it gets none for it sends again, and both copies would be stored
+    if (res.writableFinished || typeof res.once !== 'function') { tee(); } else { res.once('finish', tee); }
+  }
   if (elasticsearchTee) {
     // Never let a tee failure become an unhandled rejection, that exits for every sensor
     doProxyFull({ elasticsearch: elasticsearchTee, authHeader: authHeaderTee, sigV4Signer: sigV4SignerTee, sigV4Credentials: sigV4CredentialsTee }, req, {
@@ -576,8 +1006,9 @@ function isSessionsDocPath (path, action) {
 
 // Field definitions control how every viewer compiles queries, including users'
 // forced expressions, so a sensor may add new fields but not redefine existing ones:
-// index becomes create, and an update may only change these display keys.
-const fieldsUpdateKeys = ['category', 'friendlyName', 'help', 'aliases'];
+// index becomes create, and an update may only change these display keys. Not aliases,
+// expressions find fields by them too.
+const fieldsUpdateKeys = ['category', 'friendlyName', 'help'];
 
 // Capture's session action lines only have _index and _id, others like version,
 // version_type, pipeline or routing could pin a session or change it in es.
@@ -596,24 +1027,104 @@ function fieldNames (source) {
   return fieldNameProps.map(prop => source?.[prop]).filter(dbName => ArkimeUtil.isString(dbName));
 }
 
-// Drop the creates whose db names an existing field with another id already has
+// Expressions find a field by its id, and then by these. An id wins over them, so a new field can't have
+// the ECS name or alias of an existing one as its id or as one of its own.
+function fieldAliases (source) {
+  return [source?.fieldECS, ...[source?.aliases ?? []].flat()].filter(alias => ArkimeUtil.isString(alias));
+}
+
+// What every session has and every sessions db reads and orders by, defined by db.pl and never by a sensor
+const sessionsReservedFields = new Set(['_id', 'index', 'node', 'lastPacket', 'firstPacket']);
+
+// All the hits of a fields search, throws when it can't have them all
+async function searchFields (search) {
+  const { statusCode, body } = await esRequestJson('POST', `/${prefix}fields/_search`, { size: 10000, track_total_hits: true, ...search });
+  if (statusCode !== 200 || !Array.isArray(body?.hits?.hits)) { throw new Error(`fields search status ${statusCode}`); }
+  const total = body.hits.total?.value ?? body.hits.total;
+  if (search.size !== 0 && total > body.hits.hits.length) { throw new Error(`fields search only returned ${body.hits.hits.length} of ${total}`); }
+  return { total, hits: body.hits.hits };
+}
+
+// Sets create.dropped on the creates with a name an existing field with another id already has
 async function dropFieldCollisions (creates) {
   const names = [...new Set(creates.flatMap(create => create.names))];
-  if (names.length === 0) { return; }
-  const { statusCode, body } = await esRequestJson('POST', `/${prefix}fields/_search`, {
-    size: 10000,
-    _source: fieldNameProps,
-    query: { bool: { should: fieldNameProps.map(prop => ({ terms: { [prop]: names } })), minimum_should_match: 1 } }
-  });
-  if (statusCode !== 200 || !Array.isArray(body?.hits?.hits)) { throw new Error(`fields search status ${statusCode}`); }
-  const takenBy = new Map();
-  for (const hit of body.hits.hits) {
-    for (const dbName of fieldNames(hit._source)) {
-      (takenBy.get(dbName) ?? takenBy.set(dbName, new Set()).get(dbName)).add(hit._id);
-    }
+  const aliases = [...new Set(creates.flatMap(create => create.aliases))];
+  const should = [
+    ...fieldNameProps.map(prop => ({ terms: { [prop]: names } })),
+    ...['fieldECS', 'aliases'].map(prop => ({ terms: { [prop]: aliases } }))
+  ];
+  const { hits } = await searchFields({ _source: [...fieldNameProps, 'aliases'], query: { bool: { should, minimum_should_match: 1 } } });
+  const namesBy = new Map();
+  const aliasesBy = new Map();
+  const add = (map, key, id) => { (map.get(key) ?? map.set(key, new Set()).get(key)).add(id); };
+  for (const hit of hits) {
+    for (const dbName of fieldNames(hit._source)) { add(namesBy, dbName, hit._id); }
+    for (const alias of fieldAliases(hit._source)) { add(aliasesBy, alias, hit._id); }
   }
   for (const create of creates) {
-    create.dropped = create.names.some(dbName => [...(takenBy.get(dbName) ?? [])].some(id => id !== create.id));
+    const taken = (map, key) => [...(map.get(key) ?? [])].some(id => id !== create.id);
+    create.dropped = create.names.some(dbName => taken(namesBy, dbName)) || create.aliases.some(alias => taken(aliasesBy, alias));
+  }
+}
+
+// Sets create.exists on the creates of a field that is already there, es refuses those
+async function findExistingFields (creates) {
+  const { statusCode, body } = await esRequestJson('POST', '/_mget', {
+    docs: creates.map(create => ({ _index: `${prefix}fields`, _id: create.id, _source: ['type'] }))
+  });
+  if (statusCode !== 200 || body?.docs?.length !== creates.length) { throw new Error(`fields mget status ${statusCode}`); }
+  creates.forEach((create, i) => { create.exists = body.docs[i].found === true; });
+}
+
+// Most fields there can be for a sensor to still add one. Viewers and capture load 10000.
+const MAX_FIELDS = 5000;
+// id => when, the new fields let through that the search for the total may not count yet
+const recentFields = new Map();
+async function dropFieldsOverLimit (creates) {
+  const wanted = creates.filter(create => !create.dropped && !create.exists);
+  if (wanted.length === 0) { return 0; }
+  const { total } = await searchFields({ size: 0, query: { match_all: {} } });
+  const now = Date.now();
+  for (const [id, at] of recentFields) {
+    if (at < now - 60000) { recentFields.delete(id); }
+  }
+  let dropped = 0;
+  for (const create of wanted) {
+    if (recentFields.has(create.id)) { continue; }
+    if (total + recentFields.size >= MAX_FIELDS) {
+      create.dropped = true;
+      dropped++;
+    } else {
+      recentFields.set(create.id, now);
+    }
+  }
+  return dropped;
+}
+
+// A session sent with an _id replaces the one stored with it, like when a pcap is processed again.
+// Sets dropped on the ones where that is another node's. Throws when it can't tell.
+async function dropOthersSessions (node, items) {
+  let docs;
+  for (let tries = 3; docs === undefined; tries--) {
+    const { statusCode, body } = await esRequestJson('POST', '/_mget', {
+      docs: items.map(({ op }) => ({ _index: op._index, _id: op._id, _source: ['node'] }))
+    });
+    if (statusCode === 200 && body?.docs?.length === items.length) {
+      docs = body.docs;
+    } else if (tries > 1) { // capture doesn't send the bulk again, so a busy es gets another chance
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    } else {
+      throw new Error(`sessions mget status ${statusCode}`);
+    }
+  }
+  items.forEach((item, i) => {
+    const doc = docs[i];
+    // No index yet is the same as no session yet, for any other error es won't be able to write it either
+    item.dropped = doc.error ? doc.error.type !== 'index_not_found_exception' : doc.found === true && doc._source?.node !== node;
+  });
+  const dropped = items.filter(item => item.dropped);
+  if (dropped.length > 0) {
+    console.log(`Bulk dropping ${dropped.length} sessions with an _id it can't replace node: ${node}`, ArkimeUtil.sanitizeStr(dropped[0].op._id));
   }
 }
 
@@ -660,6 +1171,13 @@ async function validateBulk (req) {
   const out = [];
   const fieldCreates = [];
   const deletedFields = new Set();
+  // Detection records created in this bulk and the seen updates, an update must be of the sensor's own
+  const detectionCreates = new Set();
+  const detectionUpdates = [];
+  // [operation, doc line] of the sessions, for the ClickHouse tee
+  const sessions = [];
+  // The sessions that would replace one with the same _id
+  const sessionIndexes = [];
   let rewrote = false;
   for (let i = 0; i < lines.length; i++) {
     // ES allows blank lines between pairs of meta/object
@@ -675,6 +1193,19 @@ async function validateBulk (req) {
 
         // Eventually this should only allow fields
         const _index = json.index._index;
+        const det = bulkDetection(json.index);
+        if (det) {
+          // Created only, so it can't replace another's record
+          if (lines[i + 1] === undefined) { throw new Error('Missing detection body'); }
+          errLine = i + 1;
+          const source = parseStored(lines[i + 1]);
+          if (!detectionDocOk(source, req.sensor.node, det.id)) { throw new Error('Bad detection'); }
+          detectionCreates.add(det.id);
+          out.push(JSON.stringify({ create: { _index, _id: det.id } }), JSON.stringify(source));
+          rewrote = true;
+          i++;
+          continue;
+        }
         if (isFieldsIndex(_index)) {
           if (lines[i + 1] === undefined) { throw new Error('Missing index body'); }
           const id = json.index._id;
@@ -688,9 +1219,15 @@ async function validateBulk (req) {
             console.log(`Bulk dropping invalid field definition node: ${req.sensor.node}`, ArkimeUtil.sanitizeStr(lines[i - 1]));
             continue;
           }
+          // The columns that name, place and time a session are db.pl's fields, a sensor's new field typing one of
+          // them (as an ip, say) would change how every session is written to a sessions db that keeps types
+          if ([source.dbField, source.dbField2].some(db => db !== undefined && (sessionsReservedFields.has(db) || db.startsWith('_')))) {
+            console.log(`Bulk dropping field definition for a reserved session field node: ${req.sensor.node}`, ArkimeUtil.sanitizeStr(lines[i - 1]));
+            continue;
+          }
           // A delete then create of the same id would redefine it
           if (deletedFields.has(id)) { continue; }
-          const create = { id, names: fieldNames(source), lines: [JSON.stringify({ create: json.index }), lines[i]] };
+          const create = { id, source, names: fieldNames(source), aliases: [id, ...fieldAliases(source)], lines: [JSON.stringify({ create: json.index }), lines[i]] };
           fieldCreates.push(create);
           out.push(create);
           continue;
@@ -703,6 +1240,20 @@ async function validateBulk (req) {
         if (!isSessionMeta(json.create)) { throw new Error('Bad session metadata'); }
       } else if (typeof json.update === 'object') {
         const _index = json.update._index;
+        const det = bulkDetection(json.update);
+        if (det) {
+          if (lines[i + 1] === undefined) { throw new Error('Missing detection update body'); }
+          errLine = i + 1;
+          const seenUpdate = parseStored(lines[i + 1]);
+          if (!detectionSeenUpdateOk(seenUpdate)) { throw new Error('Detection update must only be seen'); }
+          const retry = json.update.retry_on_conflict;
+          const detUpdate = { lines: [JSON.stringify({ update: { _index, _id: det.id, ...(Number.isSafeInteger(retry) && retry >= 0 && retry <= 10 ? { retry_on_conflict: retry } : {}) } }), JSON.stringify(seenUpdate)], ...det };
+          detectionUpdates.push(detUpdate);
+          out.push(detUpdate);
+          rewrote = true;
+          i++;
+          continue;
+        }
         if (!isFieldsIndex(_index)) { throw new Error(`Bad index ${_index}`); }
         if (lines[i + 1] === undefined) { throw new Error('Missing update body'); }
         errLine = i + 1;
@@ -766,23 +1317,39 @@ async function validateBulk (req) {
     if (json.delete) {
       out.push(lines[i]);
     } else {
-      out.push(lines[i], lines[i + 1]);
+      const item = { op: json.index ?? json.create, lines: [lines[i], lines[i + 1]] };
+      if (sessionsTees.length && lines[i + 1] !== undefined) { sessions.push(item); }
+      if (json.index?._id !== undefined) { sessionIndexes.push(item); }
+      out.push(item);
       i++;
     }
   }
 
   if (fieldCreates.length > 0) {
     try {
-      await dropFieldCollisions(fieldCreates);
+      await Promise.all([dropFieldCollisions(fieldCreates), findExistingFields(fieldCreates)]);
       for (const create of fieldCreates) {
         if (create.dropped) { console.log(`Bulk dropping field with a db name in use node: ${req.sensor.node}`, ArkimeUtil.sanitizeStr(create.lines[0])); }
       }
+      const over = await dropFieldsOverLimit(fieldCreates);
+      if (over > 0) { console.log(`Bulk dropping ${over} new fields, there are already ${MAX_FIELDS} node: ${req.sensor.node}`); }
     } catch (err) {
       // Can't tell which are safe, drop the new fields but keep everything else
       console.log(`Bulk dropping new fields, error checking them node: ${req.sensor.node}`, ArkimeUtil.sanitizeStr(err?.message ?? String(err)));
       for (const create of fieldCreates) { create.dropped = true; }
     }
+    const created = fieldCreates.filter(create => !create.dropped && !create.exists);
+    if (created.length > 0) { req.teeFieldsCreated = created; }
   }
+
+  await checkDetectionUpdates(req.sensor.node, detectionUpdates, detectionCreates);
+
+  if (sessionIndexes.length > 0) {
+    await dropOthersSessions(req.sensor.node, sessionIndexes);
+    if (sessionIndexes.some(item => item.dropped)) { rewrote = true; }
+  }
+
+  if (sessions.length > 0) { req.teeSessions = sessions.filter(item => !item.dropped).map(item => [item.op, item.lines[1]]); }
 
   if (rewrote) {
     const final = out.flatMap(item => typeof item === 'string' ? [item] : (item.dropped ? [] : item.lines));
@@ -800,12 +1367,13 @@ async function validateBulk (req) {
 
 // Validate Files Search, the shapes capture and the sensor viewer's expiry send.
 // Only top level keys that can't widen the node filter, aggs global ignores the query.
-// Db.search adds profile when esProfile is set.
-const filesSearchKeys = ['size', 'sort', 'query', '_source', 'profile'];
+// Db.search adds profile when esProfile is set, collection searches add from and track_total_hits.
+const filesSearchKeys = ['size', 'sort', 'query', '_source', 'profile', 'from', 'track_total_hits'];
 async function validateFilesSearch (req) {
   try {
     const json = parseDocBody(req);
     if (!Object.keys(json).every(key => filesSearchKeys.includes(key))) { return false; }
+    if (hasForbiddenSearchKey(json)) { return false; }
     if (json.profile !== undefined && typeof json.profile !== 'boolean') { return false; }
     if (Object.keys(json.query).length !== 1) { return false; }
     const bool = json.query.bool;
@@ -907,6 +1475,8 @@ async function validateUpdate (req) {
     if (Object.keys(params).length !== 2 || !ArkimeUtil.isString(params.huntId) || !ArkimeUtil.isString(params.huntName)) { return false; }
     const esproxyNodes = await hostNodes(req.sensor, true);
     const script = { lang: 'painless', source: addHuntHostScript, params: { huntId: params.huntId, huntName: params.huntName, esproxyNodes } };
+    const [, index, , id] = req.esPath.split('/');
+    req.teeHunt = [index, id, params.huntId, params.huntName, esproxyNodes];
     req.body = Buffer.from(JSON.stringify({ script }));
     delete req.headers['content-encoding'];
     return true;
@@ -1120,17 +1690,133 @@ function validateDstatsDoc (req) {
 }
 
 // Partial doc update only, and it can't move the file to another node or change
-// the path or lock that viewers trust when reading and expiring the file, or set a kek
+// the path, location or lock that viewers trust when reading and expiring the file, or set a kek
 function validateFilesUpdate (req) {
   try {
     const json = parseDocBody(req);
     return Object.keys(json).length === 1 && typeof json.doc === 'object' && json.doc !== null &&
       (json.doc.node === undefined || json.doc.node === req.sensor.node) &&
-      !Object.hasOwn(json.doc, 'name') && !Object.hasOwn(json.doc, 'indexFilename') && !Object.hasOwn(json.doc, 'locked') &&
-      !Object.hasOwn(json.doc, 'kek');
+      !['name', 'indexFilename', 'locked', 'scheme', 'extra', 'kek'].some(key => Object.hasOwn(json.doc, key));
   } catch (e) {
     return false;
   }
+}
+
+const detectionDocKeys = new Set(['@timestamp', 'event', 'rule', 'vulnerability', 'threat', 'message', 'source', 'destination', 'network', 'observer', 'arkime', 'seen', 'triage']);
+const isPlainObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+// The index merges "a.b" with {a:{b}}, so a dotted key would get past the checks on the nested one.
+// Evidence isn't indexed, so its keys can be anything.
+function hasDottedKey (obj, path) {
+  if (Array.isArray(obj)) { return obj.some(v => hasDottedKey(v, path)); }
+  if (!isPlainObject(obj) || path === 'arkime.evidence') { return false; }
+  return Object.entries(obj).some(([k, v]) => k.includes('.') || hasDottedKey(v, path ? `${path}.${k}` : k));
+}
+
+// The viewer's db client refuses to read a doc with these anywhere in it, evidence too
+function hasProtoKey (obj) {
+  if (typeof obj !== 'object' || obj === null) { return false; }
+  if (Object.hasOwn(obj, '__proto__')) { return true; }
+  if (Object.hasOwn(obj, 'constructor') && typeof obj.constructor === 'object' && obj.constructor !== null && Object.hasOwn(obj.constructor, 'prototype')) { return true; }
+  return Object.values(obj).some(hasProtoKey);
+}
+
+// The UTC form capture writes, that the db and Date.parse read the same, the notifier's cursor is from it
+const detectionCreatedRe = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+
+// A new detection record from the sensor itself, created only so it can't replace another's.
+// Capture sets triage to new and the viewer owns it after that. Only the fields capture writes,
+// typed the way the viewer reads them.
+function detectionDocOk (json, node, id) {
+  const seen = json?.seen;
+  return isPlainObject(json) && Object.keys(json).every(k => detectionDocKeys.has(k)) && !hasDottedKey(json, '') && !hasProtoKey(json) &&
+    json.observer?.name === node && json.arkime?.node === node && json.event?.id === id &&
+    isPlainObject(json.triage) && Object.keys(json.triage).length === 1 && json.triage.status === 'new' &&
+    typeof json['@timestamp'] === 'string' && Number.isFinite(Date.parse(json['@timestamp'])) &&
+    typeof json.event.created === 'string' && detectionCreatedRe.test(json.event.created) && Number.isFinite(Date.parse(json.event.created)) &&
+    [1, 2, 3, 4].includes(json.event.severity) &&
+    isPlainObject(seen) && ['first', 'last', 'count', 'updated'].every(k => Number.isSafeInteger(seen[k]) && seen[k] >= 0) &&
+    (json.network === undefined || (isPlainObject(json.network) && Object.values(json.network).every(v => typeof v === 'string')));
+}
+
+function validateDetectionDoc (req, match) {
+  try {
+    const json = parseDocBody(req);
+    if (!detectionDocOk(json, req.sensor.node, match[3])) {
+      return false;
+    }
+    req.esPath = `/${prefix}detections_v1-${match[1]}/_create/${match[3]}`;
+    req.body = Buffer.from(JSON.stringify(json));
+    delete req.headers['content-encoding'];
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// Capture only updates when and how often a record was seen, on records it raised
+function detectionSeenUpdateOk (json) {
+  const seen = json?.doc?.seen;
+  return isPlainObject(json) && Object.keys(json).length === 1 && isPlainObject(json.doc) && Object.keys(json.doc).length === 1 &&
+    isPlainObject(seen) &&
+    Object.entries(seen).every(([k, v]) => ['first', 'last', 'count', 'updated'].includes(k) && Number.isSafeInteger(v) && v >= 0);
+}
+
+async function ownsDetection (node, week, id) {
+  const key = `${node}\t${id}`;
+  if (ownDetections.get(key)) { return true; }
+  const { statusCode, body } = await esRequestJson('GET', `/${prefix}detections_v1-${week}/_doc/${id}?_source=observer.name`);
+  if (statusCode !== 200 || body?._source?.observer?.name !== node) { return false; }
+  ownDetections.set(key, true);
+  return true;
+}
+
+async function validateDetectionUpdate (req, match) {
+  let json;
+  try {
+    json = parseDocBody(req);
+  } catch (e) {
+    return false;
+  }
+  return detectionSeenUpdateOk(json) && await ownsDetection(req.sensor.node, match[1], match[3]);
+}
+
+// Drops the bulk's seen updates of records the sensor didn't create. A record still missing
+// is only its own when this bulk creates it, a create of another's id fails on the conflict.
+async function checkDetectionUpdates (node, updates, creates) {
+  const unknown = [...new Map(updates.filter(u => !ownDetections.get(`${node}\t${u.id}`)).map(u => [u.id, u])).values()];
+  const owner = new Map();
+  if (unknown.length > 0) {
+    try {
+      const { statusCode, body } = await esRequestJson('POST', '/_mget', {
+        docs: unknown.map(u => ({ _index: `${prefix}detections_v1-${u.week}`, _id: u.id, _source: ['observer.name'] }))
+      });
+      if (statusCode === 200 && Array.isArray(body?.docs)) {
+        for (const doc of body.docs) {
+          if (typeof doc?._id !== 'string') { continue; }
+          owner.set(doc._id, doc.found ? doc._source?.observer?.name ?? null : undefined);
+        }
+      }
+    } catch (err) {}
+  }
+  for (const update of updates) {
+    if (ownDetections.get(`${node}\t${update.id}`)) { continue; }
+    const ownerName = owner.get(update.id);
+    if (ownerName === node) {
+      ownDetections.set(`${node}\t${update.id}`, true);
+    } else if (!(owner.has(update.id) && ownerName === undefined && creates.has(update.id))) {
+      update.dropped = true;
+      console.log(`Bulk dropping update of a detection the sensor didn't create node: ${node}`, ArkimeUtil.sanitizeStr(update.id));
+    }
+  }
+}
+
+// A detection index or update command in a bulk, its index's week starts the id
+function bulkDetection (op) {
+  const week = typeof op._index === 'string' ? op._index.match(detectionsIndexRe)?.[1] : undefined;
+  if (!week) { return undefined; }
+  if (typeof op._id !== 'string' || op._id.match(/^(\d\dw\d\d)-[A-Za-z0-9_-]{22}$/)?.[1] !== week) { throw new Error('Bad detection _id'); }
+  return { week, id: op._id };
 }
 
 // Post requests
@@ -1161,6 +1847,8 @@ async function handlePost (req, res) {
   const bulkOk = path.startsWith('/_bulk') && await validateBulk(req);
   const sessionsSearchOk = isSessionsIndicesPath(path, '_search', true) && await validateSessionsSearch(req);
   const updateOk = isSessionsDocPath(path, '_update') && await validateUpdate(req);
+  const detection = path.match(detectionsDocRe);
+  const detectionUpdateOk = detection?.[2] === '_update' && await validateDetectionUpdate(req, detection);
 
   // Empty IFs since those are allowed requests and will run code at end
   if (postExact[path] && validateSearchBody(req)) {
@@ -1174,6 +1862,8 @@ async function handlePost (req, res) {
   } else if (filesSearchOk) {
   } else if (sessionsSearchOk) {
   } else if (historyDocRe.test(path) && validateHistoryDoc(req)) {
+  } else if (detection?.[2] === '_doc' && validateDetectionDoc(req, detection)) {
+  } else if (detectionUpdateOk) {
   } else if (updateOk) {
     console.log(`UPDATE : ${req.sensor.node} path:>%s<:`, ArkimeUtil.sanitizeStr(path));
     if (Config.debug) {
@@ -1247,6 +1937,25 @@ async function main () {
   }
   if (sigV4CredentialsTee) {
     await sigV4CredentialsTee.initialize();
+  }
+  if (sessionsTees.length) {
+    // each on its own, one that can't be written yet doesn't stop the others; one that couldn't be opened at all
+    // already stopped esProxy
+    await Promise.all(sessionsTees.map(sessionsTee => sessionsTee.check().catch((err) => {
+      console.log(`ERROR - ${sessionsTee.name}: its [tee] sessionsDbUrl can't be written, for ClickHouse run db/ch.pl init for it`, err.message);
+    })));
+    // the tee's queue and its db's buffer are written before exiting
+    let closing = false;
+    for (const signal of ['SIGTERM', 'SIGINT']) {
+      process.on(signal, async () => {
+        if (closing) { return; }
+        closing = true;
+        shuttingDown = true;
+        console.log(`${signal}, writing the tee's sessions before exiting`);
+        await Promise.all(sessionsTees.map(sessionsTee => sessionsTee.close().catch(err => console.log(`${sessionsTee.name}: closing failed`, ArkimeUtil.sanitizeLine(err.message)))));
+        process.exit(0);
+      });
+    }
   }
 
   // Before listening, otherwise a stats doc could beat the pin

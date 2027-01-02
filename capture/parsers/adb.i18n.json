@@ -1,0 +1,618 @@
+{
+  "en": {
+    "groups": {
+      "adb": "ADB"
+    },
+    "fields": {
+      "adb.authtype": {
+        "name": "Auth Type"
+      },
+      "adb.command": {
+        "name": "Command"
+      },
+      "adb.forward.direction": {
+        "name": "Forward Direction"
+      },
+      "adb.forward.local": {
+        "name": "Forward Local"
+      },
+      "adb.forward.remote": {
+        "name": "Forward Remote"
+      },
+      "adb.maxpayload": {
+        "name": "Max Payload"
+      },
+      "adb.serial": {
+        "name": "Serial"
+      },
+      "adb.service": {
+        "name": "Service"
+      },
+      "adb.shell.exitcode": {
+        "name": "Shell Exit Code"
+      },
+      "adb.streamid": {
+        "name": "Stream ID"
+      },
+      "adb.sync.operation": {
+        "name": "Sync Operation"
+      },
+      "adb.sync.path": {
+        "name": "Sync Path"
+      },
+      "adb.systemtype": {
+        "name": "System Type"
+      },
+      "adb.version": {
+        "name": "Version"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "adb": "ADB"
+    },
+    "fields": {
+      "adb.authtype": {
+        "name": "Auth-Typ",
+        "help": "ADB-Authentifizierungstyp"
+      },
+      "adb.command": {
+        "name": "Befehl",
+        "help": "ADB-Befehlstyp"
+      },
+      "adb.forward.direction": {
+        "name": "Weiterleitungsrichtung",
+        "help": "ADB-Portweiterleitungsrichtung (forward oder reverse)"
+      },
+      "adb.forward.local": {
+        "name": "Weiterleitung lokal",
+        "help": "Lokaler Endpunkt der ADB-Portweiterleitung"
+      },
+      "adb.forward.remote": {
+        "name": "Weiterleitung entfernt",
+        "help": "Entfernter Endpunkt der ADB-Portweiterleitung"
+      },
+      "adb.maxpayload": {
+        "name": "Max. Nutzlast",
+        "help": "Maximale ADB-Nutzlastgröße"
+      },
+      "adb.serial": {
+        "name": "Seriennummer",
+        "help": "ADB-Geräteseriennummer"
+      },
+      "adb.service": {
+        "name": "Dienst",
+        "help": "ADB-Dienstname"
+      },
+      "adb.shell.exitcode": {
+        "name": "Shell-Exitcode",
+        "help": "Exitcode des ADB-Shell-Befehls"
+      },
+      "adb.streamid": {
+        "name": "Stream-ID",
+        "help": "ADB-Stream-Kennung"
+      },
+      "adb.sync.operation": {
+        "name": "Sync-Operation",
+        "help": "ADB-Dateisynchronisierungsoperation (SEND, RECV, LIST, STAT)"
+      },
+      "adb.sync.path": {
+        "name": "Sync-Pfad",
+        "help": "ADB-Dateisynchronisierungspfad"
+      },
+      "adb.systemtype": {
+        "name": "Systemtyp",
+        "help": "ADB-Systemtyp (device, host, bootloader usw.)"
+      },
+      "adb.version": {
+        "name": "Version",
+        "help": "ADB-Protokollversion"
+      }
+    }
+  },
+  "es": {
+    "groups": {
+      "adb": "ADB"
+    },
+    "fields": {
+      "adb.authtype": {
+        "name": "Tipo de autenticación",
+        "help": "Tipo de autenticación de ADB"
+      },
+      "adb.command": {
+        "name": "Comando",
+        "help": "Tipo de comando de ADB"
+      },
+      "adb.forward.direction": {
+        "name": "Dirección de reenvío",
+        "help": "Dirección del reenvío de puertos de ADB (forward o reverse)"
+      },
+      "adb.forward.local": {
+        "name": "Reenvío local",
+        "help": "Extremo local del reenvío de puertos de ADB"
+      },
+      "adb.forward.remote": {
+        "name": "Reenvío remoto",
+        "help": "Extremo remoto del reenvío de puertos de ADB"
+      },
+      "adb.maxpayload": {
+        "name": "Carga útil máx.",
+        "help": "Tamaño máximo de carga útil de ADB"
+      },
+      "adb.serial": {
+        "name": "Número de serie",
+        "help": "Número de serie del dispositivo ADB"
+      },
+      "adb.service": {
+        "name": "Servicio",
+        "help": "Nombre del servicio de ADB"
+      },
+      "adb.shell.exitcode": {
+        "name": "Código de salida del shell",
+        "help": "Código de salida del comando de shell de ADB"
+      },
+      "adb.streamid": {
+        "name": "ID de flujo",
+        "help": "Identificador de flujo de ADB"
+      },
+      "adb.sync.operation": {
+        "name": "Operación de sincronización",
+        "help": "Operación de sincronización de archivos de ADB (SEND, RECV, LIST, STAT)"
+      },
+      "adb.sync.path": {
+        "name": "Ruta de sincronización",
+        "help": "Ruta de sincronización de archivos de ADB"
+      },
+      "adb.systemtype": {
+        "name": "Tipo de sistema",
+        "help": "Tipo de sistema de ADB (device, host, bootloader, etc.)"
+      },
+      "adb.version": {
+        "name": "Versión",
+        "help": "Versión del protocolo ADB"
+      }
+    }
+  },
+  "et": {
+    "groups": {
+      "adb": "ADB"
+    },
+    "fields": {
+      "adb.authtype": {
+        "name": "Autentimise tüüp",
+        "help": "ADB autentimise tüüp"
+      },
+      "adb.command": {
+        "name": "Käsk",
+        "help": "ADB käsu tüüp"
+      },
+      "adb.forward.direction": {
+        "name": "Edastuse suund",
+        "help": "ADB pordi edastuse suund (forward või reverse)"
+      },
+      "adb.forward.local": {
+        "name": "Edastuse kohalik ots",
+        "help": "ADB pordi edastuse kohalik lõpp-punkt"
+      },
+      "adb.forward.remote": {
+        "name": "Edastuse kaugots",
+        "help": "ADB pordi edastuse kaugpoolne lõpp-punkt"
+      },
+      "adb.maxpayload": {
+        "name": "Maks. kasulik koormus",
+        "help": "ADB kasuliku koormuse maksimaalne suurus"
+      },
+      "adb.serial": {
+        "name": "Seerianumber",
+        "help": "ADB seadme seerianumber"
+      },
+      "adb.service": {
+        "name": "Teenus",
+        "help": "ADB teenuse nimi"
+      },
+      "adb.shell.exitcode": {
+        "name": "Shelli väljumiskood",
+        "help": "ADB shellikäsu väljumiskood"
+      },
+      "adb.streamid": {
+        "name": "Voo ID",
+        "help": "ADB voo identifikaator"
+      },
+      "adb.sync.operation": {
+        "name": "Sünkroonimistoiming",
+        "help": "ADB failide sünkroonimise toiming (SEND, RECV, LIST, STAT)"
+      },
+      "adb.sync.path": {
+        "name": "Sünkroonimistee",
+        "help": "ADB failide sünkroonimise tee"
+      },
+      "adb.systemtype": {
+        "name": "Süsteemi tüüp",
+        "help": "ADB süsteemi tüüp (device, host, bootloader jne)"
+      },
+      "adb.version": {
+        "name": "Versioon",
+        "help": "ADB protokolli versioon"
+      }
+    }
+  },
+  "fr": {
+    "groups": {
+      "adb": "ADB"
+    },
+    "fields": {
+      "adb.authtype": {
+        "name": "Type d'auth",
+        "help": "Type d'authentification ADB"
+      },
+      "adb.command": {
+        "name": "Commande",
+        "help": "Type de commande ADB"
+      },
+      "adb.forward.direction": {
+        "name": "Sens de redirection",
+        "help": "Sens de la redirection de port ADB (forward ou reverse)"
+      },
+      "adb.forward.local": {
+        "name": "Redirection locale",
+        "help": "Extrémité locale de la redirection de port ADB"
+      },
+      "adb.forward.remote": {
+        "name": "Redirection distante",
+        "help": "Extrémité distante de la redirection de port ADB"
+      },
+      "adb.maxpayload": {
+        "name": "Charge utile max",
+        "help": "Taille maximale de la charge utile ADB"
+      },
+      "adb.serial": {
+        "name": "Numéro de série",
+        "help": "Numéro de série de l'appareil ADB"
+      },
+      "adb.service": {
+        "name": "Service",
+        "help": "Nom du service ADB"
+      },
+      "adb.shell.exitcode": {
+        "name": "Code de sortie shell",
+        "help": "Code de sortie de la commande shell ADB"
+      },
+      "adb.streamid": {
+        "name": "ID de flux",
+        "help": "Identifiant de flux ADB"
+      },
+      "adb.sync.operation": {
+        "name": "Opération de synchro",
+        "help": "Opération de synchronisation de fichiers ADB (SEND, RECV, LIST, STAT)"
+      },
+      "adb.sync.path": {
+        "name": "Chemin de synchro",
+        "help": "Chemin de synchronisation de fichiers ADB"
+      },
+      "adb.systemtype": {
+        "name": "Type de système",
+        "help": "Type de système ADB (device, host, bootloader, etc.)"
+      },
+      "adb.version": {
+        "name": "Version",
+        "help": "Version du protocole ADB"
+      }
+    }
+  },
+  "ja": {
+    "groups": {
+      "adb": "ADB"
+    },
+    "fields": {
+      "adb.authtype": {
+        "name": "認証タイプ",
+        "help": "ADB 認証タイプ"
+      },
+      "adb.command": {
+        "name": "コマンド",
+        "help": "ADB コマンドタイプ"
+      },
+      "adb.forward.direction": {
+        "name": "転送方向",
+        "help": "ADB ポート転送の方向（forward または reverse）"
+      },
+      "adb.forward.local": {
+        "name": "転送ローカル",
+        "help": "ADB ポート転送のローカルエンドポイント"
+      },
+      "adb.forward.remote": {
+        "name": "転送リモート",
+        "help": "ADB ポート転送のリモートエンドポイント"
+      },
+      "adb.maxpayload": {
+        "name": "最大ペイロード",
+        "help": "ADB 最大ペイロードサイズ"
+      },
+      "adb.serial": {
+        "name": "シリアル",
+        "help": "ADB デバイスのシリアル番号"
+      },
+      "adb.service": {
+        "name": "サービス",
+        "help": "ADB サービス名"
+      },
+      "adb.shell.exitcode": {
+        "name": "シェル終了コード",
+        "help": "ADB シェルコマンドの終了コード"
+      },
+      "adb.streamid": {
+        "name": "ストリーム ID",
+        "help": "ADB ストリーム識別子"
+      },
+      "adb.sync.operation": {
+        "name": "同期操作",
+        "help": "ADB ファイル同期操作（SEND、RECV、LIST、STAT）"
+      },
+      "adb.sync.path": {
+        "name": "同期パス",
+        "help": "ADB ファイル同期パス"
+      },
+      "adb.systemtype": {
+        "name": "システムタイプ",
+        "help": "ADB システムタイプ（device、host、bootloader など）"
+      },
+      "adb.version": {
+        "name": "バージョン",
+        "help": "ADB プロトコルバージョン"
+      }
+    }
+  },
+  "ko": {
+    "groups": {
+      "adb": "ADB"
+    },
+    "fields": {
+      "adb.authtype": {
+        "name": "인증 유형",
+        "help": "ADB 인증 유형"
+      },
+      "adb.command": {
+        "name": "명령",
+        "help": "ADB 명령 유형"
+      },
+      "adb.forward.direction": {
+        "name": "포워딩 방향",
+        "help": "ADB 포트 포워딩 방향 (forward 또는 reverse)"
+      },
+      "adb.forward.local": {
+        "name": "포워딩 로컬",
+        "help": "ADB 포트 포워딩 로컬 엔드포인트"
+      },
+      "adb.forward.remote": {
+        "name": "포워딩 원격",
+        "help": "ADB 포트 포워딩 원격 엔드포인트"
+      },
+      "adb.maxpayload": {
+        "name": "최대 페이로드",
+        "help": "ADB 최대 페이로드 크기"
+      },
+      "adb.serial": {
+        "name": "일련번호",
+        "help": "ADB 장치 일련번호"
+      },
+      "adb.service": {
+        "name": "서비스",
+        "help": "ADB 서비스 이름"
+      },
+      "adb.shell.exitcode": {
+        "name": "셸 종료 코드",
+        "help": "ADB 셸 명령 종료 코드"
+      },
+      "adb.streamid": {
+        "name": "스트림 ID",
+        "help": "ADB 스트림 식별자"
+      },
+      "adb.sync.operation": {
+        "name": "동기화 작업",
+        "help": "ADB 파일 동기화 작업 (SEND, RECV, LIST, STAT)"
+      },
+      "adb.sync.path": {
+        "name": "동기화 경로",
+        "help": "ADB 파일 동기화 경로"
+      },
+      "adb.systemtype": {
+        "name": "시스템 유형",
+        "help": "ADB 시스템 유형 (device, host, bootloader 등)"
+      },
+      "adb.version": {
+        "name": "버전",
+        "help": "ADB 프로토콜 버전"
+      }
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "adb": "ADB"
+    },
+    "fields": {
+      "adb.authtype": {
+        "name": "Tipo de autenticação",
+        "help": "Tipo de autenticação ADB"
+      },
+      "adb.command": {
+        "name": "Comando",
+        "help": "Tipo de comando ADB"
+      },
+      "adb.forward.direction": {
+        "name": "Direção do encaminhamento",
+        "help": "Direção do encaminhamento de porta ADB (forward ou reverse)"
+      },
+      "adb.forward.local": {
+        "name": "Encaminhamento local",
+        "help": "Endpoint local do encaminhamento de porta ADB"
+      },
+      "adb.forward.remote": {
+        "name": "Encaminhamento remoto",
+        "help": "Endpoint remoto do encaminhamento de porta ADB"
+      },
+      "adb.maxpayload": {
+        "name": "Payload máximo",
+        "help": "Tamanho máximo do payload ADB"
+      },
+      "adb.serial": {
+        "name": "Serial",
+        "help": "Número de série do dispositivo ADB"
+      },
+      "adb.service": {
+        "name": "Serviço",
+        "help": "Nome do serviço ADB"
+      },
+      "adb.shell.exitcode": {
+        "name": "Código de saída do shell",
+        "help": "Código de saída do comando de shell ADB"
+      },
+      "adb.streamid": {
+        "name": "ID do stream",
+        "help": "Identificador do stream ADB"
+      },
+      "adb.sync.operation": {
+        "name": "Operação de sync",
+        "help": "Operação de sincronização de arquivos ADB (SEND, RECV, LIST, STAT)"
+      },
+      "adb.sync.path": {
+        "name": "Caminho de sync",
+        "help": "Caminho da sincronização de arquivos ADB"
+      },
+      "adb.systemtype": {
+        "name": "Tipo de sistema",
+        "help": "Tipo de sistema ADB (device, host, bootloader, etc.)"
+      },
+      "adb.version": {
+        "name": "Versão",
+        "help": "Versão do protocolo ADB"
+      }
+    }
+  },
+  "zh": {
+    "groups": {
+      "adb": "ADB"
+    },
+    "fields": {
+      "adb.authtype": {
+        "name": "认证类型",
+        "help": "ADB 认证类型"
+      },
+      "adb.command": {
+        "name": "命令",
+        "help": "ADB 命令类型"
+      },
+      "adb.forward.direction": {
+        "name": "转发方向",
+        "help": "ADB 端口转发方向（forward 或 reverse）"
+      },
+      "adb.forward.local": {
+        "name": "转发本地端",
+        "help": "ADB 端口转发本地端点"
+      },
+      "adb.forward.remote": {
+        "name": "转发远程端",
+        "help": "ADB 端口转发远程端点"
+      },
+      "adb.maxpayload": {
+        "name": "最大负载",
+        "help": "ADB 最大负载大小"
+      },
+      "adb.serial": {
+        "name": "序列号",
+        "help": "ADB 设备序列号"
+      },
+      "adb.service": {
+        "name": "服务",
+        "help": "ADB 服务名称"
+      },
+      "adb.shell.exitcode": {
+        "name": "Shell 退出码",
+        "help": "ADB Shell 命令退出码"
+      },
+      "adb.streamid": {
+        "name": "流 ID",
+        "help": "ADB 流标识符"
+      },
+      "adb.sync.operation": {
+        "name": "同步操作",
+        "help": "ADB 文件同步操作（SEND、RECV、LIST、STAT）"
+      },
+      "adb.sync.path": {
+        "name": "同步路径",
+        "help": "ADB 文件同步路径"
+      },
+      "adb.systemtype": {
+        "name": "系统类型",
+        "help": "ADB 系统类型（device、host、bootloader 等）"
+      },
+      "adb.version": {
+        "name": "版本",
+        "help": "ADB 协议版本"
+      }
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "adb": "ADBway"
+    },
+    "fields": {
+      "adb.authtype": {
+        "name": "Authway Etypay",
+        "help": "ADBway Authenticationway Etypay"
+      },
+      "adb.command": {
+        "name": "Ommandcay",
+        "help": "ADBway Ommandcay Etypay"
+      },
+      "adb.forward.direction": {
+        "name": "Orwardfay Irectionday",
+        "help": "ADBway Ortpay Orwardfay Irectionday (orwardfay orway everseray)"
+      },
+      "adb.forward.local": {
+        "name": "Orwardfay Ocallay",
+        "help": "ADBway Ortpay Orwardfay Ocallay Endpointway"
+      },
+      "adb.forward.remote": {
+        "name": "Orwardfay Emoteray",
+        "help": "ADBway Ortpay Orwardfay Emoteray Endpointway"
+      },
+      "adb.maxpayload": {
+        "name": "Axmay Ayloadpay",
+        "help": "ADBway Aximummay Ayloadpay Izesay"
+      },
+      "adb.serial": {
+        "name": "Erialsay",
+        "help": "ADBway Eviceday Erialsay Umbernay"
+      },
+      "adb.service": {
+        "name": "Ervicesay",
+        "help": "ADBway Ervicesay Amenay"
+      },
+      "adb.shell.exitcode": {
+        "name": "Ellshay Exitway Odecay",
+        "help": "ADBway Ellshay Ommandcay Exitway Odecay"
+      },
+      "adb.streamid": {
+        "name": "Eamstray IDway",
+        "help": "ADBway Eamstray Identifierway"
+      },
+      "adb.sync.operation": {
+        "name": "Syncay Operationway",
+        "help": "ADBway Ilefay Syncay Operationway (ENDsay, ECVray, ISTlay, ATstay)"
+      },
+      "adb.sync.path": {
+        "name": "Syncay Athpay",
+        "help": "ADBway Ilefay Syncay Athpay"
+      },
+      "adb.systemtype": {
+        "name": "Emsystay Etypay",
+        "help": "ADBway Emsystay Etypay (eviceday, osthay, ootloaderbay, etcway.)"
+      },
+      "adb.version": {
+        "name": "Ersionvay",
+        "help": "ADBway Otocolpray Ersionvay"
+      }
+    }
+  }
+}

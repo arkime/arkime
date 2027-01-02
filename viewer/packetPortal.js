@@ -48,6 +48,10 @@ const ArkimeUtil = require('../common/arkimeUtil');
 const ArkimeConfig = require('../common/arkimeConfig');
 
 const PORTAL_PATH = '/packetPortal';
+const USERS_PATH = '/packetPortal/users';
+const USERS_TIMEOUT = 15 * 1000;
+const MAX_USERS_ANSWER = 64 * 1024 * 1024;
+const PORTAL_USER = 'packetPortal';
 const UPGRADE_TOKEN = 'arkime-portal';
 const REQUEST_TIMEOUT = 20 * 60 * 1000;
 const HANDSHAKE_TIMEOUT = 30 * 1000;
@@ -76,9 +80,10 @@ const SESSION_WINDOW = 1024 * 1024;
  */
 class H2Socket extends streamLib.Duplex {
   #h2;
+  #client;
   #timeoutMs = 0;
 
-  constructor (h2stream) {
+  constructor (h2stream, { client = false } = {}) {
     super({
       // net.Socket semantics: when the peer stops sending, end our write side
       // too. A bare Duplex is half open by default, which would leave both ends
@@ -88,6 +93,7 @@ class H2Socket extends streamLib.Duplex {
     });
 
     this.#h2 = h2stream;
+    this.#client = client;
 
     // There is no socket under this, so the address is invented. Loopback
     // specifically, because Auth.#checkIps runs before the s2s narrowing and
@@ -134,6 +140,9 @@ class H2Socket extends streamLib.Duplex {
 
     if (err) {
       this.#h2.destroy(err);
+    } else if (this.#client && !this.#h2.destroyed && !this.#h2.readableEnded) {
+      // Nobody will read the rest of the answer, which would hold the stream and its part of the portal's memory
+      this.#h2.close(http2.constants.NGHTTP2_CANCEL);
     } else if (!this.#h2.destroyed && !this.#h2.writableEnded) {
       // End rather than destroy: a clean teardown must not discard bytes the h2
       // stream is still flushing, which is exactly what truncates a large pcap
@@ -208,7 +217,16 @@ class PacketPortal {
   // acceptor side: shared agent whose createConnection opens a portal stream
   static #agent;
   static #listenEnabled = false;
+  static #shared = false; // portals come in on the main viewer port
+  // acceptor side: answers USERS_PATH, set by portalUsers.js when packetPortalUsers is on
+  static usersHandler;
+  // dialer side: keeps the connections for users requests open
+  static #usersAgent;
   static #initialized = false;
+  static #onRegister;
+
+  // fn(node) is called each time a node's portal connects
+  static onRegister (fn) { PacketPortal.#onRegister = fn; }
   static #hostnameRE = /^(?:[a-zA-Z0-9._-]+|\[[0-9a-fA-F:]+\])$/;
 
   // --------------------------------------------------------------------------
@@ -227,7 +245,9 @@ class PacketPortal {
     PacketPortal.#innerServer.setTimeout(REQUEST_TIMEOUT);
 
     // DIALER h2 server: each inbound stream is one HTTP/1.1 request.
-    PacketPortal.#dialerH2Server = http2.createServer({ settings: { initialWindowSize: STREAM_WINDOW } });
+    // node never gives back what a cancelled stream had queued, so the default 10MB is used up after about 160 of them and
+    // it refuses all others. H2Socket already limits what each stream really holds.
+    PacketPortal.#dialerH2Server = http2.createServer({ maxSessionMemory: 1000, settings: { initialWindowSize: STREAM_WINDOW } });
     PacketPortal.#dialerH2Server.on('stream', PacketPortal.#onDialerStream);
     PacketPortal.#dialerH2Server.on('session', (session) => {
       session.on('error', (e) => console.log('packetPortal: dialer session error', e.message));
@@ -246,11 +266,21 @@ class PacketPortal {
     // Whether the section had any entries at all is what makes it an allow list,
     // so dropping the unusable ones below can never turn the allow list off.
     const nodes = Config.configMap('packetportal-nodes', 'esproxy-sensors');
+    const lines = ArkimeConfig.getSection('packetportal-nodes') ?? ArkimeConfig.getSection('esproxy-sensors') ?? {};
     PacketPortal.#nodesConfigured = Object.keys(nodes).length > 0;
     PacketPortal.#nodes = {};
 
     for (const nodeName of Object.keys(nodes)) {
       const entry = nodes[nodeName];
+      // A misspelled or empty pass next to an ip would otherwise leave just the ip checked
+      const bad = Object.keys(entry).find(key => !['pass', 'ip', 'host'].includes(key)) ??
+        lines[nodeName].split(';').find(part => part.trim() && !part.includes(':')) ??
+        (entry.pass !== undefined && (!ArkimeUtil.isString(entry.pass) || entry.pass === '') ? 'pass' : undefined);
+      if (bad !== undefined) {
+        // Not which part, it may be a password
+        console.log(`WARNING - packetPortal: ignoring node '${ArkimeUtil.sanitizeStr(nodeName)}', its entry has a part that isn't a usable pass:, ip: or host:; it will not be allowed to open a portal`);
+        continue;
+      }
       if (typeof entry.ip === 'string') {
         entry.ip = entry.ip.split(',').map(s => s.trim()).filter(s => s.length > 0);
       }
@@ -258,8 +288,6 @@ class PacketPortal {
       // must not survive as an unmatchable list -- #checkNode would then reject
       // the node on source ip forever, even with a correct pass.
       if (!Array.isArray(entry.ip) || entry.ip.length === 0) { delete entry.ip; }
-      // A bare 'pass' flag parses to true, which is not a password
-      if (!ArkimeUtil.isString(entry.pass)) { delete entry.pass; }
       // An entry with neither is no better than no entry at all -- it would fall
       // through to trust on first use, silently, for a node the admin believes
       // they configured. Drop it so it is rejected instead.
@@ -295,6 +323,7 @@ class PacketPortal {
     } else if (Config.get('packetPortalListen', false)) {
       // Shared mode: accept portals on the existing viewer listener.
       PacketPortal.#listenEnabled = true;
+      PacketPortal.#shared = true;
       if (mainServer) {
         mainServer.on('upgrade', (req, socket, head) => PacketPortal.handleUpgrade(req, socket, head));
       }
@@ -307,7 +336,11 @@ class PacketPortal {
   // main viewer server, including its own cert watch so a rotated cert is
   // picked up here too instead of being served until the viewer restarts.
   static #startAcceptorPort (port, host) {
-    const reject = (req, res) => { res.statusCode = 404; res.end('packet portal endpoint\n'); };
+    const reject = (req, res) => {
+      if (PacketPortal.usersHandler && req.url === USERS_PATH) { return PacketPortal.usersHandler(req, res); }
+      res.statusCode = 404;
+      res.end('packet portal endpoint\n');
+    };
 
     let server;
     // TLS is optional and independent of the main viewer. Use portal-specific
@@ -459,7 +492,7 @@ class PacketPortal {
         }
 
         stream.on('error', () => {});
-        cb(null, new H2Socket(stream));
+        cb(null, new H2Socket(stream, { client: true }));
       };
     }
     return PacketPortal.#agent;
@@ -483,40 +516,13 @@ class PacketPortal {
 
     if (!PacketPortal.#listenEnabled) { socket.destroy(); return; }
 
-    // The claimed node name travels in the clear so an unknown, unauthorized or
-    // wrong-source peer is turned away BEFORE auth2obj, whose pbkdf2 costs ~100ms
-    // of blocking event loop per unseen salt. It is only a claim at this point;
-    // #checkNode is what decides whether this peer may make it.
-    const node = req.headers['x-arkime-node'];
-    if (!ArkimeUtil.isString(node) || !PacketPortal.#hostnameRE.test(node) || ArkimeUtil.isPP(node)) {
-      console.log('packetPortal: rejecting upgrade, missing or bad x-arkime-node');
+    const { node, obj, error } = PacketPortal.authenticate(req);
+    // Only a token made to open a portal. A proxy may have added a webBasePath in front of the path
+    if (error || obj.user !== PORTAL_USER || req.method !== 'GET' || !obj.path.endsWith(PORTAL_PATH)) {
+      console.log('packetPortal: rejecting upgrade -', error ?? `node '${node}' token is not for a portal`);
       socket.destroy();
       return;
     }
-
-    const nodeError = PacketPortal.#checkNode(node, req);
-    if (nodeError) {
-      console.log(`packetPortal: rejecting upgrade for node '${node}' -`, nodeError);
-      socket.destroy();
-      return;
-    }
-
-    const { obj, error } = Auth.parseS2SRequest(req);
-    if (error) {
-      console.log('packetPortal: rejecting upgrade -', error);
-      socket.destroy();
-      return;
-    }
-
-    // The signed token must agree with the cleartext claim we authenticated
-    if (obj.node !== node) {
-      console.log(`packetPortal: rejecting upgrade, x-arkime-node '${node}' does not match token node '${ArkimeUtil.sanitizeStr(obj.node)}'`);
-      socket.destroy();
-      return;
-    }
-
-    // Fully authenticated -- now it is safe to record a trust-on-first-use pin
-    PacketPortal.#pinNode(node, req);
 
     socket.setTimeout(0);
     if (head && head.length > 0) { socket.unshift(head); }
@@ -532,6 +538,43 @@ class PacketPortal {
   }
 
   // --------------------------------------------------------------------------
+  // ACCEPTOR: which node a request a dialer makes is from. Returns { node, obj },
+  // obj is its s2s token, or { error }.
+  static authenticate (req) {
+    // The claimed node name travels in the clear so an unknown, unauthorized or
+    // wrong-source peer is turned away BEFORE auth2obj, whose pbkdf2 costs ~100ms
+    // of blocking event loop per unseen salt. It is only a claim at this point;
+    // #checkNode is what decides whether this peer may make it.
+    const node = req.headers['x-arkime-node'];
+    if (!ArkimeUtil.isString(node) || !PacketPortal.#hostnameRE.test(node) || ArkimeUtil.isPP(node)) {
+      return { error: 'missing or bad x-arkime-node' };
+    }
+
+    const nodeError = PacketPortal.#checkNode(node, req);
+    if (nodeError) { return { error: `node '${node}' ${nodeError}` }; }
+
+    const { obj, error } = Auth.parseS2SRequest(req);
+    if (error) { return { error: `node '${node}' ${error}` }; }
+
+    // The signed token must agree with the cleartext claim we authenticated
+    if (obj.node !== node) {
+      return { error: `x-arkime-node '${node}' does not match token node '${ArkimeUtil.sanitizeLine(obj.node)}'` };
+    }
+
+    // Fully authenticated -- now it is safe to record a trust-on-first-use pin
+    PacketPortal.#pinNode(node, req);
+    return { node, obj };
+  }
+
+  // --------------------------------------------------------------------------
+  // ACCEPTOR: express middleware for the users requests in shared mode. Goes
+  // before the body parsers, only an authenticated node gets its body read.
+  static usersMiddleware (req, res, next) {
+    if (!PacketPortal.#shared || !PacketPortal.usersHandler || req.url !== USERS_PATH) { return next(); }
+    return PacketPortal.usersHandler(req, res);
+  }
+
+  // --------------------------------------------------------------------------
   // ACCEPTOR: 101 is on the wire, attach the h2 client session and register it.
   static #registerPortal (node, socket, req) {
     const session = http2.connect('http://arkime-portal.invalid', {
@@ -542,6 +585,8 @@ class PacketPortal {
     // ones that govern download throughput
     PacketPortal.#setSessionWindow(session);
     session.on('error', (e) => console.log(`packetPortal: client session error for ${node} -`, e.message));
+    // A server's sockets are half open, without this a node that went away is only noticed by the keepalive
+    socket.once('end', () => session.destroy());
     session.on('close', () => {
       const entry = PacketPortal.#portals.get(node);
       if (entry?.session === session) {
@@ -556,7 +601,8 @@ class PacketPortal {
     const prev = PacketPortal.#portals.get(node);
     if (prev && prev.session !== session) {
       if (prev.timer) { clearInterval(prev.timer); }
-      try { prev.session.close(); } catch (e) { /* ignore */ }
+      // close() waits for the peer, one that never answers would keep its socket
+      prev.session.destroy();
     }
 
     // Periodically call the viewer's existing no-auth /health endpoint over the
@@ -573,6 +619,8 @@ class PacketPortal {
     PacketPortal.#portals.set(node, { session, timer });
     PacketPortal.#reverseNodes.set(node, Date.now());
     console.log(`packetPortal: registered inbound portal for node ${node} from ${PacketPortal.#peerIp(req)}`);
+
+    PacketPortal.#onRegister?.(node);
 
     // Wake anything waiting for this node's portal to (re)connect.
     const waiters = PacketPortal.#waiters.get(node);
@@ -609,7 +657,7 @@ class PacketPortal {
     if (entry?.pass !== undefined) {
       const creds = basicAuth(req);
       if (!creds) { return 'no credentials supplied'; }
-      if (creds.name !== node) { return `credentials are for '${ArkimeUtil.sanitizeStr(creds.name)}' not '${node}'`; }
+      if (creds.name !== node) { return `credentials are for '${ArkimeUtil.sanitizeLine(creds.name)}' not '${node}'`; }
       // hmac both sides so timingSafeEqual gets equal length buffers
       const expected = cryptoLib.createHmac('sha256', 'compare').update(entry.pass).digest();
       const got = cryptoLib.createHmac('sha256', 'compare').update(creds.pass).digest();
@@ -704,7 +752,7 @@ class PacketPortal {
       const u = new URL(target);
       if (u.username || u.password) { u.username = ''; u.password = ''; return u.toString(); }
     } catch (e) { /* not a url, so redact by hand below */ }
-    return target.replace(/\/\/[^/@]*@/, '//<redacted>@');
+    return target.includes('@') ? `<redacted>${target.slice(target.lastIndexOf('@'))}` : target;
   }
 
   // --------------------------------------------------------------------------
@@ -723,7 +771,7 @@ class PacketPortal {
       headers: {
         'x-arkime-auth': Auth.obj2auth({
           date: Date.now(),
-          user: 'packetPortal',
+          user: PORTAL_USER,
           node,
           path: '/health',
           method: 'GET'
@@ -737,7 +785,7 @@ class PacketPortal {
     req.on('timeout', () => req.destroy(new Error('timeout')));
     req.on('error', (e) => {
       console.log(`packetPortal: keepalive to ${node} failed (${e.message}); closing portal`);
-      try { session.close(); } catch (ignore) { /* ignore */ }
+      session.destroy();
     });
     req.end();
   }
@@ -762,7 +810,7 @@ class PacketPortal {
         console.log('packetPortal: rejecting portal request for %s -', ArkimeUtil.sanitizeStr(req.url), error);
         res.statusCode = 401;
         res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify({ success: false, text: 'Packet portal requests require s2s auth' }));
+        res.end(JSON.stringify({ success: false, text: 'Packet portal requests require s2s auth', i18n: 'api.viewer.packetPortalS2s' }));
         return;
       }
       app(req, res);
@@ -792,6 +840,72 @@ class PacketPortal {
   }
 
   // --------------------------------------------------------------------------
+  // DIALER: what every request to an acceptor has
+  static #dialOptions (url, { method, user, body }) {
+    const client = url.protocol === 'https:' ? https : http;
+    const options = {
+      method,
+      headers: {
+        // In the clear so the acceptor can authenticate us before doing any
+        // token crypto. Any user:pass in the url becomes Basic auth (node's
+        // urlToHttpOptions), which is how the acceptor proves it really is us.
+        'x-arkime-node': Config.nodeName()
+      }
+    };
+    Auth.addS2SAuth(options, { userId: user }, Config.nodeName(), url.pathname, undefined, body);
+    if (client === https) {
+      options.rejectUnauthorized = !ArkimeConfig.insecure;
+      const caTrustFile = Config.get('packetPortalCATrustFile');
+      if (caTrustFile) { options.ca = ArkimeUtil.certificateFileToArray(caTrustFile); }
+    }
+    return { client, options };
+  }
+
+  // --------------------------------------------------------------------------
+  // DIALER: the acceptor whose users db usersDbUrl=portal:// is
+  static dialTarget () {
+    return Config.getArray('packetPortalConnect', '').map(t => t.trim()).find(t => t.length > 0);
+  }
+
+  // --------------------------------------------------------------------------
+  // DIALER: ask the acceptor's users db, see portalUsers.js. An ordinary request
+  // to where the portal is dialed, so it works before the portal is up.
+  static usersRequest (user, request) {
+    return new Promise((resolve, reject) => {
+      // The error new URL() throws has the url, and so the portal's password
+      const url = URL.parse(USERS_PATH, PacketPortal.dialTarget());
+      if (!url) { return reject(new Error('the packet portal viewer: packetPortalConnect isn\'t a valid url')); }
+      const body = Buffer.from(JSON.stringify(request));
+      const { client, options } = PacketPortal.#dialOptions(url, { method: 'POST', user, body });
+      options.headers['content-type'] = 'application/json';
+      options.headers['content-length'] = body.length;
+      PacketPortal.#usersAgent ??= new client.Agent({ keepAlive: true, maxSockets: 10 });
+      options.agent = PacketPortal.#usersAgent;
+
+      const fail = (msg, code) => reject(Object.assign(new Error(`the packet portal viewer: ${msg || code}`), { code }));
+      const req = client.request(url, options, (res) => {
+        const chunks = [];
+        let size = 0;
+        res.on('data', (chunk) => {
+          size += chunk.length;
+          if (size > MAX_USERS_ANSWER) { return req.destroy(new Error('its answer is too large')); }
+          chunks.push(chunk);
+        });
+        res.on('error', err => fail(err.message));
+        res.on('end', () => {
+          let json;
+          try { json = JSON.parse(Buffer.concat(chunks)); } catch (err) { /* not from portalUsers.js */ }
+          if (res.statusCode === 200 && json?.result !== undefined) { return resolve(json.result); }
+          fail(`answered ${res.statusCode} ${ArkimeUtil.sanitizeLine(json?.error ?? 'is packetPortalUsers=true set there?')}`);
+        });
+      });
+      req.setTimeout(USERS_TIMEOUT, () => req.destroy(new Error('did not answer in time')));
+      req.on('error', err => fail(err.message, err.code));
+      req.end(body);
+    });
+  }
+
+  // --------------------------------------------------------------------------
   // DIALER: keep one outbound portal to target alive, reconnecting on drop.
   static #startDialer (target) {
     let backoff = 1000;
@@ -815,33 +929,10 @@ class PacketPortal {
         return;
       }
 
-      const client = url.protocol === 'https:' ? https : http;
-      const token = Auth.obj2auth({
-        date: Date.now(),
-        user: 'packetPortal',
-        node: Config.nodeName(),
-        path: PORTAL_PATH,
-        method: 'GET'
-      });
-
-      const options = {
-        method: 'GET',
-        agent: false,
-        headers: {
-          Connection: 'Upgrade',
-          Upgrade: UPGRADE_TOKEN,
-          // In the clear so the acceptor can authenticate us before doing any
-          // token crypto. Any user:pass in the url becomes Basic auth (node's
-          // urlToHttpOptions), which is how the acceptor proves it really is us.
-          'x-arkime-node': Config.nodeName(),
-          'x-arkime-auth': token
-        }
-      };
-      if (client === https) {
-        options.rejectUnauthorized = !ArkimeConfig.insecure;
-        const caTrustFile = Config.get('packetPortalCATrustFile');
-        if (caTrustFile) { options.ca = ArkimeUtil.certificateFileToArray(caTrustFile); }
-      }
+      const { client, options } = PacketPortal.#dialOptions(url, { method: 'GET', user: PORTAL_USER });
+      options.agent = false;
+      options.headers.Connection = 'Upgrade';
+      options.headers.Upgrade = UPGRADE_TOKEN;
 
       let settled = false;
       const req = client.request(url, options);
@@ -877,7 +968,7 @@ class PacketPortal {
       });
 
       req.on('error', (e) => {
-        if (!settled) { settled = true; reconnect(`error ${e.message}`); }
+        if (!settled) { settled = true; reconnect(`error ${e.message || e.code}`); }
       });
 
       req.end();

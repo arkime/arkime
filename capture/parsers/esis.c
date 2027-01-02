@@ -6,17 +6,14 @@
 
 extern ArkimeConfig_t        config;
 
-LOCAL int esisMProtocol;
+LOCAL int mProtocolEsis;
 LOCAL int typeField;
 
 /******************************************************************************/
-LOCAL void esis_create_sessionid(uint8_t *sessionId, ArkimePacket_t *UNUSED(packet))
+LOCAL void esis_create_sessionid(uint8_t *sessionId, ArkimePacket_t *const packet)
 {
-    sessionId[0] = 4;
-    sessionId[1] = esisMProtocol;
-    sessionId[2] = sessionId[3] = 0;
-
-    // lump all esis into the same session
+    // One session per talker pair instead of one session for everything
+    arkime_session_id_ether(sessionId, packet, 12);
 }
 /******************************************************************************/
 LOCAL int esis_pre_process(ArkimeSession_t *session, ArkimePacket_t *const packet, int isNewSession)
@@ -26,14 +23,15 @@ LOCAL int esis_pre_process(ArkimeSession_t *session, ArkimePacket_t *const packe
     if (isNewSession)
         arkime_session_add_protocol(session, "esis");
 
-    if (packet->payloadLen < 1) {
+    // The 0x82 NLPID byte is consumed by the ethernet dispatch, so the payload starts
+    // at the length indicator and the PDU type is the 4th byte, like isis.c
+    if (packet->payloadLen < 4) {
         return 0;
     }
 
     const uint8_t *data = packet->pkt + packet->payloadOffset;
 
-    // PDU type is at the first byte of the payload
-    switch (data[0]) {
+    switch (data[3] & 0x1f) {
     case 2:
         arkime_field_string_add(typeField, session, "esh", -1, TRUE);
         break;
@@ -44,7 +42,7 @@ LOCAL int esis_pre_process(ArkimeSession_t *session, ArkimePacket_t *const packe
         arkime_field_string_add(typeField, session, "rd", -1, TRUE);
         break;
     default:
-        snprintf(msg, sizeof(msg), "unknown-%d", data[0]);
+        snprintf(msg, sizeof(msg), "unknown-%d", data[3] & 0x1f);
         if (config.debug)
             LOG("esis %s\n", msg);
         arkime_field_string_add(typeField, session, msg, -1, TRUE);
@@ -62,22 +60,27 @@ LOCAL ArkimePacketRC esis_packet_enqueue(ArkimePacketBatch_t *UNUSED(batch), Ark
 {
     uint8_t sessionId[ARKIME_SESSIONID_LEN];
 
+    // Need src/dst MACs for the session id
+    if ((int)packet->pktlen - (int)packet->etherOffset < 12)
+        return ARKIME_PACKET_CORRUPT;
+
     packet->payloadOffset = data - packet->pkt;
     packet->payloadLen = len;
 
     esis_create_sessionid(sessionId, packet);
 
     packet->hash = arkime_session_hash(sessionId);
-    packet->mProtocol = esisMProtocol;
+    packet->mProtocol = mProtocolEsis;
 
     return ARKIME_PACKET_DO_PROCESS;
 }
 /******************************************************************************/
 void arkime_parser_init()
 {
-    arkime_packet_set_ethernet_cb(0x890D, esis_packet_enqueue);
-    esisMProtocol = arkime_mprotocol_register("esis",
-                                              SESSION_OTHER,
+    // 802.3 LLC frames (fe fe 03) are dispatched on their OSI NLPID
+    arkime_packet_set_ethernet_cb(0x82, esis_packet_enqueue);
+    mProtocolEsis = arkime_mprotocol_register("esis",
+                                              0,
                                               esis_create_sessionid,
                                               esis_pre_process,
                                               esis_process,

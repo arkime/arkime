@@ -1,0 +1,27 @@
+# Copyright Andy Wick
+# SPDX-License-Identifier: Apache-2.0
+#
+# Rules the viewer tests load with the test pcaps, each fires on a test pcap
+version: 1
+rules:
+  - name: "SNMP public community"
+    when: "beforeFinalSave"
+    expression: "snmp.community == public"
+    detect:
+      id: test.snmp-public
+      severity: low
+      category: policy-violation
+      ruleset: test
+      scope: src
+      message: "SNMP with the default public community"
+
+  - name: "Telnet session"
+    when: "beforeFinalSave"
+    expression: "protocols == telnet"
+    detect:
+      id: test.telnet
+      severity: medium
+      category: policy-violation
+      ruleset: test
+      scope: dst
+      message: "A cleartext telnet session"

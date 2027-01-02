@@ -31,7 +31,7 @@ LOCAL const char *tftpOpcodes[] = {
 };
 
 /******************************************************************************/
-LOCAL int tftp_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t *data, int len, int UNUSED(which))
+LOCAL int tftp_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t *data, int len, int which)
 {
     BSB bsb;
     BSB_INIT(bsb, data, len);
@@ -44,6 +44,10 @@ LOCAL int tftp_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint
 
     if (opcode < ARRAY_LEN(tftpOpcodes) && tftpOpcodes[opcode])
         arkime_field_string_add(opcodeField, session, tftpOpcodes[opcode], -1, TRUE);
+
+    // DATA, ACK or ERROR sent from port 69, most servers answer from a new port instead
+    if (opcode >= 3 && opcode <= 5 && (which == 0 ? session->port1 : session->port2) == 69)
+        arkime_session_confirm_protocol(session, "tftp");
 
     // Extract filename from RRQ/WRQ
     if (opcode == 1 || opcode == 2) {

@@ -1,0 +1,25 @@
+# Copyright Andy Wick
+# SPDX-License-Identifier: Apache-2.0
+#
+# An executable downloaded over plain HTTP from a bare internet IP address, a common way
+# malware stages its next part. Legitimate software does it too, so it is info, for hunting.
+# Windows Delivery Optimization downloads from a Microsoft Connected Cache node this way,
+# those name the Microsoft origin in cacheHostOrigin and are skipped.
+version: 1
+rules:
+  - name: "Executable from an IP address"
+    when: "fieldSet"
+    expression: >
+      http.bodymagic == [application/x-dosexec, application/vnd.microsoft.portable-executable, application/x-executable,
+                         application/x-pie-executable, application/x-sharedlib, application/x-mach-binary]
+      && host.http == /[0-9.]+(:[0-9]+)?|\[[0-9a-fA-F:.]+\](:[0-9]+)?/
+      && ip.dst != $internal
+      && !(http.user-agent == /Microsoft-Delivery-Optimization\/.*/
+           && http.uri == /.*[?&]cacheHostOrigin=([^&]*\.)?(windowsupdate\.com|delivery\.mp\.microsoft\.com|download\.microsoft\.com)(&.*)?/)
+    detect:
+      id: arkime.exe-from-ip
+      severity: info
+      category: trojan-activity
+      scope: pair
+      mitre: T1105
+      message: "An executable was downloaded over plain HTTP from a bare internet IP address"

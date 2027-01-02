@@ -1,0 +1,138 @@
+{
+  "en": {
+    "groups": {
+      "rpc": "RPC"
+    },
+    "fields": {
+      "rpc.program": {
+        "name": "Program"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "rpc": "RPC"
+    },
+    "fields": {
+      "rpc.program": {
+        "name": "Programm",
+        "help": "ONC RPC-Programmnummern, 100003 für NFS und 100005 für mount"
+      }
+    },
+    "strings": {
+      "rpc.title": "ONC RPC"
+    }
+  },
+  "es": {
+    "groups": {
+      "rpc": "RPC"
+    },
+    "fields": {
+      "rpc.program": {
+        "name": "Programa",
+        "help": "Números de programa ONC RPC, 100003 para NFS y 100005 para mount"
+      }
+    },
+    "strings": {
+      "rpc.title": "ONC RPC"
+    }
+  },
+  "et": {
+    "groups": {
+      "rpc": "RPC"
+    },
+    "fields": {
+      "rpc.program": {
+        "name": "Programm",
+        "help": "ONC RPC programmi numbrid, 100003 NFS-i ja 100005 mount'i jaoks"
+      }
+    },
+    "strings": {
+      "rpc.title": "ONC RPC"
+    }
+  },
+  "fr": {
+    "groups": {
+      "rpc": "RPC"
+    },
+    "fields": {
+      "rpc.program": {
+        "name": "Programme",
+        "help": "Numéros de programme ONC RPC, 100003 pour NFS et 100005 pour mount"
+      }
+    },
+    "strings": {
+      "rpc.title": "ONC RPC"
+    }
+  },
+  "ja": {
+    "groups": {
+      "rpc": "RPC"
+    },
+    "fields": {
+      "rpc.program": {
+        "name": "プログラム",
+        "help": "ONC RPC プログラム番号（NFS は 100003、mount は 100005）"
+      }
+    },
+    "strings": {
+      "rpc.title": "ONC RPC"
+    }
+  },
+  "ko": {
+    "groups": {
+      "rpc": "RPC"
+    },
+    "fields": {
+      "rpc.program": {
+        "name": "프로그램",
+        "help": "ONC RPC 프로그램 번호 (NFS는 100003, mount는 100005)"
+      }
+    },
+    "strings": {
+      "rpc.title": "ONC RPC"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "rpc": "RPC"
+    },
+    "fields": {
+      "rpc.program": {
+        "name": "Programa",
+        "help": "Números de programa ONC RPC, 100003 para NFS e 100005 para mount"
+      }
+    },
+    "strings": {
+      "rpc.title": "ONC RPC"
+    }
+  },
+  "zh": {
+    "groups": {
+      "rpc": "RPC"
+    },
+    "fields": {
+      "rpc.program": {
+        "name": "程序",
+        "help": "ONC RPC 程序号，NFS 为 100003，mount 为 100005"
+      }
+    },
+    "strings": {
+      "rpc.title": "ONC RPC"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "rpc": "RPCay"
+    },
+    "fields": {
+      "rpc.program": {
+        "name": "Ogrampray",
+        "help": "ONCway RPCay ogrampray umbersnay, 100003 orfay NFSay andway 100005 orfay ountmay"
+      }
+    },
+    "strings": {
+      "rpc.title": "ONCway RPCay"
+    }
+  }
+}

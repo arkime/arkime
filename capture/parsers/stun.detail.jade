@@ -1,5 +1,5 @@
 if (session.stun)
-  div.sessionDetailMeta.bold STUN
+  +sectionTitle("stun.title", "STUN")
   dl.sessionDetailMeta
     +arrayList(session.stun, 'type', 'Message Type', 'stun.type')
     +ipArrayList(session.stun, 'xorMappedIp', 'XOR Mapped IP', 'stun.xorMappedIp')

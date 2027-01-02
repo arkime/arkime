@@ -63,7 +63,7 @@ We recommend installing Arkime using either our prebuilt binaries or containers.
 ### Building from Source (Advanced)
 Building from source is only recommended for advanced users or contributors.
 
-* Make sure `node` is in your path, currently main supports Node version 22.x
+* Make sure `node` is in your path, currently main supports Node version 26.x
 * `git clone https://github.com/arkime/arkime` - latest version on github
 * Find your OS in `.github/workflows/versions` for the easybutton options to use
 * `./easybutton-build.sh [easybutton options] --install` - build and install Arkime (Run `./easybutton-build.sh --help` for list of options)
@@ -80,7 +80,7 @@ Once Arkime is running, point your browser to http://localhost:8005 to access th
 
 ## Security
 
-Access to Arkime is protected by using HTTPS with digest passwords or by using an authentication-providing web server proxy. All PCAPs are stored on the sensors and are only accessed using the Arkime interface or API. Arkime is not meant to replace an IDS but instead work alongside them to store and index all the network traffic in standard PCAP format, providing fast access.
+Arkime supports HTTPS, and users log in with an Arkime password, with OIDC, or through a reverse proxy that authenticates them. PCAPs are stored on the sensors by default, or in S3, and users access them using the Arkime interface or API. Arkime is not meant to replace an IDS but instead work alongside them to store and index all the network traffic in standard PCAP format, providing fast access.
 
 
 * Arkime can be configured to use OpenSearch/Elasticsearch user auth or API keys.
@@ -93,7 +93,7 @@ Access to Arkime is protected by using HTTPS with digest passwords or by using a
   - Make sure you protect the cert on the filesystem with proper file permissions.
   - Edit certFile and keyFile settings in ``/opt/arkime/etc/config.ini`` to enable.
 
-* For large deployments it is possible to set up an Arkime ``viewer`` on a central machine that doesn't capture any data, instead the machine gateways all UI requests.
+* For large deployments it is recommended to set up one or more Arkime ``viewer``s on central machines that do not capture any data, and instead gateway all UI requests. We call these **central viewers**.
 
   - Using a reverse proxy (Caddy, Apache, ...) can handle the authentication and pass the username on to Arkime, this is how we deploy it.
 

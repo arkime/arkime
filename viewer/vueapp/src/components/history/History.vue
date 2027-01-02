@@ -3,171 +3,180 @@ Copyright Yahoo Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 <template>
-  <div class="history-page">
-    <ArkimeCollapsible>
-      <span class="fixed-header">
-        <!-- search navbar -->
-        <div class="history-search p-1">
-          <Clusters />
-          <button
-            type="button"
-            class="btn btn-sm btn-theme-tertiary pull-right ms-1 search-btn"
-            @click="loadData">
-            <span v-if="!shiftKeyHold">
-              Search
-            </span>
-            <span
-              v-else
-              class="enter-icon">
-              <span class="fa fa-long-arrow-left fa-lg" />
-              <div class="enter-arm" />
-            </span>
-          </button>
-          <BInputGroup size="sm">
-            <BInputGroupText class="input-group-text-fw">
+  <page-layout class="history-page">
+    <template #chrome>
+      <ArkimeCollapsible>
+        <div class="page-toolbar">
+          <!-- search navbar -->
+          <div class="history-search px-1 d-flex flex-column justify-center gap-2">
+            <!-- search row: cluster + search expression + search button -->
+            <div class="d-flex align-center search-row">
+              <Clusters />
+              <div class="arkime-input-group arkime-input-group--fluid me-1">
+                <span
+                  id="searchHistory"
+                  class="arkime-input-label arkime-input-label-fw cursor-help">
+                  <v-icon
+                    icon="mdi-magnify"
+                    v-if="!shiftKeyHold" />
+                  <span
+                    v-else
+                    class="query-shortcut">
+                    Q
+                  </span>
+                  <v-tooltip activator="#searchHistory">
+                    <div v-html="$t('history.searchHistoryTipHtml')" />
+                  </v-tooltip>
+                </span>
+                <ExpressionAutocompleteInput
+                  ref="searchInput"
+                  v-model="searchTerm"
+                  :field-list="expressionFields"
+                  :fetch-values="fetchValues"
+                  :placeholder="$t('history.searchHistoryPlaceholder')"
+                  @update:model-value="debounceSearch"
+                  @apply="loadData" />
+                <v-btn
+                  id="historyBigSearchBtn"
+                  variant="text"
+                  size="x-small"
+                  density="comfortable"
+                  icon
+                  class="arkime-input-append-btn"
+                  :aria-label="$t('search.bigTypeaheadBtnTip')"
+                  @click="bigSearch = true">
+                  <v-icon icon="mdi-arrow-expand" />
+                  <v-tooltip activator="#historyBigSearchBtn">
+                    {{ $t('search.bigTypeaheadBtnTip') }}
+                  </v-tooltip>
+                </v-btn>
+                <v-btn
+                  v-if="searchTerm"
+                  variant="text"
+                  size="x-small"
+                  density="comfortable"
+                  icon
+                  class="arkime-input-append-btn"
+                  :aria-label="$t('common.clear')"
+                  @click="clear">
+                  <v-icon icon="mdi-close" />
+                </v-btn>
+              </div>
+              <!-- time inputs -->
+              <arkime-time
+                class="me-1"
+                :timezone="user.settings.timezone"
+                @time-change="loadData"
+                :hide-bounding="true"
+                :hide-interval="true" /> <!-- /time inputs -->
+              <v-btn
+                variant="flat"
+                size="small"
+                density="comfortable"
+                color="tertiary"
+                @click="loadData">
+                <span v-if="!shiftKeyHold">
+                  {{ $t('common.search') }}
+                </span>
+                <span
+                  v-else
+                  class="enter-icon">
+                  <v-icon
+                    icon="mdi-arrow-left"
+                    size="small" />
+                  <div class="enter-arm" />
+                </span>
+              </v-btn>
+              <!-- the span shows the tooltip while the button is disabled -->
               <span
-                v-if="!shiftKeyHold"
-                class="fa fa-search fa-fw" />
-              <span
-                v-else
-                class="query-shortcut">
-                Q
+                id="seeAllHistoryBtn"
+                class="ms-1 see-all-history"
+                v-has-role="{user:user,roles:'arkimeAdmin'}">
+                <v-btn
+                  variant="flat"
+                  size="small"
+                  density="comfortable"
+                  color="primary"
+                  :disabled="searchSetsUser"
+                  @click="toggleSeeAll">
+                  <v-icon
+                    class="me-1"
+                    icon="mdi-account-circle" />
+                  {{ seeAll || searchSetsUser ? $t('history.seeMyHistoryBtn') : $t('history.seeAllHistoryBtn') }}
+                </v-btn>
+                <v-tooltip activator="#seeAllHistoryBtn">
+                  <template v-if="searchSetsUser">
+                    {{ $t('history.searchSetsUserTip') }}
+                  </template>
+                  <template v-else>
+                    {{ seeAll ? $t('history.seeMyHistoryTip') : $t('history.seeAllHistoryTip') }}
+                  </template>
+                </v-tooltip>
               </span>
-            </BInputGroupText>
-            <input
-              type="text"
-              @keyup.enter="loadData"
-              @input="debounceSearch"
-              class="form-control"
-              v-model="searchTerm"
-              v-focus="focusInput"
-              @blur="onOffFocus"
-              :placeholder="$t('history.searchHistoryPlaceholder')">
-            <button
-              type="button"
-              @click="clear"
-              :disabled="!searchTerm"
-              :aria-label="$t('common.clear')"
-              class="btn btn-outline-secondary btn-clear-input">
-              <span class="fa fa-close" />
-            </button>
-            <BInputGroupText id="searchHistory">
-              <span class="fa fa-lg fa-question-circle text-theme-primary help-cursor" />
-              <BTooltip target="searchHistory">
-                <div v-html="$t('history.searchHistoryTipHtml')" />
-              </BTooltip>
-            </BInputGroupText>
-          </BInputGroup>
-          <arkime-time
-            class="mt-1"
-            :timezone="user.settings.timezone"
-            @time-change="loadData"
-            :hide-bounding="true"
-            :hide-interval="true" />
-        </div> <!-- /search navbar -->
+            </div> <!-- /search row -->
+          </div> <!-- /search navbar -->
 
-        <!-- paging navbar -->
-        <div class="history-paging pt-1">
-          <arkime-paging
-            class="ms-1 d-inline"
-            :length-default="100"
-            :records-total="recordsTotal"
-            :records-filtered="recordsFiltered"
-            @change-paging="changePaging" />
-          <arkime-toast
-            class="ms-2 mb-3 mt-1 d-inline"
-            :message="msg"
-            :type="msgType"
-            :done="messageDone" />
-        </div> <!-- /paging navbar -->
-      </span>
-    </ArkimeCollapsible>
+          <!-- paging navbar -->
+          <div class="history-paging page-subnav">
+            <arkime-paging
+              class="ms-1 d-inline"
+              :length-default="100"
+              :records-total="recordsTotal"
+              :records-filtered="recordsFiltered"
+              @change-paging="changePaging" />
+            <arkime-toast
+              class="ms-2 d-inline"
+              :message="msg"
+              :type="msgType"
+              :done="messageDone" />
+          </div> <!-- /paging navbar -->
+        </div>
+      </ArkimeCollapsible>
+    </template>
 
     <table
       v-if="!error"
-      class="table table-sm table-striped small">
+      class="history-table small"
+      :style="tableStyle">
       <thead>
         <tr>
           <th width="100px;">
-            <button
-              id="toggleColFilters"
-              :aria-label="$t('history.toggleColFiltersTip')"
-              class="btn btn-xs btn-primary margined-bottom-sm"
-              @click="showColFilters = !showColFilters">
-              <span class="fa fa-filter" />
-              <BTooltip target="toggleColFilters">
-                {{ $t('history.toggleColFiltersTip') }}
-              </BTooltip>
-            </button>
+            &nbsp;
           </th>
           <th
             :key="column.name"
             v-for="column of columns"
             v-has-permission="column.permission"
-            :style="{'width': `${column.width}%`}"
+            :style="{ width: colWidths[column.sort] ? `${colWidths[column.sort]}px` : `${column.width}%` }"
             v-has-role="{user:user,roles:column.role}"
-            :class="`cursor-pointer ${column.classes}`">
-            <b-form-checkbox
-              id="seeAll"
-              @input="toggleSeeAll"
-              class="d-inline me-2"
-              v-if="column.sort == 'userId'" />
-            <BTooltip
-              target="seeAll"
-              noninteractive
-              placement="bottom">
-              <span v-html="$t('history.seeAllTipHtml')" />
-            </BTooltip>
-            <input
-              type="text"
-              @click.stop
-              data-lpignore="true"
-              @keyup="debounceSearch"
-              v-model="filters[column.sort]"
-              v-has-permission="column.permission"
-              v-if="column.filter && showColFilters"
-              :placeholder="$t('history.filterByPlaceholder', { name: column.name })"
-              class="form-control form-control-sm input-filter"
-              :id="`filter-${column.name}`">
-            <div
-              v-if="column.exists"
-              :id="`exists-${column.name}`"
-              class="me-1 header-div">
-              <input
-                type="checkbox"
-                class="checkbox"
-                @change="loadData"
-                v-model="column.exists">
-              <BTooltip
-                placement="bottom"
-                triggers="hover"
-                :target="`exists-${column.name}`">
-                {{ $t('history.existsTip', { name: column.name }) }}
-              </BTooltip>
-            </div>
+            :data-col="column.sort"
+            :class="`resizable cursor-pointer ${column.classes}`">
             <div
               class="header-div break-word"
               :id="`column-${column.name}`"
-              @click="columnClick(column.sort)">
-              <span v-if="column.sort !== undefined">
-                <span
-                  v-show="sortField === column.sort && !desc"
-                  class="fa fa-sort-asc" />
-                <span
-                  v-show="sortField === column.sort && desc"
-                  class="fa fa-sort-desc" />
-                <span
-                  v-show="sortField !== column.sort"
-                  class="fa fa-sort" />
-              </span>
+              :class="{ 'cursor-pointer': !column.nosort }"
+              @click="!column.nosort && columnClick(column.sort)">
               {{ column.name }}
-              <BTooltip
-                placement="bottom"
-                triggers="hover"
-                :target="`column-${column.name}`">
+              <span v-if="column.sort !== undefined && !column.nosort">
+                <v-icon
+                  icon="mdi-chevron-up"
+                  v-show="sortField === column.sort && !desc" />
+                <v-icon
+                  icon="mdi-chevron-down"
+                  v-show="sortField === column.sort && desc" />
+              </span>
+              <v-tooltip
+                location="bottom"
+                :activator="`[id='column-${column.name}']`">
                 {{ column.help }}
-              </BTooltip>
+              </v-tooltip>
             </div>
+            <div
+              class="grip"
+              :title="$t('common.resizeColumnTip')"
+              @click.stop
+              @dblclick.stop="resetColWidth(column.sort)"
+              @pointerdown="startColResize($event, column.sort)" />
           </th>
         </tr>
       </thead>
@@ -177,7 +186,7 @@ SPDX-License-Identifier: Apache-2.0
           <td
             :colspan="colSpan"
             class="text-danger text-center">
-            <span class="fa fa-warning" />&nbsp;
+            <v-icon icon="mdi-alert" />&nbsp;
             <strong>
               {{ $t('history.noHistory') }}
             </strong>
@@ -192,29 +201,36 @@ SPDX-License-Identifier: Apache-2.0
               <toggle-btn
                 :opened="item.expanded"
                 @toggle="toggleLogDetail(item)" />
-              <button
-                type="button"
-                role="button"
-                title="Delete history"
+              <v-btn
+                :title="$t('history.deleteTip')"
                 :aria-label="$t('common.delete')"
-                class="btn btn-xs btn-warning ms-1"
+                variant="flat"
+                color="warning"
+                size="small"
+                density="comfortable"
+                icon
+                class="ms-1"
                 v-has-role="{user:user,roles:'arkimeAdmin'}"
                 v-has-permission="'removeEnabled'"
                 @click="deleteLog(item, index)">
-                <span class="fa fa-trash-o" />
-              </button>
-              <a
+                <v-icon icon="mdi-trash-can-outline" />
+              </v-btn>
+              <v-btn
                 :id="`openPage-${item.id}`"
-                class="btn btn-xs btn-info ms-1"
                 v-if="item.uiPage"
                 :aria-label="$t('common.open')"
-                tooltip-placement="right"
+                variant="flat"
+                color="info"
+                size="small"
+                density="comfortable"
+                icon
+                class="ms-1"
                 @click="openPage(item)">
-                <span class="fa fa-folder-open" />
-                <BTooltip :target="`openPage-${item.id}`">
+                <v-icon icon="mdi-folder-open" />
+                <v-tooltip :activator="`#openPage-${item.id}`">
                   {{ $t('history.openPageTip', { uiPage: item.uiPage }) }}
-                </BTooltip>
-              </a>
+                </v-tooltip>
+              </v-btn>
             </td>
             <td class="no-wrap">
               {{ timezoneDateString(item.timestamp * 1000, user.settings.timezone) }}
@@ -225,18 +241,31 @@ SPDX-License-Identifier: Apache-2.0
             <td
               v-has-role="{user:user,roles:'arkimeAdmin'}"
               class="no-wrap">
-              {{ item.userId }}
+              <ExpressionValue
+                v-if="item.userId"
+                v-model="searchTerm"
+                field="user"
+                :value="item.userId"
+                @add="loadData" />
             </td>
             <td class="no-wrap text-end">
               {{ item.queryTime }}ms
             </td>
             <td class="no-wrap">
-              {{ item.method }}
+              <ExpressionValue
+                v-if="item.method"
+                v-model="searchTerm"
+                field="method"
+                :value="item.method"
+                @add="loadData" />
             </td>
-            <td
-              class="no-wrap"
-              :title="item.api">
-              {{ item.api }}
+            <td class="no-wrap">
+              <ExpressionValue
+                v-if="item.api"
+                v-model="searchTerm"
+                field="api"
+                :value="item.api"
+                @add="loadData" />
             </td>
             <td class="no-wrap">
               {{ item.expression }}
@@ -244,7 +273,12 @@ SPDX-License-Identifier: Apache-2.0
             <td class="no-wrap">
               <template v-if="item.view">
                 <strong>
-                  {{ item.view.name }}
+                  <ExpressionValue
+                    v-if="item.view.name"
+                    v-model="searchTerm"
+                    field="view"
+                    :value="item.view.name"
+                    @add="loadData" />
                 </strong>
                 {{ item.view.expression }}
               </template>
@@ -272,7 +306,7 @@ SPDX-License-Identifier: Apache-2.0
                   class="mt-1">
                   <dt>
                     <h5>
-                      Counts
+                      {{ $t('history.counts') }}
                     </h5>
                   </dt>
                   <dd><h5>&nbsp;</h5></dd>
@@ -315,7 +349,9 @@ SPDX-License-Identifier: Apache-2.0
                       <h5>
                         {{ $t('history.queryParameters') }}
                         <sup>
-                          <span class="fa fa-info-circle text-theme-primary" />
+                          <v-icon
+                            icon="mdi-information"
+                            class="text-theme-primary" />
                         </sup>
                       </h5>
                     </dt>
@@ -335,7 +371,9 @@ SPDX-License-Identifier: Apache-2.0
                   <div class="mt-2">
                     <em>
                       <strong v-if="item.query">
-                        <span class="fa fa-info-circle text-theme-primary" />&nbsp;
+                        <v-icon
+                          icon="mdi-information"
+                          class="text-theme-primary" />&nbsp;
                         {{ $t('history.parsedFrom') }}
                       </strong>
                       <span style="word-break:break-all;">
@@ -357,14 +395,19 @@ SPDX-License-Identifier: Apache-2.0
                     v-if="item.esQuery">
                     <h5>
                       {{ $t('history.esQuery') }}
-                      <button
-                        type="button"
-                        class="btn btn-xs btn-theme-secondary ms-2"
+                      <v-btn
+                        variant="flat"
+                        size="small"
+                        density="comfortable"
+                        class="ms-2"
+                        :style="secondaryBtnStyle"
                         :title="$t('common.copyValueTip')"
                         @click="copyValue(item.esQuery)">
-                        <span class="fa fa-clipboard" />&nbsp;
+                        <v-icon
+                          icon="mdi-clipboard"
+                          class="me-1" />
                         {{ $t('common.copy') }}
-                      </button>
+                      </v-btn>
                     </h5>
                     <pre class="me-3 ms-3">{{ JSON.parse(item.esQuery) }}</pre>
                   </div>
@@ -385,11 +428,20 @@ SPDX-License-Identifier: Apache-2.0
       v-if="error"
       :message="error" /> <!-- /error -->
 
+    <BigExpressionModal
+      v-model="bigSearch"
+      v-model:expression="searchTerm"
+      :field-list="expressionFields"
+      :fetch-values="fetchValues"
+      :placeholder="$t('history.searchHistoryPlaceholder')"
+      :apply-label="$t('common.search')"
+      @apply="loadData" />
+
     <!-- hack to make vue watch expanded logs -->
     <div style="display:none;">
       {{ expandedLogs }}
     </div>
-  </div>
+  </page-layout>
 </template>
 
 <script>
@@ -400,15 +452,24 @@ import Clusters from '../utils/Clusters.vue';
 import ArkimeToast from '../utils/Toast.vue';
 import ArkimeError from '../utils/Error.vue';
 import ArkimeLoading from '../utils/Loading.vue';
-import ArkimePaging from '../utils/Pagination.vue';
+import ArkimePaging from '@common/Pagination.vue';
 import HistoryService from './HistoryService';
-import Focus from '@common/Focus.vue';
+import ExpressionAutocompleteInput from '../search/ExpressionAutocompleteInput.vue';
+import BigExpressionModal from '../search/BigExpressionModal.vue';
+import ExpressionValue from '../utils/ExpressionValue.vue';
 import ArkimeCollapsible from '../utils/CollapsibleWrapper.vue';
+import PageLayout from '../utils/PageLayout.vue';
 import ToggleBtn from '@common/ToggleBtn.vue';
 import { timezoneDateString, readableTime } from '@common/vueFilters.js';
+import { useColumnResize } from '@common/composables/useColumnResize.js';
+import UserService from '../users/UserService';
 import { resolveMessage } from '@common/resolveI18nMessage';
 
 let searchInputTimeout; // timeout to debounce the search input
+
+// Column widths the user dragged, kept in their saved table states
+const COL_WIDTHS_STATE = 'historyColWidths';
+const BUTTONS_COL_WIDTH = 100; // the first column, with the row buttons
 
 export default {
   name: 'ArkimeHistory',
@@ -420,26 +481,47 @@ export default {
     ToggleBtn,
     ArkimeToast,
     ArkimeCollapsible,
-    Clusters
+    PageLayout,
+    Clusters,
+    ExpressionAutocompleteInput,
+    BigExpressionModal,
+    ExpressionValue
   },
-  directives: { Focus },
+  setup () {
+    const { startResize } = useColumnResize({ minWidth: 50 });
+    return { startResize };
+  },
   data: function () {
     return {
+      colWidths: {},
+      resizedAt: 0,
       error: '',
       loading: false,
-      history: {},
-      recordsTotal: 0,
-      recordsFiltered: 0,
+      history: undefined, // undefined until loaded; [] once loaded and empty
+      recordsTotal: undefined,
+      recordsFiltered: undefined,
       expandedLogs: { change: false },
-      showColFilters: false,
       colSpan: 8,
       filters: {},
       sortField: 'timestamp',
       searchTerm: '',
+      searchedTerm: '', // the search the table shows
+      bigSearch: false,
       desc: true,
       msg: '',
       msgType: undefined,
       seeAll: false,
+      // Arkime theme-color v-btn styles. Vuetify's :color prop doesn't
+      // resolve CSS variables at runtime; inline :style keeps them
+      // theme-adaptive.
+      tertiaryBtnStyle: {
+        backgroundColor: 'rgb(var(--v-theme-tertiary))',
+        color: 'rgb(var(--v-theme-button-fg))'
+      },
+      secondaryBtnStyle: {
+        backgroundColor: 'rgb(var(--v-theme-secondary))',
+        color: 'rgb(var(--v-theme-button-fg))'
+      }
     };
   },
   computed: {
@@ -454,13 +536,49 @@ export default {
       return [
         intl({ sort: 'timestamp', width: 13 }),
         intl({ sort: 'range', width: 11, classes: 'text-end' }),
-        intl({ sort: 'userId', width: 10, filter: true, role: 'arkimeAdmin' }),
+        intl({ sort: 'userId', width: 10, role: 'arkimeAdmin' }),
         intl({ sort: 'queryTime', width: 8, classes: 'text-end' }),
         intl({ sort: 'method', width: 8 }),
-        intl({ sort: 'api', width: 15, filter: true }),
-        intl({ sort: 'expression', width: 20, exists: false }),
-        intl({ sort: 'view.name', width: 15, exists: false })
+        intl({ sort: 'api', width: 15 }),
+        intl({ sort: 'expression', width: 20 }),
+        intl({ sort: 'view.name', width: 15, nosort: true })
       ];
+    },
+    // the fields the api's apiHistory.js knows, the admin only ones last
+    expressionFields: function () {
+      const fields = [
+        ['user', 'str', 'history.userIdName'],
+        ['api', 'str', 'history.apiName'],
+        ['method', 'str', 'history.methodName'],
+        ['page', 'str', 'history.fieldPage'],
+        ['expression', 'text', 'history.expressionName'],
+        ['view', 'text', 'history.viewnameName'],
+        ['view.expression', 'text', 'history.fieldViewExpression'],
+        ['query', 'text', 'history.queryParameters'],
+        ['range', 'integer', 'history.rangeName'],
+        ['query.time', 'integer', 'history.queryTimeName'],
+        ['records.returned', 'integer', 'history.recordsReturned'],
+        ['records.filtered', 'integer', 'history.recordsFiltered'],
+        ['records.total', 'integer', 'history.recordsTotal']
+      ];
+      if (this.user.roles.includes('arkimeAdmin')) {
+        fields.push(['forced.expression', 'text', 'users.forcedExpression']);
+      }
+      return fields.map(([exp, type, label]) => ({ exp, type, friendlyName: this.$t(label) }));
+    },
+    // the table's search picks the users, so My/All doesn't apply to it
+    searchSetsUser: function () {
+      return this.setsUser(this.searchedTerm);
+    },
+    // the columns this user sees, the admin only ones aren't in the table for everyone else
+    visibleColumns: function () {
+      return this.columns.filter(c => !c.role || this.user.roles.includes(c.role));
+    },
+    // Once a column has a width they all get one, then the table is as wide as they are
+    tableStyle: function () {
+      if (!this.visibleColumns.every(c => this.colWidths[c.sort])) { return undefined; }
+      const total = this.visibleColumns.reduce((sum, c) => sum + this.colWidths[c.sort], BUTTONS_COL_WIDTH);
+      return { width: `${total}px`, minWidth: '100%' };
     },
     query: function () {
       return { // query defaults
@@ -491,6 +609,12 @@ export default {
     }
   },
   watch: {
+    focusInput: function (newVal) {
+      if (newVal) {
+        this.$refs.searchInput?.focus();
+        this.focusInput = false;
+      }
+    },
     issueSearch: function (newVal, oldVal) {
       if (newVal) { this.loadData(); }
     },
@@ -513,6 +637,12 @@ export default {
       // wait query to be computed
       this.loadData();
     });
+
+    UserService.getState(COL_WIDTHS_STATE).then((state) => {
+      if (state && typeof state === 'object') {
+        this.colWidths = Object.fromEntries(Object.entries(state).filter(([, w]) => Number.isFinite(w) && w > 0));
+      }
+    }).catch(() => {});
   },
   methods: {
     readableTime,
@@ -526,29 +656,78 @@ export default {
     },
     /* exposed page functions ------------------------------------ */
     toggleSeeAll () {
+      this.seeAll = !this.seeAll;
       this.filters.userId = this.seeAll ? '' : this.user.userId;
-      if (this.seeAll) { this.showColFilters = true; }
       this.loadData();
+    },
+    // an admin's search with a user term picks the users, so My/All doesn't apply,
+    // quoted values are dropped so expression == "user == x" isn't one
+    setsUser (search) {
+      if (!this.user.roles.includes('arkimeAdmin')) { return false; }
+      const expression = (search ?? '').replace(/"(?:\\.|[^"\\])*"/g, '""');
+      return /(^|[\s(!&|])user\s*(==|!=)/i.test(expression);
+    },
+    // the userId the api filters on, none when the search picks the users
+    userIdFor (search) {
+      return this.setsUser(search) ? undefined : (this.filters.userId || undefined);
     },
     debounceSearch: function () {
       if (searchInputTimeout) { clearTimeout(searchInputTimeout); }
+      // only plain text searches as you type, an expression waits for enter or search,
+      // so does one being typed: it has an operator or starts with a field name
+      const text = (this.searchTerm ?? '').trim();
+      const first = text.replace(/^[!(\s]+/, '').split(/[\s=!<>]/)[0].toLowerCase();
+      if (/[=!<>]/.test(text) || this.expressionFields.some(f => f.exp === first)) { return; }
       // debounce the input so it only issues a request after keyups cease for 400ms
       searchInputTimeout = setTimeout(() => {
         searchInputTimeout = null;
         this.loadData();
       }, 400);
     },
+    async fetchValues (field, text) {
+      const params = {
+        field: field.exp,
+        autocomplete: text,
+        startTime: this.query.startTime,
+        stopTime: this.query.stopTime,
+        cluster: this.query.cluster
+      };
+      const userId = this.userIdFor(this.searchTerm);
+      if (userId) { params.userId = userId; }
+      return (await HistoryService.getValues(params)).data;
+    },
     clear () {
-      this.searchTerm = undefined;
+      this.searchTerm = '';
       this.loadData();
     },
-    onOffFocus: function () {
-      this.focusInput = false;
-    },
     columnClick: function (colName) {
+      // the click that ends a column resize isn't a sort
+      if (Date.now() - this.resizedAt < 300) { return; }
       this.sortField = colName;
       this.desc = !this.desc;
       this.loadData();
+    },
+    startColResize (e, id) {
+      const th = e.target.closest('th');
+      const widths = {};
+      // a column only admins see is still in the row, hidden with no width
+      th.parentElement.querySelectorAll('th.resizable').forEach((el) => { if (el.offsetWidth) { widths[el.dataset.col] = el.offsetWidth; } });
+      // the default widths are percents, the drag starts from the width it has on screen
+      th.style.width = `${th.offsetWidth}px`;
+      this.startResize(e, th, e.target, (width) => {
+        this.colWidths = { ...widths, ...this.colWidths, [id]: width };
+        this.resizedAt = Date.now();
+        this.saveColWidths();
+      });
+    },
+    resetColWidth (id) {
+      const rest = { ...this.colWidths };
+      delete rest[id];
+      this.colWidths = rest;
+      this.saveColWidths();
+    },
+    saveColWidths () {
+      UserService.saveState(this.colWidths, COL_WIDTHS_STATE).catch(() => {});
     },
     toggleLogDetail: function (log) {
       log.expanded = !log.expanded;
@@ -572,22 +751,44 @@ export default {
       HistoryService.delete(log.id, log.index)
         .then((response) => {
           this.history.splice(index, 1);
-          this.msg = resolveMessage(response, this.$t) || 'Successfully deleted history item';
+          this.msg = resolveMessage(response, this.$t) || this.$t('api.history.deletedSuccessfully');
           this.msgType = 'success';
         })
         .catch((error) => {
-          this.msg = resolveMessage(error, this.$t) || 'Error deleting history item';
+          this.msg = resolveMessage(error, this.$t) || this.$t('history.deleteErr');
           this.msgType = 'danger';
         });
     },
     /* opens the page that this history item represents */
     openPage (item) {
+      // a dashboard's row keeps the dashboard page's own query, url encoded;
+      // its expression ANDs in the dashboard's filters, so it isn't the search
+      if (item.uiPage === 'arkime') {
+        this.$router.push({ path: '/arkime', query: qs.parse(item.query || '') });
+        return;
+      }
+
       let query = item.query;
       if (item.expression && item.query.includes(item.expression)) {
         // need to remove expression because browsers can't handle the &&
         const remove = `&expression=${item.expression}`;
         const splitQuery = item.query.split(remove);
         query = splitQuery.join('');
+      }
+
+      // the detections page keeps its own expression in detExpression, the navbar
+      // carries expression to the session pages where detection fields don't exist
+      if (item.uiPage === 'detections') {
+        const detQuery = { ...qs.parse(query), detExpression: item.expression };
+        delete detQuery.expression;
+        delete detQuery.start;
+        if (item.api?.endsWith('/rules')) { detQuery.detView = 'rules'; }
+        // the page sends the severity sort inverted, severity 1 is the highest
+        if (detQuery.sortField === 'event.severity' && detQuery.desc !== undefined) {
+          detQuery.desc = String(detQuery.desc !== 'true');
+        }
+        this.$router.push({ path: '/detections', query: detQuery });
+        return;
       }
 
       this.$router.push({
@@ -606,32 +807,18 @@ export default {
     /* helper functions ------------------------------------------ */
     loadData: function () {
       if (!Utils.checkClusterSelection(this.query.cluster, this.$store.state.esCluster.availableCluster.active, this).valid) {
-        this.history = {};
+        this.history = [];
         return;
       }
 
       this.loading = true;
 
-      const exists = [];
-      for (let i = 0, len = this.columns.length; i < len; ++i) {
-        const col = this.columns[i];
-        if (col.exists) { exists.push(col.sort); }
-      }
-      if (exists.length) {
-        this.query.exists = exists.join();
-      } else {
-        this.query.exists = undefined;
-      }
-
-      if (this.filters && Object.keys(this.filters).length) {
-        for (const key in this.filters) {
-          this.query[key] = this.filters[key];
-        }
-      }
+      this.searchedTerm = this.searchTerm;
+      this.query.userId = this.userIdFor(this.searchTerm);
 
       this.query.desc = this.desc;
       this.query.sortField = this.sortField;
-      this.query.searchTerm = this.searchTerm;
+      this.query.expression = this.searchTerm || undefined;
 
       HistoryService.get(this.query)
         .then((response) => {
@@ -660,9 +847,11 @@ export default {
 <style scoped>
 /* navbar styles ------------------- */
 .history-page .history-search {
+  /* same 48px band as <arkime-search> on the other pages */
+  min-height: 48px;
   z-index: 5;
   border: none;
-  background-color: var(--color-secondary-lightest);
+  background-color: rgb(var(--v-theme-secondary-lightest));
   position: relative;
   -webkit-box-shadow: 0 0 16px -2px black;
      -moz-box-shadow: 0 0 16px -2px black;
@@ -673,40 +862,60 @@ export default {
   -webkit-appearance: none;
 }
 
-/* navbar with pagination */
+/* match the main Search.vue search row: pin the search/see-all buttons to
+   the 32px input-group height so they don't tower over the inputs */
+.history-page .search-row > :deep(.v-btn),
+.history-page .search-row > .see-all-history > :deep(.v-btn) {
+  height: 32px;
+}
+
+/* navbar with pagination -- sizing/centering comes from .page-subnav */
 .history-page .history-paging {
   z-index: 4;
-  height: 40px;
 }
 
-.input-group {
-  flex-wrap: none;
-  width: auto;
-}
-
-/* table styles -------------------- */
-.history-page table {
+.history-page .history-table {
+  width: 100%;
   margin-top: 10px;
+  margin-bottom: 1rem;
   table-layout: fixed;
+  font-size: 0.875rem;
+  border-collapse: collapse;
+  color: rgb(var(--v-theme-foreground));
 }
-.history-page table tbody tr td.no-wrap {
+.history-page .history-table thead tr th {
+  position: relative;
+  vertical-align: bottom;
+  padding: 4px 4px 4px 4px;
+  border-bottom: 2px solid rgb(var(--v-theme-neutral));
+}
+.history-page .history-table tbody tr td {
+  vertical-align: top;
+  padding: 4px;
+  border-top: 1px solid rgb(var(--v-theme-neutral-light));
+}
+.history-page .history-table tbody tr:nth-of-type(odd) > td {
+  background-color: color-mix(in srgb, rgb(var(--v-theme-foreground)) 4%, transparent);
+}
+.history-page .history-table tbody tr td.no-wrap {
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
 }
 /* super tiny input boxes for column filters */
-.history-page table thead tr th input.input-filter {
+.history-page .history-table thead tr th input.input-filter {
   height: 24px;
   padding: 2px 5px;
   font-size: 12px;
   margin-bottom: 2px;
   margin-top: 2px;
+  border: 1px solid rgb(var(--v-theme-neutral));
+  border-radius: 4px;
+  background-color: rgb(var(--v-theme-background));
+  color: rgb(var(--v-theme-foreground));
 }
 .history-page table thead tr th div.header-div {
   display: inline-block;
-}
-.history-page table thead tr th div.header-div input.checkbox {
-  margin-bottom: -2px;
 }
 /* shrink the toggle button */
 .history-page table tbody tr td a.btn-toggle {

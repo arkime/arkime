@@ -13,7 +13,7 @@ PARSERSDIR = $(DESTDIR)@prefix@/parsers
 SRCS=$(wildcard *.c)
 SOS=$(SRCS:.c=.so)
 
-%.so : %.c ../arkime.h ../hash.h ../dll.h ../bsb.h
+%.so : %.c ../arkime.h ../hash.h ../dll.h ../bsb.h ../arkimefmt.h
 	$(CC) -pthread @SHARED_FLAGS@ $(EXTRA_CFLAGS) -o $@ @CFLAGS@ -Wall -Wextra -D_GNU_SOURCE -std=gnu99 -fno-strict-aliasing -g -fPIC $(INCLUDE_PCAP) $(INCLUDE_OTHER) $<
 
 all:$(SOS)
@@ -21,11 +21,16 @@ all:$(SOS)
 install:
 	$(MKDIR_P) "$(PARSERSDIR)"
 	$(INSTALL) *.so *.jade $(PARSERSDIR)
+	$(INSTALL) -m 644 *.i18n.json $(PARSERSDIR)
 
 distclean realclean clean:
 	rm -f *.o *.so
 
 tls.so: tls-cipher.h
+
+rtp.so sip.so: rtp_info.h
+
+http.so http2.so: http_info.h
 
 tlscipher:
 	curl http://www.iana.org/assignments/tls-parameters/tls-parameters-4.csv | ./tls-cipher.h.pl > tls-cipher.h

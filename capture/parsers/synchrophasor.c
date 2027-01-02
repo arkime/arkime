@@ -76,6 +76,11 @@ LOCAL void synchrophasor_parse_frame(ArkimeSession_t *session, const uint8_t *da
     if (payloadLen <= 0 || BSB_REMAINING(bsb) < (uint32_t)payloadLen + 2)
         return;
 
+    // Everything but a command frame comes from the PMU/PDC sending the stream
+    const uint8_t version = syncByte2 & 0x0f;
+    if (frameType != 4 && frameType <= 5 && (version == 1 || version == 2))
+        arkime_session_confirm_protocol(session, "synchrophasor");
+
     switch (frameType) {
     case 4: { // Command frame
         if (payloadLen >= 2) {
@@ -198,7 +203,9 @@ LOCAL int synchrophasor_tcp_parser(ArkimeSession_t *session, void *uw, const uin
             }
             if (i >= bufLen) {
                 arkime_parser_buf_del(buf, which, bufLen);
-                return ARKIME_PARSER_UNREGISTER;
+                if (!(buf->flags & ARKIME_PARSER_BUF_FLAG_DECODED))
+                    return ARKIME_PARSER_UNREGISTER;
+                return 0;
             }
             arkime_parser_buf_del(buf, which, i);
             continue;
@@ -214,7 +221,9 @@ LOCAL int synchrophasor_tcp_parser(ArkimeSession_t *session, void *uw, const uin
         }
 
         if ((int)frameSize > (int)buf->bufMax) {
-            return ARKIME_PARSER_UNREGISTER;
+            arkime_session_add_tag(session, "synchrophasor:frame-too-long");
+            arkime_parser_buf_skip(buf, which, frameSize);
+            continue;
         }
 
         if ((int)frameSize > (int)buf->len[which]) {
@@ -223,6 +232,7 @@ LOCAL int synchrophasor_tcp_parser(ArkimeSession_t *session, void *uw, const uin
 
         synchrophasor_parse_frame(session, buf->buf[which], frameSize);
         arkime_parser_buf_del(buf, which, frameSize);
+        buf->flags |= ARKIME_PARSER_BUF_FLAG_DECODED;
     }
 
     return 0;
@@ -231,10 +241,10 @@ LOCAL int synchrophasor_tcp_parser(ArkimeSession_t *session, void *uw, const uin
 LOCAL int synchrophasor_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8_t *data, int len, int UNUSED(which))
 {
     if (len < SYNCHROPHASOR_MIN_LEN)
-        return ARKIME_PARSER_UNREGISTER;
+        return 0;
 
     if (data[0] != SYNCHROPHASOR_SYNC_BYTE)
-        return ARKIME_PARSER_UNREGISTER;
+        return 0;
 
     synchrophasor_parse_frame(session, data, len);
 

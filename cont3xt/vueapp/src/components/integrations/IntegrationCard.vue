@@ -13,7 +13,7 @@ SPDX-License-Identifier: Apache-2.0
           <template v-if="filteredSearchUrls.length === 1">
             <v-btn
               size="small"
-              class="ml-1"
+              class="ms-1"
               variant="outlined"
               color="primary"
               v-if="filteredSearchUrls[0]"
@@ -28,7 +28,7 @@ SPDX-License-Identifier: Apache-2.0
               variant="outlined"
               color="primary"
               size="small"
-              v-tooltip="`Pivot your search into ${source}`">
+              v-tooltip="$t('cont3xt.card.pivotSearch', { source })">
               <v-icon icon="mdi-open-in-new" />
               <v-icon icon="mdi-chevron-down" />
               <v-menu activator="parent">
@@ -53,29 +53,29 @@ SPDX-License-Identifier: Apache-2.0
         </template>
         <v-btn
           size="small"
-          class="ml-1"
+          class="ms-1"
           tabindex="-1"
           @click="copy"
-          v-tooltip="'Copy as raw JSON'"
-          title="Copy as raw JSON"
+          v-tooltip="$t('cont3xt.card.copyRawJson')"
+          :title="$t('cont3xt.card.copyRawJson')"
           variant="outlined"
           color="success">
           <v-icon icon="mdi-content-copy" />
         </v-btn>
         <v-btn
           size="small"
-          class="ml-1"
+          class="ms-1"
           tabindex="-1"
           @click="download"
-          v-tooltip="'Download as raw JSON'"
-          title="Download as raw JSON"
+          v-tooltip="$t('cont3xt.card.downloadRawJson')"
+          :title="$t('cont3xt.card.downloadRawJson')"
           variant="outlined"
           color="success">
           <v-icon icon="mdi-download" />
         </v-btn>
         <v-btn
           size="small"
-          class="ml-1"
+          class="ms-1"
           tabindex="-1"
           @click="refresh"
           v-tooltip="`Queried ${moment(integrationData._cont3xt.createTime, 'from')}\n${dateString(integrationData._cont3xt.createTime)}`"
@@ -91,13 +91,13 @@ SPDX-License-Identifier: Apache-2.0
       v-if="!!error"
       color="error"
       class="flex-grow-1">
-      <span class="pr-2">
+      <span class="pe-2">
         <v-icon
           icon="mdi-alert"
           size="large" />
       </span>
       <div class="display-inline-block">
-        <strong>Error:</strong>
+        <strong>{{ $t('common.error') }}:</strong>
         <br>
         {{ error }}
       </div>
@@ -106,23 +106,23 @@ SPDX-License-Identifier: Apache-2.0
     <v-alert
       v-if="!card"
       color="warning">
-      <span class="pr-2">
+      <span class="pe-2">
         <v-icon
           icon="mdi-alert"
           size="large" />
       </span>
       <div class="display-inline-block">
-        Missing information to render the data.
+        {{ $t('cont3xt.card.missingCard') }}
         <br>
-        Please make sure your integration has a "card" attribute.
+        {{ $t('cont3xt.card.missingCardHelp') }}
       </div>
     </v-alert> <!-- no template -->
     <!-- no data -->
     <template v-if="Object.keys(integrationData).length === 1 && integrationData._cont3xt.createTime">
-      <h5 class="display-4 text-center mt-4 mb-4 text-muted">
+      <h5 class="text-center mt-4 mb-4 text-medium-emphasis">
         <v-icon icon="mdi-folder-open" />
         <br>
-        No data
+        {{ $t('cont3xt.card.noData') }}
       </h5>
     </template> <!-- /no data -->
     <template v-else>
@@ -144,7 +144,7 @@ SPDX-License-Identifier: Apache-2.0
         <v-expansion-panel color="cont3xt-card">
           <template #title>
             <strong class="text-warning">
-              raw
+              {{ $t('cont3xt.overviews.raw') }}
             </strong>
           </template>
           <template #text>
@@ -229,7 +229,7 @@ export default {
       this.error = '';
 
       if (!this.integrationData) {
-        this.error = 'No raw data to copy!';
+        this.error = this.$t('cont3xt.card.noRawData');
         return;
       }
 
@@ -239,7 +239,7 @@ export default {
       this.error = '';
 
       if (!this.integrationData) {
-        this.error = 'No raw data to copy!';
+        this.error = this.$t('cont3xt.card.noRawData');
         return;
       }
 

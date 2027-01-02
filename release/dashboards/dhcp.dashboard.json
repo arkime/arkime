@@ -1,0 +1,267 @@
+{
+  "name": "DHCP",
+  "description": "DHCP sessions: protocols == dhcp",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == dhcp",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "dhcp.type",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "DHCP sessions by dhcp.type"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "DHCP sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "DHCP bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "dhcp.host",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20
+      },
+      {
+        "id": "w5",
+        "field": "dhcp.oui",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true
+      },
+      {
+        "id": "w6",
+        "field": "dhcp.mac",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20
+      },
+      {
+        "id": "w7",
+        "field": "dhcp.id",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20
+      },
+      {
+        "id": "w8",
+        "field": "dhcp.yiaddr",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Assigned IPs"
+      },
+      {
+        "id": "w9",
+        "field": "dhcp.serverIp",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "DHCP servers"
+      },
+      {
+        "id": "w10",
+        "field": "dhcp.yiaddr",
+        "fields": [
+          "dhcp.yiaddr",
+          "dhcp.mac",
+          "dhcp.host"
+        ],
+        "viewMode": "intersection",
+        "width": 4,
+        "height": 3,
+        "title": "Assigned IPs by MAC and host name"
+      },
+      {
+        "id": "w11",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w12",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w13",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "dhcp.type",
+          "dhcp.host",
+          "dhcp.mac",
+          "dhcp.yiaddr"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "DHCP": "DHCP",
+      "DHCP sessions: protocols == dhcp": "DHCP-Sitzungen: protocols == dhcp",
+      "Protocols": "Protokolle",
+      "DHCP sessions by dhcp.type": "DHCP-Sitzungen nach dhcp.type",
+      "DHCP sessions": "DHCP-Sitzungen",
+      "DHCP bytes": "DHCP-Bytes",
+      "Assigned IPs": "Zugewiesene IPs",
+      "DHCP servers": "DHCP-Server",
+      "Assigned IPs by MAC and host name": "Zugewiesene IPs nach MAC und Hostname",
+      "Clients": "Clients",
+      "Servers": "Server"
+    },
+    "es": {
+      "DHCP": "DHCP",
+      "DHCP sessions: protocols == dhcp": "Sesiones DHCP: protocols == dhcp",
+      "Protocols": "Protocolos",
+      "DHCP sessions by dhcp.type": "Sesiones DHCP por dhcp.type",
+      "DHCP sessions": "Sesiones DHCP",
+      "DHCP bytes": "Bytes DHCP",
+      "Assigned IPs": "IPs asignadas",
+      "DHCP servers": "Servidores DHCP",
+      "Assigned IPs by MAC and host name": "IPs asignadas por MAC y nombre de host",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "et": {
+      "DHCP": "DHCP",
+      "DHCP sessions: protocols == dhcp": "DHCP-seansid: protocols == dhcp",
+      "Protocols": "Protokollid",
+      "DHCP sessions by dhcp.type": "DHCP-seansid dhcp.type järgi",
+      "DHCP sessions": "DHCP-seansid",
+      "DHCP bytes": "DHCP-baidid",
+      "Assigned IPs": "Määratud IP-d",
+      "DHCP servers": "DHCP-serverid",
+      "Assigned IPs by MAC and host name": "Määratud IP-d MAC-i ja hostinime järgi",
+      "Clients": "Kliendid",
+      "Servers": "Serverid"
+    },
+    "fr": {
+      "DHCP": "DHCP",
+      "DHCP sessions: protocols == dhcp": "Sessions DHCP : protocols == dhcp",
+      "Protocols": "Protocoles",
+      "DHCP sessions by dhcp.type": "Sessions DHCP par dhcp.type",
+      "DHCP sessions": "Sessions DHCP",
+      "DHCP bytes": "Octets DHCP",
+      "Assigned IPs": "IP attribuées",
+      "DHCP servers": "Serveurs DHCP",
+      "Assigned IPs by MAC and host name": "IP attribuées par MAC et nom d'hôte",
+      "Clients": "Clients",
+      "Servers": "Serveurs"
+    },
+    "ja": {
+      "DHCP": "DHCP",
+      "DHCP sessions: protocols == dhcp": "DHCP セッション: protocols == dhcp",
+      "Protocols": "プロトコル",
+      "DHCP sessions by dhcp.type": "dhcp.type 別 DHCP セッション",
+      "DHCP sessions": "DHCP セッション",
+      "DHCP bytes": "DHCP バイト",
+      "Assigned IPs": "割り当て IP",
+      "DHCP servers": "DHCP サーバー",
+      "Assigned IPs by MAC and host name": "MAC とホスト名別の割り当て IP",
+      "Clients": "クライアント",
+      "Servers": "サーバー"
+    },
+    "ko": {
+      "DHCP": "DHCP",
+      "DHCP sessions: protocols == dhcp": "DHCP 세션: protocols == dhcp",
+      "Protocols": "프로토콜",
+      "DHCP sessions by dhcp.type": "dhcp.type별 DHCP 세션",
+      "DHCP sessions": "DHCP 세션",
+      "DHCP bytes": "DHCP 바이트",
+      "Assigned IPs": "할당된 IP",
+      "DHCP servers": "DHCP 서버",
+      "Assigned IPs by MAC and host name": "MAC 및 호스트 이름별 할당된 IP",
+      "Clients": "클라이언트",
+      "Servers": "서버"
+    },
+    "pt-BR": {
+      "DHCP": "DHCP",
+      "DHCP sessions: protocols == dhcp": "Sessões DHCP: protocols == dhcp",
+      "Protocols": "Protocolos",
+      "DHCP sessions by dhcp.type": "Sessões DHCP por dhcp.type",
+      "DHCP sessions": "Sessões DHCP",
+      "DHCP bytes": "Bytes DHCP",
+      "Assigned IPs": "IPs atribuídos",
+      "DHCP servers": "Servidores DHCP",
+      "Assigned IPs by MAC and host name": "IPs atribuídos por MAC e nome de host",
+      "Clients": "Clientes",
+      "Servers": "Servidores"
+    },
+    "zh": {
+      "DHCP": "DHCP",
+      "DHCP sessions: protocols == dhcp": "DHCP 会话：protocols == dhcp",
+      "Protocols": "协议",
+      "DHCP sessions by dhcp.type": "按 dhcp.type 的 DHCP 会话",
+      "DHCP sessions": "DHCP 会话",
+      "DHCP bytes": "DHCP 字节",
+      "Assigned IPs": "分配的 IP",
+      "DHCP servers": "DHCP 服务器",
+      "Assigned IPs by MAC and host name": "按 MAC 和主机名的分配 IP",
+      "Clients": "客户端",
+      "Servers": "服务器"
+    },
+    "x-pl": {
+      "DHCP": "DHCPay",
+      "DHCP sessions: protocols == dhcp": "DHCPay essionssay: otocolspray == dhcpay",
+      "Protocols": "Otocolspray",
+      "DHCP sessions by dhcp.type": "DHCPay essionssay byay dhcpay.etypay",
+      "DHCP sessions": "DHCPay essionssay",
+      "DHCP bytes": "DHCPay esbytay",
+      "Assigned IPs": "Assignedway IPsway",
+      "DHCP servers": "DHCPay erverssay",
+      "Assigned IPs by MAC and host name": "Assignedway IPsway byay ACmay andway osthay amenay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay"
+    }
+  }
+}

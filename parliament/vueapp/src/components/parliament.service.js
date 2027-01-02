@@ -1,3 +1,7 @@
+/*
+Copyright Yahoo Inc.
+SPDX-License-Identifier: Apache-2.0
+*/
 import { fetchWrapper } from '@common/fetchWrapper.js';
 
 export default {
@@ -23,6 +27,10 @@ export default {
 
   createCluster: async function (groupId, newCluster) {
     return await fetchWrapper({ url: `api/groups/${groupId}/clusters`, method: 'POST', data: newCluster });
+  },
+
+  testCluster: async function (cluster) {
+    return await fetchWrapper({ url: 'api/clusters/test', method: 'POST', data: cluster });
   },
 
   editCluster: async function (groupId, clusterId, updatedCluster) {

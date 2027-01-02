@@ -39,7 +39,27 @@
      "bindname" : [
       "<ROOT>"
      ],
-     "bindnameCnt" : 1
+     "bindnameCnt" : 1,
+     "filter" : [
+      "(&(cn=*fred*)(dn=joe))"
+     ],
+     "filterCnt" : 1,
+     "object" : [
+      "<ROOT>"
+     ],
+     "objectCnt" : 1,
+     "op" : [
+      "bind",
+      "bind_response",
+      "search",
+      "search_result",
+      "unbind"
+     ],
+     "opCnt" : 5,
+     "result" : [
+      "success"
+     ],
+     "resultCnt" : 1
     },
     "length" : 1,
     "network" : {
@@ -87,6 +107,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "ldap"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 28

@@ -1,0 +1,177 @@
+{
+  "en": {
+    "groups": {
+      "tftp": "TFTP"
+    },
+    "fields": {
+      "tftp.filename": {
+        "name": "Filename"
+      },
+      "tftp.opcode": {
+        "name": "Opcode"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "tftp": "TFTP"
+    },
+    "fields": {
+      "tftp.filename": {
+        "name": "Dateiname",
+        "help": "TFTP-Dateiname"
+      },
+      "tftp.opcode": {
+        "name": "Opcode",
+        "help": "TFTP-Opcode (rrq, wrq, data, ack, error)"
+      }
+    },
+    "strings": {
+      "tftp.title": "TFTP"
+    }
+  },
+  "es": {
+    "groups": {
+      "tftp": "TFTP"
+    },
+    "fields": {
+      "tftp.filename": {
+        "name": "Nombre de archivo",
+        "help": "Nombre de archivo de TFTP"
+      },
+      "tftp.opcode": {
+        "name": "Código de operación",
+        "help": "Código de operación de TFTP (rrq, wrq, data, ack, error)"
+      }
+    },
+    "strings": {
+      "tftp.title": "TFTP"
+    }
+  },
+  "et": {
+    "groups": {
+      "tftp": "TFTP"
+    },
+    "fields": {
+      "tftp.filename": {
+        "name": "Failinimi",
+        "help": "TFTP failinimi"
+      },
+      "tftp.opcode": {
+        "name": "Opkood",
+        "help": "TFTP opkood (rrq, wrq, data, ack, error)"
+      }
+    },
+    "strings": {
+      "tftp.title": "TFTP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "tftp": "TFTP"
+    },
+    "fields": {
+      "tftp.filename": {
+        "name": "Nom de fichier",
+        "help": "Nom de fichier TFTP"
+      },
+      "tftp.opcode": {
+        "name": "Opcode",
+        "help": "Opcode TFTP (rrq, wrq, data, ack, error)"
+      }
+    },
+    "strings": {
+      "tftp.title": "TFTP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "tftp": "TFTP"
+    },
+    "fields": {
+      "tftp.filename": {
+        "name": "ファイル名",
+        "help": "TFTP ファイル名"
+      },
+      "tftp.opcode": {
+        "name": "オペコード",
+        "help": "TFTP オペコード（rrq、wrq、data、ack、error）"
+      }
+    },
+    "strings": {
+      "tftp.title": "TFTP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "tftp": "TFTP"
+    },
+    "fields": {
+      "tftp.filename": {
+        "name": "파일명",
+        "help": "TFTP 파일명"
+      },
+      "tftp.opcode": {
+        "name": "연산 코드",
+        "help": "TFTP 연산 코드 (rrq, wrq, data, ack, error)"
+      }
+    },
+    "strings": {
+      "tftp.title": "TFTP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "tftp": "TFTP"
+    },
+    "fields": {
+      "tftp.filename": {
+        "name": "Nome do arquivo",
+        "help": "Nome do arquivo TFTP"
+      },
+      "tftp.opcode": {
+        "name": "Opcode",
+        "help": "Opcode TFTP (rrq, wrq, data, ack, error)"
+      }
+    },
+    "strings": {
+      "tftp.title": "TFTP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "tftp": "TFTP"
+    },
+    "fields": {
+      "tftp.filename": {
+        "name": "文件名",
+        "help": "TFTP 文件名"
+      },
+      "tftp.opcode": {
+        "name": "操作码",
+        "help": "TFTP 操作码（rrq、wrq、data、ack、error）"
+      }
+    },
+    "strings": {
+      "tftp.title": "TFTP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "tftp": "TFTPay"
+    },
+    "fields": {
+      "tftp.filename": {
+        "name": "Ilenamefay",
+        "help": "TFTPay ilenamefay"
+      },
+      "tftp.opcode": {
+        "name": "Opcodeway",
+        "help": "TFTPay opcodeway (rrqay, wrqay, ataday, ackway, errorway)"
+      }
+    },
+    "strings": {
+      "tftp.title": "TFTPay"
+    }
+  }
+}

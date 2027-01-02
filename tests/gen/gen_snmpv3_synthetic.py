@@ -9,22 +9,77 @@ Run from the tests directory:  python3 gen/gen_snmpv3_synthetic.py
 Each section function below documents the session(s) it generates.
 """
 
-import base64
 import struct
 import sys
-import zlib
 
 # Packets accumulated before per-session generator code existed
 # (zlib-compressed pcap prefix, including the 24-byte global header)
-LEGACY = zlib.decompress(base64.b64decode(
-    'eNp1kr0vA2Ecx5/n6eNK66UsXYjEa6oJvypi0+BiM5AIMdCXizShba4vdCsTk0kkgrQVm8lgstnE'
-    'SIwGVhF/gPD7uUd6aC/3vd/dk7vPfb65u7+5LAkm2c/2+cnYC528zxs08io6Dc5YqNXYdjE2hyn5'
-    '91mJGasPsCy4AzyCKFwID5Nc4orsBZ90F1jnbqFtZGHr6Fpwhrt0hWMb8cRKNm2YEt8MHXQsegXn'
-    '1g3QpDX4NbzgnNUxrkQmVXQalkgIJW5J5MqLIoMwDT34kNRS2ch6PFqTKBQxp6LTsIgXSBsgovsN'
-    'iZGJFlisVBO2al3QV62acyOZiGeSf3qJahYOZTGlotOwLAposEcW3gO0GDKfoJd6OVNmPBfOGGWr'
-    'mPiHlAq5qaLTsJAniBsn5GkBkdGFNViqFHPYinVDf7Vi9aYRjiUT6/nfzRzVmtUpDb0SXWk8ogKQ'
-    'xuwHagS8d9BPzRrSRtQ0MoHh4Fmtj6Yp6IyKTsOClhEYJejOKEKDz4fgs/0G5+1CUpVvqAuaoVGr'
-    'r2CdtbElRMa+sWOEfT3+hS3asYyw0ob9AiEFf/Q='))
+# Packets that predate the per-session generator code. They were a base64
+# zlib blob, converted to hex by gen/pcap2py.py so each one can be edited.
+LEGACY_LINKTYPE = 228
+LEGACY_SNAPLEN = 65535
+
+
+def rec(sec, usec, data, origlen=None):
+    """One pcap record. origlen differs from len(data) only when the
+    packet was captured truncated."""
+    return (struct.pack("<IIII", sec, usec, len(data),
+                        len(data) if origlen is None else origlen) + data)
+
+
+def legacy_01_link228():
+    """linktype 228, 8 packets"""
+    return [
+        rec(1700000000, 0, bytes.fromhex(
+            "4500007900010000401165810a0000520a0000a12b8f00a1006560d5305b020103301002040000000102021000040104"
+            "02010304253029040b80001f8880123456789abc020100020100040a61646d696e5f7573657204000400301d04000400"
+            "a017020101020100020100300d06092b060102010101000500"
+        )),
+        rec(1700000001, 0, bytes.fromhex(
+            "4500004200010000401165400a0000ca0a0000a1b61700a1002e3044302402010104067075626c6963a0170201010201"
+            "00020100300d06092b060102010101000500"
+        )),
+        rec(1700000002, 0, bytes.fromhex(
+            "4500007600010000401165ac0a00002a0a0000a10bef00a100623f0f3058020103301002040000000202021000040104"
+            "02010304223026040b80001f8880123456789abc02010002010004076d6f6e69746f7204000400301d04000400a01702"
+            "0102020100020100300d06092b060102010101000500"
+        )),
+        rec(1700000003, 0, bytes.fromhex(
+            "4500004300010000401165800a0000890a0000a1179500a1002f72df3025020101040770726976617465a21702010102"
+            "0102020100300d06092b060102010101000500"
+        )),
+        rec(1700000004, 0, bytes.fromhex(
+            "45000077000100004011659d0a0000380a0000a19e8000a1006356673059020103301002040000000302021000040104"
+            "02010304233027040b80001f8880123456789abc0201000201000408726561646f6e6c7904000400301d04000400a017"
+            "020103020100020100300d06092b060102010101000500"
+        )),
+        rec(1700000005, 0, bytes.fromhex(
+            "4500004500010000401165d70a0000300a0000a14efd00a1003117cc30270201010409736563726574313233a3170201"
+            "01020100020100300d06092b060102010101000500"
+        )),
+        rec(1700000006, 0, bytes.fromhex(
+            "4500004700010000401165a20a0000630a0000a1823500a10033e397302902010104067075626c6963a51c0204123456"
+            "7802010002010a300e300c06082b060102010101000500"
+        )),
+        rec(1700000007, 0, bytes.fromhex(
+            "4500004700010000401165a10a0000640a0000a1823600a10033ed9c302902010104067075626c6963a01c0204123456"
+            "78020100020100300e300c04082b060102010101000500"
+        )),
+    ]
+
+
+LEGACY_SECTIONS = [
+    legacy_01_link228,
+]
+
+
+def legacy():
+    """The old LEGACY blob, byte for byte"""
+    out = struct.pack("<IHHiIII", 0xa1b2c3d4, 2, 4, 0, 0, LEGACY_SNAPLEN, LEGACY_LINKTYPE)
+    for section in LEGACY_SECTIONS:
+        for record in section():
+            out += record
+    return out
 
 
 
@@ -78,7 +133,7 @@ def sec_snmp_primitive_type():
 
 def main():
     outpath = sys.argv[1] if len(sys.argv) > 1 else 'pcap/snmpv3_synthetic.pcap'
-    out = LEGACY
+    out = legacy()
     out += sec_snmp_version2()
     out += sec_snmp_primitive_type()
     with open(outpath, 'wb') as f:

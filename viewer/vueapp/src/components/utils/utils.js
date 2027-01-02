@@ -1,3 +1,7 @@
+/*
+Copyright Yahoo Inc.
+SPDX-License-Identifier: Apache-2.0
+*/
 import { v4 as uuidv4 } from 'uuid';
 
 import store from '../../store';
@@ -81,7 +85,7 @@ export default {
       return result;
     } else if (queryCluster === 'none') {
       result.valid = false;
-      result.error = 'No ES cluster is selected. Select at least one ES cluster.';
+      result.error = self?.$t ? self.$t('utils.noClusterSelected') : 'No ES cluster is selected. Select at least one ES cluster.';
       if (self) { self[errorName] = result.error; }
       return result;
     } else if (availableClusterList.length === 0) {
@@ -98,7 +102,7 @@ export default {
       }
       // invalid selection
       result.valid = false;
-      result.error = 'Invalid ES cluster is selected';
+      result.error = self?.$t ? self.$t('utils.invalidClusterSelected') : 'Invalid ES cluster is selected';
       if (self) { self[errorName] = result.error; }
       return result;
     }
@@ -133,6 +137,13 @@ export default {
       return;
     }
 
+    // eslint-disable-next-line no-undef
+    const turnOffGraphDays = TURN_OFF_GRAPH_DAYS || 30;
+    if (turnOffGraphDays === -1) { // never turn off the graph, even for All
+      store.commit('setDisabledAggregations', false);
+      return;
+    }
+
     if (query.date === '-1') {
       store.commit('setDisabledAggregations', true);
       query.facets = 0;
@@ -140,8 +151,7 @@ export default {
     } else if (query.stopTime && query.startTime) {
       store.commit('setDisabledAggregations', true);
       const deltaTime = (query.stopTime - query.startTime) / 86400; // secs to days
-      // eslint-disable-next-line no-undef
-      if (deltaTime >= (TURN_OFF_GRAPH_DAYS || 30)) {
+      if (deltaTime >= turnOffGraphDays) {
         query.facets = 0;
         return;
       }

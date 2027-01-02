@@ -56,7 +56,7 @@ class CymruIntegration extends Integration {
       return result;
     } catch (err) {
       if (Integration.debug <= 1 && err?.response?.status === 404) { return null; }
-      console.log(this.name, hash, err);
+      this.logError(hash, err);
       return null;
     }
   }

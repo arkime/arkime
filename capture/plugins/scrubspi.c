@@ -63,7 +63,7 @@ LOCAL void scrubspi_plugin_save(ArkimeSession_t *session, int UNUSED(final))
 
     for (s = 0; s < ssLen; s++) {
         const int pos = ss[s].pos;
-        if (!session->fields[pos])
+        if (pos >= session->maxFields || !session->fields[pos])
             continue;
 
         const ArkimeFieldInfo_t *field = config.fields[pos];
@@ -91,17 +91,18 @@ LOCAL void scrubspi_plugin_save(ArkimeSession_t *session, int UNUSED(final))
                 if (newstr) {
                     g_free(hstring->str);
                     hstring->str = newstr;
+                    hstring->len = MIN(strlen(newstr), 0x7fff);
                 }
             }
 
             break;
         case ARKIME_FIELD_TYPE_STR_GHASH: {
             GHashTableIter iter;
-            GHashTable    *ghash = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+            GHashTable    *ghash = g_hash_table_new_full(arkime_string_hash_keyed, g_str_equal, g_free, NULL);
             gpointer       ikey;
 
-            g_hash_table_iter_init (&iter, session->fields[pos]->ghash);
-            while (g_hash_table_iter_next (&iter, &ikey, NULL)) {
+            g_hash_table_iter_init(&iter, session->fields[pos]->ghash);
+            while (g_hash_table_iter_next(&iter, &ikey, NULL)) {
                 newstr = scrubspi_replace(&ss[s], ikey);
                 if (!newstr)
                     newstr = g_strdup(ikey);
@@ -145,7 +146,7 @@ LOCAL void scrubspi_add_entry(const char *key, const char *value)
     GError *error = NULL;
     GRegex *search = g_regex_new(values[0], G_REGEX_OPTIMIZE, 0, &error);
     if (!search || error)
-        CONFIGEXIT("Couldn't compile %s %s", values[0], error ? error->message : "unknown error");
+        CONFIGEXIT("Couldn't compile %s %s", values[0], arkime_gerror_message(error));
 
     char **keys = g_strsplit(key, ",", 0);
 
@@ -157,6 +158,8 @@ LOCAL void scrubspi_add_entry(const char *key, const char *value)
         if (ssLen >= MAX_SS)
             CONFIGEXIT("Too many [scrubspi] items, max is %d", MAX_SS);
         const ArkimeFieldInfo_t *field = config.fields[pos];
+        if (field->getCb)
+            CONFIGEXIT("Field %s in [scrubspi] can't be changed, its value is made from other data when it is needed", keys[j]);
         if (field->type != ARKIME_FIELD_TYPE_STR &&
             field->type != ARKIME_FIELD_TYPE_STR_ARRAY &&
             field->type != ARKIME_FIELD_TYPE_STR_HASH &&

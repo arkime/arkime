@@ -1,11 +1,16 @@
 # Test config
 use lib ".";
 use ArkimeTest;
-use Test::More tests => 58;
+use Test::More tests => 66;
 use Test::Differences;
 use Data::Dumper;
 use JSON;
+use File::Temp qw(tempdir);
 use strict;
+
+# This test curates its own ARKIME_ environment variables; scrub any inherited
+# ones (e.g. from tests_ch.sh) so they don't leak into the dumped config
+delete $ENV{$_} for grep { /^ARKIME_/ } keys %ENV;
 
 open(FH, '>', "testconfig.ini") or die $!;
 print FH <<EOF;
@@ -29,6 +34,19 @@ system("curl -s -k ${ArkimeTest::elasticsearch}/testconfig/_doc/testconfig -d '\
 esGet("/_refresh");
 
 my ($out, $es, $url);
+
+#### uploadCommand - true is the default command, false/empty/not set disables, anything else is the command
+sub uploadCommand {
+    my ($args) = @_;
+    my $js = q{const C = require("./config"); const A = require("../common/arkimeConfig"); A.initialize({ defaultConfigFile: "x", defaultSections: ["test", "default"] }).then(() => console.log("CMD", C.uploadCommand()))};
+    my $result = `cd ../viewer && node -e '$js' -- -c ../tests/testconfig.ini -n test $args 2>&1`;
+    return $result =~ /^CMD (.*)$/m ? $1 : $result;
+}
+like(uploadCommand("-o uploadCommand=true"), qr{^/\S+/bin/capture --copy -n \{NODE\} -r \{TMPFILE\} -c '\{CONFIG\}' \{TAGS\}$}, "uploadCommand=true uses the default command");
+is(uploadCommand("-o uploadCommand=false"), "undefined", "uploadCommand=false disables");
+is(uploadCommand("-o uploadCommand="), "undefined", "empty uploadCommand disables");
+is(uploadCommand(""), "undefined", "uploadCommand not set disables");
+is(uploadCommand("-o 'uploadCommand=echo {TMPFILE}'"), "echo {TMPFILE}", "any other uploadCommand is the command");
 
 #### ENV
 my $testenv='ARKIME_ignore=ignore ARKIME__foo1=foo1 ARKIME_default__foo2=foo2 ARKIME_foo_fooDOTDASHCOLON__foo3=foo3 ARKIME_node__fooDASH4=4 ARKIME_overrideDASHips__10DOT1DOT0DOT0SLASH16="tag:ny-office;country:USA;asn:AS0000 This is neat"';
@@ -157,6 +175,19 @@ eq_or_diff(\%got, {
     gapPacketPos => "false",       # node file entry over default -o
     dontSaveBPFs => "port 54321"   # node -o over node file entry
 });
+
+#### arkstore doesn't take hourly indices
+SKIP: {
+skip "arkstore isn't built", 3 if (! -f "../arkstore/arkstore.so");
+my $dir = tempdir(CLEANUP => 1);
+my $run = "../capture/capture -c config.test.ini -n test -r pcap/empty.pcap -o elasticsearch= -o dbUrl=sqlite://$dir/c.sqlite -o sessionsDbUrl=arkstore://$dir/s -o test.sessionsDbUrl=arkstore://$dir/s -o rootPlugins=arkstore.so -o 'pluginsDir=../arkstore;../capture/plugins;plugins' -o plugins=";
+foreach my $rotate ("hourly", "hourly12") {
+    $out = `$run -o rotateIndex=$rotate 2>&1`;
+    like($out, qr/FATAL CONFIG ERROR - rotateIndex=$rotate can't be used with arkstore/, "arkstore refuses $rotate");
+}
+$out = `$run -o rotateIndex=daily 2>&1`;
+like($out, qr/arkstore sessions enabled/, "arkstore takes daily");
+}
 
 #### No config, don't set anything in default
 $testenv='ARKIME_foo__bar=foobar';
@@ -334,6 +365,9 @@ doGoodTest("../tests/testconfig.json");
 
 doNotFoundTest("notfound.json");
 
+SKIP: {
+    skip "no OpenSearch/Elasticsearch to hold the config", 16 if $ArkimeTest::noEs;
+
 #### ELASTICSEARCH JSON
 
 $es = "${ArkimeTest::elasticsearch}/testconfig/_doc/testconfig";
@@ -359,6 +393,7 @@ doGoodTest($url);
 $url = "${ArkimeTest::elasticsearch}/testconfig/_source/notfound";
 
 doNotFoundTest($url);
+}
 
 #### REDIS JSON
 use IO::Socket::INET;

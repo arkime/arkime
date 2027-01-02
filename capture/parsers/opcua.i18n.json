@@ -1,0 +1,177 @@
+{
+  "en": {
+    "groups": {
+      "opcua": "OPC UA"
+    },
+    "fields": {
+      "opcua.endpointUrl": {
+        "name": "Endpoint URL"
+      },
+      "opcua.securityPolicyUri": {
+        "name": "Security Policy"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "opcua": "OPC UA"
+    },
+    "fields": {
+      "opcua.endpointUrl": {
+        "name": "Endpunkt-URL",
+        "help": "OPC UA-Endpunkt-URL aus der Hello-Nachricht"
+      },
+      "opcua.securityPolicyUri": {
+        "name": "Sicherheitsrichtlinie",
+        "help": "OPC UA-SecurityPolicyUri aus der OpenSecureChannel-Nachricht"
+      }
+    },
+    "strings": {
+      "opcua.title": "OPC UA"
+    }
+  },
+  "es": {
+    "groups": {
+      "opcua": "OPC UA"
+    },
+    "fields": {
+      "opcua.endpointUrl": {
+        "name": "URL del endpoint",
+        "help": "URL del endpoint OPC UA del mensaje Hello"
+      },
+      "opcua.securityPolicyUri": {
+        "name": "Política de seguridad",
+        "help": "SecurityPolicyUri de OPC UA del mensaje OpenSecureChannel"
+      }
+    },
+    "strings": {
+      "opcua.title": "OPC UA"
+    }
+  },
+  "et": {
+    "groups": {
+      "opcua": "OPC UA"
+    },
+    "fields": {
+      "opcua.endpointUrl": {
+        "name": "Lõpp-punkti URL",
+        "help": "OPC UA lõpp-punkti URL Hello sõnumist"
+      },
+      "opcua.securityPolicyUri": {
+        "name": "Turvapoliitika",
+        "help": "OPC UA SecurityPolicyUri OpenSecureChannel sõnumist"
+      }
+    },
+    "strings": {
+      "opcua.title": "OPC UA"
+    }
+  },
+  "fr": {
+    "groups": {
+      "opcua": "OPC UA"
+    },
+    "fields": {
+      "opcua.endpointUrl": {
+        "name": "URL du point de terminaison",
+        "help": "URL du point de terminaison OPC UA issue du message Hello"
+      },
+      "opcua.securityPolicyUri": {
+        "name": "Politique de sécurité",
+        "help": "SecurityPolicyUri OPC UA issu du message OpenSecureChannel"
+      }
+    },
+    "strings": {
+      "opcua.title": "OPC UA"
+    }
+  },
+  "ja": {
+    "groups": {
+      "opcua": "OPC UA"
+    },
+    "fields": {
+      "opcua.endpointUrl": {
+        "name": "エンドポイント URL",
+        "help": "Hello メッセージからの OPC UA エンドポイント URL"
+      },
+      "opcua.securityPolicyUri": {
+        "name": "セキュリティポリシー",
+        "help": "OpenSecureChannel メッセージからの OPC UA SecurityPolicyUri"
+      }
+    },
+    "strings": {
+      "opcua.title": "OPC UA"
+    }
+  },
+  "ko": {
+    "groups": {
+      "opcua": "OPC UA"
+    },
+    "fields": {
+      "opcua.endpointUrl": {
+        "name": "엔드포인트 URL",
+        "help": "Hello 메시지의 OPC UA 엔드포인트 URL"
+      },
+      "opcua.securityPolicyUri": {
+        "name": "보안 정책",
+        "help": "OpenSecureChannel 메시지의 OPC UA SecurityPolicyUri"
+      }
+    },
+    "strings": {
+      "opcua.title": "OPC UA"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "opcua": "OPC UA"
+    },
+    "fields": {
+      "opcua.endpointUrl": {
+        "name": "URL do endpoint",
+        "help": "URL do endpoint OPC UA da mensagem Hello"
+      },
+      "opcua.securityPolicyUri": {
+        "name": "Política de segurança",
+        "help": "SecurityPolicyUri OPC UA da mensagem OpenSecureChannel"
+      }
+    },
+    "strings": {
+      "opcua.title": "OPC UA"
+    }
+  },
+  "zh": {
+    "groups": {
+      "opcua": "OPC UA"
+    },
+    "fields": {
+      "opcua.endpointUrl": {
+        "name": "端点 URL",
+        "help": "Hello 消息中的 OPC UA 端点 URL"
+      },
+      "opcua.securityPolicyUri": {
+        "name": "安全策略",
+        "help": "OpenSecureChannel 消息中的 OPC UA SecurityPolicyUri"
+      }
+    },
+    "strings": {
+      "opcua.title": "OPC UA"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "opcua": "OPCway UAway"
+    },
+    "fields": {
+      "opcua.endpointUrl": {
+        "name": "Endpointway URLway",
+        "help": "OPCway UAway endpointway URLway omfray ethay Ellohay essagemay"
+      },
+      "opcua.securityPolicyUri": {
+        "name": "Ecuritysay Olicypay",
+        "help": "OPCway UAway EcurityPolicyUrisay omfray ethay OpenSecureChannelway essagemay"
+      }
+    },
+    "strings": {
+      "opcua.title": "OPCway UAway"
+    }
+  }
+}

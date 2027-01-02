@@ -11,6 +11,7 @@ const Db = require('./db.js');
 const util = require('util');
 const ArkimeUtil = require('../common/arkimeUtil');
 const User = require('../common/user');
+const ViewerUtils = require('./viewerUtils');
 const internals = require('./internals');
 
 class Mutex {
@@ -67,13 +68,17 @@ class ShortcutAPIs {
   // clean rejection.
   static #validTypes = new Set(['ip', 'string', 'number']);
 
-  static async #normalizeShortcut (shortcut) {
+  static async #normalizeShortcut (shortcut, old) {
     if (!ArkimeUtil.isString(shortcut.type) || !ShortcutAPIs.#validTypes.has(shortcut.type)) {
-      return { type: shortcut.type, values: [], invalidUsers: [], error: 'Invalid shortcut type' };
+      return { type: shortcut.type, values: [], invalidUsers: [], error: 'Invalid shortcut type', errorI18n: 'api.shortcuts.invalidType' };
     }
 
     // comma/newline separated value -> array of values
     const values = ArkimeUtil.commaOrNewlineStringToArray(shortcut.value);
+    // one that already had more can still be changed when it doesn't grow
+    if (values.length > Math.max(ViewerUtils.MAX_SHORTCUT_VALUES, old?.[shortcut.type]?.length ?? 0)) {
+      return { type: shortcut.type, values: [], invalidUsers: [], error: `A shortcut can have at most ${ViewerUtils.MAX_SHORTCUT_VALUES} values`, errorI18n: 'api.shortcuts.tooManyValues', errorParams: { max: ViewerUtils.MAX_SHORTCUT_VALUES } };
+    }
     shortcut[shortcut.type] = values;
 
     const type = shortcut.type;
@@ -106,6 +111,7 @@ class ShortcutAPIs {
    * @param {string[]} roles - A list of Arkime roles that have access to this shortcut.
    * @param {string[]} editRoles - A list of Arkime roles that have edit access to this shortcut.
    * @param {boolean} locked=false - Whether the shortcut is locked and must be updated using the db.pl script (can't be updated in the web application user interface).
+   * @param {boolean} system=false - Whether it is a system shortcut, the only kind capture uses. Only an admin sets it.
    */
 
   // --------------------------------------------------------------------------
@@ -235,10 +241,11 @@ class ShortcutAPIs {
    * @param {string} description - The optional description of this shortcut.
    * @param {string} users - A comma separated list of users that can view this shortcut.
    * @param {Array} roles - The roles that can view this shortcut.
+   * @param {boolean} system=false - Make it a system shortcut, admin only.
    * @returns {Shortcut} shortcut - The new shortcut object.
    * @returns {boolean} success - Whether the create shortcut operation was successful.
    */
-  static createShortcut (req, res) {
+  static async createShortcut (req, res) {
     // make sure all the necessary data is included in the post body
     if (!ArkimeUtil.isString(req.body.name)) {
       return res.serverError(403, 'Missing shortcut name', 'api.shortcuts.missingName');
@@ -263,7 +270,11 @@ class ShortcutAPIs {
     }
 
     if (req.body.description !== undefined && !ArkimeUtil.isString(req.body.description, 0)) {
-      return res.serverError(403, 'Description must be a string');
+      return res.serverError(403, 'Description must be a string', 'api.shortcuts.descriptionMustBeString');
+    }
+
+    if (req.body.system !== undefined && typeof req.body.system !== 'boolean') {
+      return res.serverError(403, 'System must be true or false', 'api.shortcuts.systemMustBeBoolean');
     }
 
     req.body.name = req.body.name.replace(/[^-a-zA-Z0-9_]/g, '');
@@ -271,6 +282,18 @@ class ShortcutAPIs {
     // return nothing if we can't find the user
     const user = req.settingUser;
     if (!user) { return res.send({}); }
+
+    if (req.body.name === 'internal' && !req.user.hasRole('arkimeAdmin')) {
+      return res.serverError(403, 'Only an admin can name a shortcut internal', 'api.shortcuts.nameReserved');
+    }
+
+    const system = req.body.system === true;
+    if (system && !req.user.hasRole('arkimeAdmin')) {
+      return res.serverError(403, 'Only an admin can set a system shortcut', 'api.shortcuts.systemAdmin');
+    }
+    if (system && !await ShortcutAPIs.#systemSupported()) {
+      return res.serverError(503, 'System shortcuts need database version 91, run db.pl upgrade', 'api.shortcuts.systemNeedsUpgrade');
+    }
 
     const nameCheckParams = { nameCheck: req.body.name, all: true };
 
@@ -296,16 +319,21 @@ class ShortcutAPIs {
           roles: req.body.roles,
           editRoles: req.body.editRoles
         };
+        if (system) { newShortcut.system = true; }
 
-        const { type, values, invalidUsers, error } = await ShortcutAPIs.#normalizeShortcut(newShortcut);
+        const { type, values, invalidUsers, error, errorI18n, errorParams } = await ShortcutAPIs.#normalizeShortcut(newShortcut);
 
         if (error) {
           ShortcutAPIs.#shortcutMutex.unlock();
-          return res.serverError(403, error);
+          return res.serverError(403, error, errorI18n, errorParams);
         }
 
         try {
-          const id = await Db.createShortcut(newShortcut);
+          const id = await ViewerUtils.saveNew(req, `shortcut ${user.userId}`, () => Db.numberOfShortcutsBy(user.userId), () => Db.createShortcut(newShortcut));
+          if (id === undefined) {
+            ShortcutAPIs.#shortcutMutex.unlock();
+            return res.serverError(403, `You can't have more than ${ViewerUtils.MAX_SAVED} shortcuts, delete some first`, 'api.shortcuts.tooMany', { max: ViewerUtils.MAX_SAVED });
+          }
           newShortcut.id = id;
           newShortcut.type = type;
           newShortcut.value = values.join('\n');
@@ -347,6 +375,7 @@ class ShortcutAPIs {
    * @param {string} users - A comma separated list of users that can view this shortcut.
    * @param {Array} roles - The roles that can view this shortcut.
    * @param {Array} editRoles - The roles that can edit this shortcut.
+   * @param {boolean} system - Whether it is a system shortcut, admin only, unchanged when not sent.
    * @returns {Shortcut} shortcut - The updated shortcut object.
    * @returns {boolean} success - Whether the update operation was successful.
    * @returns {string} text - The success/error message to (optionally) display to the user.
@@ -376,7 +405,11 @@ class ShortcutAPIs {
     }
 
     if (req.body.description !== undefined && !ArkimeUtil.isString(req.body.description, 0)) {
-      return res.serverError(403, 'Description must be a string');
+      return res.serverError(403, 'Description must be a string', 'api.shortcuts.descriptionMustBeString');
+    }
+
+    if (req.body.system !== undefined && typeof req.body.system !== 'boolean') {
+      return res.serverError(403, 'System must be true or false', 'api.shortcuts.systemMustBeBoolean');
     }
 
     req.body.name = req.body.name.replace(/[^-a-zA-Z0-9_]/g, '');
@@ -399,6 +432,20 @@ class ShortcutAPIs {
         return res.serverError(403, 'Locked Shortcut. Use db.pl script to update this shortcut.', 'api.shortcuts.locked');
       }
 
+      // one already named internal (from before it was reserved) keeps its name
+      if (req.body.name === 'internal' && fetchedSource.name !== 'internal' && !req.user.hasRole('arkimeAdmin')) {
+        return res.serverError(403, 'Only an admin can name a shortcut internal', 'api.shortcuts.nameReserved');
+      }
+
+      const system = req.body.system ?? !!fetchedSource.system;
+      if (system !== !!fetchedSource.system && !req.user.hasRole('arkimeAdmin')) {
+        return res.serverError(403, 'Only an admin can set a system shortcut', 'api.shortcuts.systemAdmin');
+      }
+      if (system && !await ShortcutAPIs.#systemSupported()) {
+        return res.serverError(503, 'System shortcuts need database version 91, run db.pl upgrade', 'api.shortcuts.systemNeedsUpgrade');
+      }
+      if (system) { sentShortcut.system = true; }
+
       const nameCheckParams = { nameCheck: req.body.name, excludeId: req.params.id, all: true };
 
       ShortcutAPIs.#shortcutMutex.lock().then(async () => {
@@ -413,11 +460,11 @@ class ShortcutAPIs {
             }
           }
 
-          const { values, invalidUsers, error } = await ShortcutAPIs.#normalizeShortcut(sentShortcut);
+          const { values, invalidUsers, error, errorI18n, errorParams } = await ShortcutAPIs.#normalizeShortcut(sentShortcut, fetchedSource);
 
           if (error) {
             ShortcutAPIs.#shortcutMutex.unlock();
-            return res.serverError(403, error);
+            return res.serverError(403, error, errorI18n, errorParams);
           }
 
           // sets the owner if it has changed
@@ -427,8 +474,11 @@ class ShortcutAPIs {
           }
 
           try {
-            await Db.setShortcut(req.params.id, sentShortcut);
+            const saved = await ViewerUtils.saveOwned(req, 'shortcut', sentShortcut.userId, fetchedSource.userId, Db.numberOfShortcutsBy, () => Db.setShortcut(req.params.id, sentShortcut));
             ShortcutAPIs.#shortcutMutex.unlock();
+            if (!saved) {
+              return res.serverError(403, `${sentShortcut.userId} can't have more than ${ViewerUtils.MAX_SAVED} shortcuts`, 'api.shortcuts.ownerTooMany', { user: sentShortcut.userId, max: ViewerUtils.MAX_SAVED });
+            }
             sentShortcut.value = values.join('\n');
             sentShortcut.users = sentShortcut.users.join(',');
 
@@ -467,6 +517,10 @@ class ShortcutAPIs {
    */
   static async deleteShortcut (req, res) {
     try {
+      const shortcut = await Db.getShortcut(req.params.id);
+      if (shortcut.system && !req.user.hasRole('arkimeAdmin')) {
+        return res.serverError(403, 'Only an admin can delete a system shortcut', 'api.shortcuts.systemDelete');
+      }
       await Db.deleteShortcut(req.params.id);
       res.json({
         success: true,
@@ -481,19 +535,87 @@ class ShortcutAPIs {
 
   // --------------------------------------------------------------------------
   /**
+   * Creates the internal shortcut ($internal, used by the dashboards and
+   * capture) unless there is a shortcut by that name: a system shortcut
+   * shared with everyone, owned by no one so only an admin edits it, private
+   * address space until they do. An unowned one from before system shortcuts
+   * is made one. The primary viewer calls it, but clusters sharing a users db
+   * each have one, so after creating it the unowned copies past the lowest id
+   * are deleted: every racer keeps the same one. Searches fall back to
+   * private address space without it, so it isn't an error.
+   * @returns {string|undefined} the id when it was created and kept
+   * @ignore
+   */
+  // An older db's strict shortcuts mapping has no system field
+  static async #systemSupported () {
+    return !(await User.loadedSchemaVersion() < 91);
+  }
+
+  static async createInternalShortcut () {
+    if (internals.multiES || User.isReadOnly()) { return undefined; }
+    const system = await ShortcutAPIs.#systemSupported();
+    const findInternal = async () => {
+      const { data } = await Db.searchShortcuts({ nameCheck: 'internal', all: true, size: 100 });
+      return data.filter(hit => hit.source.name === 'internal');
+    };
+    await ShortcutAPIs.#shortcutMutex.lock();
+    try {
+      const existing = await findInternal();
+      if (existing.length) {
+        const old = system && existing.find(hit => !hit.source.userId && !hit.source.system);
+        if (old) {
+          await Db.setShortcut(old.id, { ...old.source, system: true });
+          console.log('Made the internal shortcut ($internal) a system shortcut');
+        } else if (!existing.some(hit => (hit.source.roles ?? []).includes('arkimeUser'))) {
+          const owner = existing[0].source.userId;
+          console.log(`WARNING - not creating the shared internal shortcut ($internal), ${owner ? `${owner} owns` : 'there is'} a shortcut by that name; searches without it use private address space`);
+        }
+        return undefined;
+      }
+
+      const id = await Db.createShortcut({
+        name: 'internal',
+        description: 'Your networks (private ranges by default): add public ranges you own. Used by the dashboards and capture for internal hosts',
+        ip: [...internals.internalNetworks],
+        roles: ['arkimeUser'],
+        users: [],
+        ...(system && { system: true })
+      });
+
+      // another cluster's primary viewer may have created one at the same time
+      const unowned = (await findInternal()).filter(hit => !hit.source.userId).map(hit => hit.id).sort();
+      for (const dupId of unowned.slice(1)) {
+        try { await Db.deleteShortcut(dupId); } catch (err) { } // the other racer deleted it
+      }
+      if (unowned.length && unowned[0] !== id) { return undefined; }
+
+      console.log('Created the internal shortcut ($internal), set it to your networks on the shortcuts settings page');
+      return id;
+    } catch (err) {
+      console.log('ERROR - creating the internal shortcut', util.inspect(err, false, 50));
+      return undefined;
+    } finally {
+      ShortcutAPIs.#shortcutMutex.unlock();
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  /**
    * GET - /api/syncshortcuts
    *
    * @name /syncshortcuts
    * Updates the shortcuts in the local db if they are out of sync with the
    * remote db (remote db = user's es)
-   * This happens periodically (every minute) but can be triggered with this endpoint
+   * This happens periodically (every minute) but can be triggered with this endpoint, it answers once the copies are updated
    * @ignore
    * @returns {boolean} success - Always true.
    */
-  static syncShortcuts (req, res) {
-    Db.updateLocalShortcuts().catch((err) => {
+  static async syncShortcuts (req, res) {
+    try {
+      await Db.updateLocalShortcuts();
+    } catch (err) {
       console.log(`ERROR - ${req.method} /api/syncshortcuts`, util.inspect(err, false, 50));
-    });
+    }
     return res.json({ success: true });
   }
 }

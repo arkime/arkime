@@ -102,10 +102,10 @@ Please use a [fork](https://guides.github.com/activities/forking/) to submit a [
 
 
 ### Parliament Definition
-`parliament.json` (or whatever you supply as `file=` in the config when starting Parliament) is the file that describes your parliament. You can create this by hand or use the Parliament UI to create, edit, and delete groups and clusters. View the supplied `parliament.example.json` to view an example parliament configuration.
+The parliament (groups, clusters and settings) is stored in the users DB, use the Parliament UI to create, edit, and delete groups and clusters. Pre Arkime 5 `parliament.json` files are no longer upgraded, upgrade with Arkime 6.x first.
 
 ### Issues
-`parliament.issues.json` will be created to store issues pertaining to the clusters in your parliament.
+`parliament.issues.json` (named after the `file=` setting) will be created to store issues pertaining to the clusters in your parliament.
 
 ##### Parliament model:
 ```javascript
@@ -172,11 +172,13 @@ Please use a [fork](https://guides.github.com/activities/forking/) to submit a [
   // cluster description (string)
   description: 'Cluster description',
 
-  // cluster external url for links in the UI (string, *required)
-  url: 'https://somewhere.com',
+  // url users open in their browser to reach this Arkime, used for links in the UI,
+  // use the reverse proxy address if there is one (string, *required)
+  url: 'https://arkime.example.com',
 
-  // cluster local url for fetching health/stats data (string, defaults to url if not supplied)
-  localUrl: 'https://localhost:port',
+  // url Parliament itself uses to get health/stats directly from the viewer, without a
+  // reverse proxy in the middle, users never see it (string, defaults to url if empty)
+  localUrl: 'http://viewer-host:8005',
 
   // which type of cluster this is. types include:
   // noAlerts - no alerts, stats, health, link to cluster

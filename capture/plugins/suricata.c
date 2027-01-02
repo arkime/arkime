@@ -17,6 +17,8 @@
 /******************************************************************************/
 
 extern ArkimeConfig_t        config;
+extern ArkimeProtocol_t      mProtocols[ARKIME_MPROTOCOL_MAX];
+extern int                   mProtocolCnt;
 
 LOCAL GRegex     *slashslashRegex;
 
@@ -25,6 +27,7 @@ struct suricataitem_t {
     SuricataItem_t *items_next;
     uint8_t         sessionId[ARKIME_SESSIONID_LEN];
     time_t          timestamp;
+    time_t          added;       // monotonic time it was read
     char           *flow_id;
     char           *action;
     uint32_t        gid;
@@ -32,13 +35,17 @@ struct suricataitem_t {
     uint32_t        rev;
     char           *signature;
     char           *category;
+    char           *ndpi_proto;
+    char           *ndpi_category;
+    char           *ndpi_breed;
+    GPtrArray      *ndpi_risks;
     uint32_t        severity;
     uint32_t        hash;
     uint16_t        flow_id_len;
     uint16_t        action_len;
     uint16_t        signature_len;
     uint16_t        category_len;
-    SessionTypes    ses;
+    int             mProtocol;
 };
 
 #define SURICATA_HASH_SIZE 7919
@@ -67,8 +74,19 @@ LOCAL int                    categoryField;
 LOCAL int                    gidField;
 LOCAL int                    signatureIdField;
 LOCAL int                    severityField;
+LOCAL int                    ndpiProtocolField;
+LOCAL int                    ndpiCategoryField;
+LOCAL int                    ndpiBreedField;
+LOCAL int                    ndpiRiskField;
 
 LOCAL int                    suricataExpireSeconds;
+LOCAL uint32_t               suricataMaxAlerts;
+LOCAL gboolean               suricataDetections;
+LOCAL GHashTable            *detectionRules;    // "gid:sid" -> detection rule + 1
+LOCAL ARKIME_LOCK_DEFINE(detectionRules);
+
+extern int                   mProtocolIcmp;
+extern int                   mProtocolIcmpv6;
 
 SuricataHead_t alerts;
 
@@ -83,25 +101,50 @@ LOCAL void suricata_alerts_init()
 /******************************************************************************/
 LOCAL int suricata_alerts_add(SuricataItem_t *item)
 {
-    const SuricataItem_t *check;
+    SuricataItem_t *check, *parent = NULL;
 
     item->hash = arkime_session_hash(item->sessionId);
     int h = item->hash % alerts.num;
+
+    struct timespec currentTime;
+    clock_gettime(CLOCK_MONOTONIC_COARSE, &currentTime);
+    item->added = currentTime.tv_sec;
+
     ARKIME_LOCK(alerts.lock);
 
-    // Dup is same hash, signature_id, timestamp, ses, and sessionId
-    for (check = alerts.items[h]; check; check = check->items_next) {
+    // Dup is same hash, signature_id, timestamp, mProtocol, and sessionId
+    for (check = alerts.items[h]; check; parent = check, check = check->items_next) {
         if (check->hash == item->hash &&
             check->timestamp == item->timestamp &&
-            check->ses == item->ses &&
+            check->mProtocol == item->mProtocol &&
             check->signature_id == item->signature_id &&
             memcmp(check->sessionId, item->sessionId, item->sessionId[0]) == 0) {
 
-            // Dup
+            // Dup, nothing new unless nDPI knows more about the flow by now
+            if (!item->ndpi_proto && !item->ndpi_category && !item->ndpi_breed && !item->ndpi_risks) {
+                ARKIME_UNLOCK(alerts.lock);
+                return 0;
+            }
+
+            // The save callback reads items without the lock, so swap the item instead of changing it
+            item->items_next = check->items_next;
+            if (parent) {
+                parent->items_next = item;
+            } else {
+                alerts.items[h] = item;
+            }
+            arkime_free_later(check, (GDestroyNotify)suricata_item_free);
             ARKIME_UNLOCK(alerts.lock);
-            return 0;
+            return 1;
         }
     }
+
+    if (alerts.cnt >= suricataMaxAlerts) {
+        ARKIME_UNLOCK(alerts.lock);
+        LOG_RATE(60, "WARNING - Dropping suricata alerts, already have suricataMaxAlerts (%u) from the last suricataExpireMinutes", suricataMaxAlerts);
+        return 0;
+    }
+
     item->items_next = alerts.items[h];
     alerts.items[h] = item;
     alerts.cnt++;
@@ -109,47 +152,110 @@ LOCAL int suricata_alerts_add(SuricataItem_t *item)
     return 1;
 }
 /******************************************************************************/
-LOCAL void suricata_alerts_del(SuricataItem_t *item)
+// Called every second, each call checks some of the buckets so all are checked every minute
+LOCAL void suricata_alerts_expire()
 {
-    SuricataItem_t *check, *parent = NULL;
+    static int h = 0;
 
-    int h = item->hash % alerts.num;
+    // A session can wait this long to be saved, and needs its alerts then
+    int saveTimeout = 0;
+    for (int m = ARKIME_MPROTOCOL_MIN; m < mProtocolCnt; m++)
+        saveTimeout = MAX(saveTimeout, mProtocols[m].saveTimeout);
+
+    struct timespec currentTime;
+    clock_gettime(CLOCK_MONOTONIC_COARSE, &currentTime);
+    const time_t oldest = currentTime.tv_sec - suricataExpireSeconds - saveTimeout - 60;
+
+    // The save callback reads items without the lock, so free them later. All of them are
+    // one entry since there is only room for so many.
+    GPtrArray *expired = NULL;
 
     ARKIME_LOCK(alerts.lock);
-
-    for (check = alerts.items[h]; check; parent = check, check = check->items_next) {
-        if (check != item) {
-            continue;
+    for (int i = 0; i < alerts.num / 60 + 1; i++) {
+        SuricataItem_t **prev = &alerts.items[h];
+        while (*prev) {
+            SuricataItem_t *item = *prev;
+            if (item->added >= oldest) {
+                prev = &item->items_next;
+                continue;
+            }
+            *prev = item->items_next;
+            if (!expired)
+                expired = g_ptr_array_new_with_free_func((GDestroyNotify)suricata_item_free);
+            g_ptr_array_add(expired, item);
+            alerts.cnt--;
         }
-        if (parent) {
-            parent->items_next = check->items_next;
-        } else {
-            alerts.items[h] = check->items_next;
-        }
-
-        arkime_free_later(check, (GDestroyNotify)suricata_item_free);
-        alerts.cnt--;
-        break;
+        h = (h + 1) % alerts.num;
     }
     ARKIME_UNLOCK(alerts.lock);
+
+    arkime_free_later(expired, (GDestroyNotify)g_ptr_array_unref);
 }
 /******************************************************************************/
 /*
  * Called by arkime when a session is about to be saved
  */
+// Each signature is its own detection rule, so the detections dedup and group by signature
+LOCAL int suricata_detection_rule(const SuricataItem_t *item)
+{
+    char key[24];
+    snprintf(key, sizeof(key), "%u:%u", item->gid, item->signature_id);
+    ARKIME_LOCK(detectionRules);
+    // rule + 1, or -1 for a signature that couldn't be defined so it isn't tried on every alert
+    const int cached = GPOINTER_TO_INT(g_hash_table_lookup(detectionRules, key));
+    if (cached) {
+        ARKIME_UNLOCK(detectionRules);
+        return cached > 0 ? cached - 1 : -1;
+    }
+
+    char id[50];
+    char spec[1500];
+    static const char *severities[] = {"info", "high", "medium", "low"};
+    if (arkime_detection_rule_count() >= ARKIME_DETECTION_MAX_RULES - 100) {
+        LOG_RATE(300, "WARNING - Too many suricata signatures for their own detection rules, the rest share suricata.alert");
+        snprintf(id, sizeof(id), "suricata.alert");
+        snprintf(spec, sizeof(spec), "name:Suricata alert;ruleset:suricata;severity:medium");
+    } else {
+        snprintf(id, sizeof(id), "suricata.%u.%u", item->gid, item->signature_id);
+        // The spec separates options with ;
+        char *name = g_strndup(item->signature ? item->signature : id, MIN(item->signature_len ? item->signature_len : strlen(id), 500));
+        g_strdelimit(name, ";", ',');
+        char *category = g_strndup(item->category ? item->category : "", MIN(item->category_len, 200));
+        g_strdelimit(category, ";", ',');
+        snprintf(spec, sizeof(spec), "name:%s;category:%s;ruleset:suricata;severity:%s;sid:%u;rev:%u",
+                 name, category, severities[item->severity <= 3 ? item->severity : 0], item->signature_id, MAX(item->rev, 1));
+        g_free(name);
+        g_free(category);
+    }
+    const int rule = arkime_detection_define(id, spec);
+    g_hash_table_insert(detectionRules, g_strdup(key), GINT_TO_POINTER(rule >= 0 ? rule + 1 : -1));
+    ARKIME_UNLOCK(detectionRules);
+    return rule;
+}
+/******************************************************************************/
+LOCAL void suricata_detection(ArkimeSession_t *session, const SuricataItem_t *item)
+{
+    ArkimeDetectionEvidence_t ev;
+    arkime_detection_evidence_init(&ev);
+    arkime_detection_evidence_int(&ev, "gid", item->gid);
+    arkime_detection_evidence_int(&ev, "signature_id", item->signature_id);
+    arkime_detection_evidence_int(&ev, "rev", item->rev);
+    if (item->action)
+        arkime_detection_evidence_str(&ev, "action", item->action, item->action_len);
+    if (item->flow_id)
+        arkime_detection_evidence_str(&ev, "flow_id", item->flow_id, item->flow_id_len);
+    arkime_detection_add(session, suricata_detection_rule(item), item->signature, item->signature_len, &ev, NULL, 0);
+}
+/******************************************************************************/
 LOCAL void suricata_plugin_save(ArkimeSession_t *session, int UNUSED(final))
 {
     SuricataItem_t *item;
     int h = session->ses_hash % alerts.num;
 
+    // suricata_alerts_expire removes old items, the packet times here can't be trusted to
     for (item = alerts.items[h]; item; item = item->items_next) {
-        if (item->timestamp < session->firstPacket.tv_sec - suricataExpireSeconds) {
-            suricata_alerts_del(item);
-            continue;
-        }
-
         if (item->hash != session->ses_hash ||
-            item->ses != session->ses ||
+            item->mProtocol != session->mProtocol ||
             session->firstPacket.tv_sec - 30 > item->timestamp ||
             session->lastPacket.tv_sec + 30 < item->timestamp ||
             memcmp(session->sessionId, item->sessionId, item->sessionId[0]) != 0) {
@@ -169,6 +275,20 @@ LOCAL void suricata_plugin_save(ArkimeSession_t *session, int UNUSED(final))
         arkime_field_int_add(gidField, session, item->gid);
         arkime_field_int_add(signatureIdField, session, item->signature_id);
         arkime_field_int_add(severityField, session, item->severity);
+        if (item->ndpi_proto)
+            arkime_field_string_add(ndpiProtocolField, session, item->ndpi_proto, -1, TRUE);
+        if (item->ndpi_category)
+            arkime_field_string_add(ndpiCategoryField, session, item->ndpi_category, -1, TRUE);
+        if (item->ndpi_breed)
+            arkime_field_string_add(ndpiBreedField, session, item->ndpi_breed, -1, TRUE);
+        if (item->ndpi_risks) {
+            for (guint r = 0; r < item->ndpi_risks->len; r++) {
+                arkime_field_string_add(ndpiRiskField, session, g_ptr_array_index(item->ndpi_risks, r), -1, TRUE);
+            }
+        }
+
+        if (suricataDetections)
+            suricata_detection(session, item);
     }
 }
 
@@ -190,6 +310,14 @@ LOCAL void suricata_item_free(SuricataItem_t *item)
         g_free(item->category);
     if (item->flow_id)
         g_free(item->flow_id);
+    if (item->ndpi_proto)
+        g_free(item->ndpi_proto);
+    if (item->ndpi_category)
+        g_free(item->ndpi_category);
+    if (item->ndpi_breed)
+        g_free(item->ndpi_breed);
+    if (item->ndpi_risks)
+        g_ptr_array_free(item->ndpi_risks, TRUE);
     ARKIME_TYPE_FREE(SuricataItem_t, item);
 }
 /******************************************************************************/
@@ -257,6 +385,76 @@ LOCAL void suricata_process_alert(char *data, int len, SuricataItem_t *item)
 
     if (config.debug && !item->signature) {
         LOG("Missing signature >%.*s<", len, data);
+    }
+}
+/******************************************************************************/
+/* flow_risk is an object keyed by nDPI risk id, each value an object with a "risk" name:
+ *   "flow_risk": {"35": {"risk": "Susp Entropy", "severity": "Low", ...}}
+ */
+LOCAL void suricata_process_ndpi_risk(char *data, int len, SuricataItem_t *item)
+{
+    uint32_t out[4 * 100];
+    int rc;
+    if ((rc = js0n((uint8_t *)data, len, out, sizeof(out))) != 0) {
+        LOG("ERROR: Parse error %d >%.*s<\n", rc, len, data);
+        fflush(stdout);
+        return;
+    }
+
+    int i;
+    for (i = 0; out[i] && out[i + 2]; i += 4) {
+        char *rdata = data + out[i + 2];
+        int   rlen = out[i + 3];
+
+        if (rlen < 2 || rdata[0] != '{')
+            continue;
+
+        uint32_t rout[4 * 100];
+        if (js0n((uint8_t *)rdata, rlen, rout, sizeof(rout)) != 0)
+            continue;
+
+        int j;
+        for (j = 0; rout[j] && rout[j + 2]; j += 4) {
+            if (rout[j + 1] == 4 && memcmp("risk", rdata + rout[j], 4) == 0) {
+                if (!item->ndpi_risks)
+                    item->ndpi_risks = g_ptr_array_new_with_free_func(g_free);
+                /* nDPI writes "/" as "\/", for example "ALPN\/SNI Mismatch" */
+                char *risk = g_regex_replace_literal(slashslashRegex, rdata + rout[j + 2], rout[j + 3], 0, "/", 0, NULL);
+                if (risk)
+                    g_ptr_array_add(item->ndpi_risks, risk);
+            }
+        }
+    }
+}
+/******************************************************************************/
+/* The ndpi object that the Suricata nDPI plugin adds to eve records with a flow */
+LOCAL void suricata_process_ndpi(char *data, int len, SuricataItem_t *item)
+{
+    uint32_t out[4 * 100];
+    int rc;
+    if ((rc = js0n((uint8_t *)data, len, out, sizeof(out))) != 0) {
+        LOG("ERROR: Parse error %d >%.*s<\n", rc, len, data);
+        fflush(stdout);
+        return;
+    }
+
+    int i;
+    for (i = 0; out[i] && out[i + 2]; i += 4) {
+        if (config.debug > 2)
+            LOG("  NDPI KEY %.*s DATA %.*s", out[i + 1], data + out[i], out[i + 3], data + out[i + 2]);
+
+        if (MATCH(data, "proto")) {
+            if (!item->ndpi_proto)
+                item->ndpi_proto = g_regex_replace_literal(slashslashRegex, data + out[i + 2], out[i + 3], 0, "/", 0, NULL);
+        } else if (MATCH(data, "category")) {
+            if (!item->ndpi_category)
+                item->ndpi_category = g_regex_replace_literal(slashslashRegex, data + out[i + 2], out[i + 3], 0, "/", 0, NULL);
+        } else if (MATCH(data, "breed")) {
+            if (!item->ndpi_breed)
+                item->ndpi_breed = g_regex_replace_literal(slashslashRegex, data + out[i + 2], out[i + 3], 0, "/", 0, NULL);
+        } else if (MATCH(data, "flow_risk")) {
+            suricata_process_ndpi_risk(data + out[i + 2], out[i + 3], item);
+        }
     }
 }
 /******************************************************************************/
@@ -360,17 +558,19 @@ LOCAL void suricata_process()
             // Match on protocol by name or by
             // IANA number: https://www.iana.org/assignments/protocol-numbers/protocol-numbers.xhtml
             if (strncmp("TCP", line + out[i + 2], 3) == 0 || strncmp("006", line + out[i + 2], 3) == 0)
-                item->ses = SESSION_TCP;
+                item->mProtocol = mProtocolTcp;
             else if (strncmp("UDP", line + out[i + 2], 3) == 0 || strncmp("017", line + out[i + 2], 3) == 0)
-                item->ses = SESSION_UDP;
+                item->mProtocol = mProtocolUdp;
             else if (strncmp("ICMP", line + out[i + 2], 4) == 0 || strncmp("001", line + out[i + 2], 3) == 0)
-                item->ses = SESSION_ICMP;
+                item->mProtocol = mProtocolIcmp;
             else {
                 suricata_item_free(item);
                 return;
             }
         } else if (MATCH(line, "alert")) {
             suricata_process_alert(line + out[i + 2], out[i + 3], item);
+        } else if (MATCH(line, "ndpi")) {
+            suricata_process_ndpi(line + out[i + 2], out[i + 3], item);
         } else if (MATCH(line, "vlan")) {
             if (*(line + out[i + 2]) == '[') {
                 vlan = arkime_atoin(line + out[i + 2] + 1, out[i + 3] - 1);
@@ -393,6 +593,8 @@ LOCAL void suricata_process()
         arkime_session_id(item->sessionId, ARKIME_V6_TO_V4(srcIp), htons(srcPort), ARKIME_V6_TO_V4(dstIp), htons(dstPort), vlan, 0);
     } else {
         arkime_session_id6(item->sessionId, srcIp.s6_addr, htons(srcPort), dstIp.s6_addr, htons(dstPort), vlan, 0);
+        if (item->mProtocol == mProtocolIcmp)
+            item->mProtocol = mProtocolIcmpv6;
     }
 #pragma GCC diagnostic pop
 
@@ -460,6 +662,8 @@ LOCAL gboolean suricata_timer(gpointer UNUSED(user_data))
     static int printedError;
     struct stat sb;
 
+    suricata_alerts_expire();
+
     int rc = stat(suricataAlertFile, &sb);
 
     if (rc < 0) {
@@ -510,6 +714,9 @@ void arkime_plugin_init()
 
     suricataAlertFile     = arkime_config_str(NULL, "suricataAlertFile", NULL);
     suricataExpireSeconds = arkime_config_int(NULL, "suricataExpireMinutes", 60, 10, 0xffffff) * 60;
+    suricataMaxAlerts     = arkime_config_int(NULL, "suricataMaxAlerts", 1000000, 1000, 0x7fffffff);
+    suricataDetections    = arkime_config_boolean(NULL, "suricataDetections", TRUE);
+    detectionRules        = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
 
     suricata_alerts_init();
 
@@ -569,6 +776,30 @@ void arkime_plugin_init()
                                         "suricata.severity", "Severity", "suricata.severity",
                                         "Suricata Severity",
                                         ARKIME_FIELD_TYPE_INT_GHASH,  ARKIME_FIELD_FLAG_CNT,
+                                        (char *)NULL);
+
+    ndpiProtocolField = arkime_field_define("suricata", "termfield",
+                                            "suricata.ndpi.protocol", "nDPI Protocol", "suricata.ndpiProtocol",
+                                            "Suricata nDPI Protocol",
+                                            ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                            (char *)NULL);
+
+    ndpiCategoryField = arkime_field_define("suricata", "termfield",
+                                            "suricata.ndpi.category", "nDPI Category", "suricata.ndpiCategory",
+                                            "Suricata nDPI Category",
+                                            ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                            (char *)NULL);
+
+    ndpiBreedField = arkime_field_define("suricata", "termfield",
+                                         "suricata.ndpi.breed", "nDPI Breed", "suricata.ndpiBreed",
+                                         "Suricata nDPI Breed",
+                                         ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
+                                         (char *)NULL);
+
+    ndpiRiskField = arkime_field_define("suricata", "termfield",
+                                        "suricata.ndpi.risk", "nDPI Risk", "suricata.ndpiRisk",
+                                        "Suricata nDPI Flow Risk",
+                                        ARKIME_FIELD_TYPE_STR_HASH,  ARKIME_FIELD_FLAG_CNT,
                                         (char *)NULL);
 
     slashslashRegex = g_regex_new("\\\\/", 0, 0, 0);

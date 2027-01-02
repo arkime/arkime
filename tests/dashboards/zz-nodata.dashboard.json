@@ -1,0 +1,14 @@
+{
+  "name": "Test no data",
+  "description": "A dashboard whose filter no session matches, so it is listed with noData (api-dashboards.t)",
+  "data": {
+    "version": 1,
+    "folder": "Test",
+    "colorScheme": "rainbow",
+    "expression": "protocols == zz-no-such-protocol",
+    "widgets": [
+      { "id": "w0", "viewMode": "navigation", "width": 4, "height": 1 },
+      { "id": "w1", "field": "ip.src", "viewMode": "bar", "width": 4, "height": 3, "length": 10 }
+    ]
+  }
+}

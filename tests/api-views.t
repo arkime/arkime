@@ -1,4 +1,4 @@
-use Test::More tests => 93;
+use Test::More tests => 102;
 use ArkimeTest;
 use JSON;
 use Test::Differences;
@@ -290,6 +290,7 @@ is($info->{text}, "Users field must be a string", "update array users error mess
 $info = viewerPutToken("/api/view/${colViewId}?arkimeRegressionUser=sac-test1", '{"name":"good_col_view","expression":"ip.src==1.2.3.4","user":123}', $token);
 ok(!$info->{success}, "update view with number user (owner) fails");
 is($info->{text}, "User field must be a string", "update number user error message");
+is($info->{i18n}, "api.views.userMustBeString", "update number user error key");
 
 # update view with object user (owner) should fail
 $info = viewerPutToken("/api/view/${colViewId}?arkimeRegressionUser=sac-test1", '{"name":"good_col_view","expression":"ip.src==1.2.3.4","user":{"bad":"obj"}}', $token);
@@ -309,6 +310,34 @@ $info = viewerGet("/api/views?arkimeRegressionUser=sac-test1");
 eq_or_diff($info->{recordsTotal}, 0, "returns 0 recordsTotal");
 eq_or_diff($info->{recordsFiltered}, 0, "returns 0 recordsFiltered");
 eq_or_diff($info->{data}, from_json("[]"), "empty views");
+
+# a view has a max size, and a user a max number of them
+my $big = "x" x 300000;
+$info = viewerPostToken("/api/view?arkimeRegressionUser=sac-test1", qq({"name":"big","expression":"$big"}), $token);
+is($info->{i18n}, "api.views.tooLarge", "view too large");
+for (my $i = 0; $i < 99; $i++) {
+    viewerPostToken("/api/view?arkimeRegressionUser=sac-test1", qq({"name":"many$i","expression":"ip == 1.2.3.4"}), $token);
+}
+$info = viewerPostToken("/api/view?arkimeRegressionUser=sac-test1", '{"name":"last","expression":"ip == 1.2.3.4"}', $token);
+ok($info->{success}, "can have 100 views");
+my $lastId = $info->{view}->{id};
+$info = viewerPostToken("/api/view?arkimeRegressionUser=sac-test1", '{"name":"over","expression":"ip == 1.2.3.4"}', $token);
+is($info->{i18n}, "api.views.tooMany", "can't have more");
+$info = viewerPutToken("/api/view/$lastId?arkimeRegressionUser=sac-test1", '{"name":"last2","expression":"ip == 1.2.3.5"}', $token);
+ok($info->{success}, "can still change one");
+$info = viewerPutToken("/api/view/$lastId?arkimeRegressionUser=sac-test1", qq({"name":"last2","expression":"$big"}), $token);
+is($info->{i18n}, "api.views.tooLarge", "can't make one too large");
+
+# nor can they be given more
+$info = viewerPostToken("/api/view?arkimeRegressionUser=sac-test2", '{"name":"give","expression":"ip == 1.2.3.4"}', $token2);
+my $giveId = $info->{view}->{id};
+$info = viewerPutToken("/api/view/$giveId?arkimeRegressionUser=sac-test2", '{"name":"give","expression":"ip == 1.2.3.4","user":"sac-test1"}', $token2);
+is($info->{i18n}, "api.views.ownerTooMany", "can't give a view to a user with 100");
+viewerDeleteToken("/api/view/$lastId?arkimeRegressionUser=sac-test1", $token);
+$info = viewerPutToken("/api/view/$giveId?arkimeRegressionUser=sac-test2", '{"name":"give","expression":"ip == 1.2.3.4","user":"sac-test1"}', $token2);
+ok($info->{success}, "can once they have room");
+is($info->{view}->{user}, "sac-test1", "they own it");
+viewerGet("/regressionTests/deleteAllViews");
 
 # cleanup users
 viewerDeleteToken2("/api/user/sac-test1", $adminToken);

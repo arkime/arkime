@@ -1,0 +1,645 @@
+{
+  "en": {
+    "groups": {
+      "ntp": "NTP"
+    },
+    "fields": {
+      "ntp.extensions": {
+        "name": "Extension Fields"
+      },
+      "ntp.mode": {
+        "name": "Mode"
+      },
+      "ntp.orgTime": {
+        "name": "Origin Time"
+      },
+      "ntp.poll": {
+        "name": "Poll"
+      },
+      "ntp.precision": {
+        "name": "Precision"
+      },
+      "ntp.recTime": {
+        "name": "Receive Time"
+      },
+      "ntp.ref-id": {
+        "name": "Reference ID"
+      },
+      "ntp.refTime": {
+        "name": "Reference Time"
+      },
+      "ntp.rootDelay": {
+        "name": "Root Delay"
+      },
+      "ntp.rootDispersion": {
+        "name": "Root Dispersion"
+      },
+      "ntp.stratum": {
+        "name": "Stratum"
+      },
+      "ntp.stratumNum": {
+        "name": "Stratum Number"
+      },
+      "ntp.version": {
+        "name": "Version"
+      },
+      "ntp.xmtTime": {
+        "name": "Transmit Time"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "ntp": "NTP"
+    },
+    "fields": {
+      "ntp.extensions": {
+        "name": "Erweiterungsfelder",
+        "help": "Anzahl der NTP-Erweiterungsfelder in einem Paket"
+      },
+      "ntp.mode": {
+        "name": "Modus",
+        "help": "NTP-Modus"
+      },
+      "ntp.orgTime": {
+        "name": "Ursprungszeit",
+        "help": "NTP-Ursprungszeitstempel als Unix-Sekunden.Mikrosekunden"
+      },
+      "ntp.poll": {
+        "name": "Poll",
+        "help": "NTP-Poll-Intervall in Sekunden"
+      },
+      "ntp.precision": {
+        "name": "Präzision",
+        "help": "NTP-Uhrpräzision in Nanosekunden"
+      },
+      "ntp.recTime": {
+        "name": "Empfangszeit",
+        "help": "NTP-Empfangszeitstempel als Unix-Sekunden.Mikrosekunden"
+      },
+      "ntp.ref-id": {
+        "name": "Referenz-ID",
+        "help": "NTP-Referenzkennung"
+      },
+      "ntp.refTime": {
+        "name": "Referenzzeit",
+        "help": "NTP-Referenzzeitstempel als Unix-Sekunden.Mikrosekunden"
+      },
+      "ntp.rootDelay": {
+        "name": "Root-Verzögerung",
+        "help": "NTP-Root-Verzögerung in Mikrosekunden"
+      },
+      "ntp.rootDispersion": {
+        "name": "Root-Dispersion",
+        "help": "NTP-Root-Dispersion in Mikrosekunden"
+      },
+      "ntp.stratum": {
+        "name": "Stratum",
+        "help": "NTP-Stratum"
+      },
+      "ntp.stratumNum": {
+        "name": "Stratum-Nummer",
+        "help": "NTP-Stratum als Zahl"
+      },
+      "ntp.version": {
+        "name": "Version",
+        "help": "NTP-Version"
+      },
+      "ntp.xmtTime": {
+        "name": "Sendezeit",
+        "help": "NTP-Sendezeitstempel als Unix-Sekunden.Mikrosekunden"
+      }
+    },
+    "strings": {
+      "ntp.title": "NTP"
+    }
+  },
+  "es": {
+    "groups": {
+      "ntp": "NTP"
+    },
+    "fields": {
+      "ntp.extensions": {
+        "name": "Campos de extensión",
+        "help": "Número de campos de extensión NTP en un paquete"
+      },
+      "ntp.mode": {
+        "name": "Modo",
+        "help": "Modo NTP"
+      },
+      "ntp.orgTime": {
+        "name": "Hora de origen",
+        "help": "Marca de tiempo de origen NTP en segundos.microsegundos unix"
+      },
+      "ntp.poll": {
+        "name": "Sondeo",
+        "help": "Intervalo de sondeo NTP en segundos"
+      },
+      "ntp.precision": {
+        "name": "Precisión",
+        "help": "Precisión del reloj NTP en nanosegundos"
+      },
+      "ntp.recTime": {
+        "name": "Hora de recepción",
+        "help": "Marca de tiempo de recepción NTP en segundos.microsegundos unix"
+      },
+      "ntp.ref-id": {
+        "name": "ID de referencia",
+        "help": "Identificador de referencia NTP"
+      },
+      "ntp.refTime": {
+        "name": "Hora de referencia",
+        "help": "Marca de tiempo de referencia NTP en segundos.microsegundos unix"
+      },
+      "ntp.rootDelay": {
+        "name": "Retardo raíz",
+        "help": "Retardo raíz NTP en microsegundos"
+      },
+      "ntp.rootDispersion": {
+        "name": "Dispersión raíz",
+        "help": "Dispersión raíz NTP en microsegundos"
+      },
+      "ntp.stratum": {
+        "name": "Estrato",
+        "help": "Estrato NTP"
+      },
+      "ntp.stratumNum": {
+        "name": "Número de estrato",
+        "help": "Estrato NTP como número"
+      },
+      "ntp.version": {
+        "name": "Versión",
+        "help": "Versión de NTP"
+      },
+      "ntp.xmtTime": {
+        "name": "Hora de transmisión",
+        "help": "Marca de tiempo de transmisión NTP en segundos.microsegundos unix"
+      }
+    },
+    "strings": {
+      "ntp.title": "NTP"
+    }
+  },
+  "et": {
+    "groups": {
+      "ntp": "NTP"
+    },
+    "fields": {
+      "ntp.extensions": {
+        "name": "Laiendusväljad",
+        "help": "NTP laiendusväljade arv paketis"
+      },
+      "ntp.mode": {
+        "name": "Režiim",
+        "help": "NTP režiim"
+      },
+      "ntp.orgTime": {
+        "name": "Lähteaeg",
+        "help": "NTP lähte ajatempel kujul unix sekundid.mikrosekundid"
+      },
+      "ntp.poll": {
+        "name": "Küsitlus",
+        "help": "NTP küsitlusintervall sekundites"
+      },
+      "ntp.precision": {
+        "name": "Täpsus",
+        "help": "NTP kella täpsus nanosekundites"
+      },
+      "ntp.recTime": {
+        "name": "Vastuvõtuaeg",
+        "help": "NTP vastuvõtu ajatempel kujul unix sekundid.mikrosekundid"
+      },
+      "ntp.ref-id": {
+        "name": "Viite ID",
+        "help": "NTP viite identifikaator"
+      },
+      "ntp.refTime": {
+        "name": "Viiteaeg",
+        "help": "NTP viite ajatempel kujul unix sekundid.mikrosekundid"
+      },
+      "ntp.rootDelay": {
+        "name": "Juurviivitus",
+        "help": "NTP juurviivitus mikrosekundites"
+      },
+      "ntp.rootDispersion": {
+        "name": "Juurhajuvus",
+        "help": "NTP juurhajuvus mikrosekundites"
+      },
+      "ntp.stratum": {
+        "name": "Stratum",
+        "help": "NTP stratum"
+      },
+      "ntp.stratumNum": {
+        "name": "Stratumi number",
+        "help": "NTP stratum numbrina"
+      },
+      "ntp.version": {
+        "name": "Versioon",
+        "help": "NTP versioon"
+      },
+      "ntp.xmtTime": {
+        "name": "Saatmisaeg",
+        "help": "NTP saatmise ajatempel kujul unix sekundid.mikrosekundid"
+      }
+    },
+    "strings": {
+      "ntp.title": "NTP"
+    }
+  },
+  "fr": {
+    "groups": {
+      "ntp": "NTP"
+    },
+    "fields": {
+      "ntp.extensions": {
+        "name": "Champs d'extension",
+        "help": "Nombre de champs d'extension NTP dans un paquet"
+      },
+      "ntp.mode": {
+        "name": "Mode",
+        "help": "Mode NTP"
+      },
+      "ntp.orgTime": {
+        "name": "Heure d'origine",
+        "help": "Horodatage d'origine NTP en secondes.microsecondes unix"
+      },
+      "ntp.poll": {
+        "name": "Interrogation",
+        "help": "Intervalle d'interrogation NTP en secondes"
+      },
+      "ntp.precision": {
+        "name": "Précision",
+        "help": "Précision de l'horloge NTP en nanosecondes"
+      },
+      "ntp.recTime": {
+        "name": "Heure de réception",
+        "help": "Horodatage de réception NTP en secondes.microsecondes unix"
+      },
+      "ntp.ref-id": {
+        "name": "ID de référence",
+        "help": "Identifiant de référence NTP"
+      },
+      "ntp.refTime": {
+        "name": "Heure de référence",
+        "help": "Horodatage de référence NTP en secondes.microsecondes unix"
+      },
+      "ntp.rootDelay": {
+        "name": "Délai racine",
+        "help": "Délai racine NTP en microsecondes"
+      },
+      "ntp.rootDispersion": {
+        "name": "Dispersion racine",
+        "help": "Dispersion racine NTP en microsecondes"
+      },
+      "ntp.stratum": {
+        "name": "Strate",
+        "help": "Strate NTP"
+      },
+      "ntp.stratumNum": {
+        "name": "Numéro de strate",
+        "help": "Strate NTP sous forme de nombre"
+      },
+      "ntp.version": {
+        "name": "Version",
+        "help": "Version NTP"
+      },
+      "ntp.xmtTime": {
+        "name": "Heure de transmission",
+        "help": "Horodatage de transmission NTP en secondes.microsecondes unix"
+      }
+    },
+    "strings": {
+      "ntp.title": "NTP"
+    }
+  },
+  "ja": {
+    "groups": {
+      "ntp": "NTP"
+    },
+    "fields": {
+      "ntp.extensions": {
+        "name": "拡張フィールド",
+        "help": "パケット内の NTP 拡張フィールドの数"
+      },
+      "ntp.mode": {
+        "name": "モード",
+        "help": "NTP モード"
+      },
+      "ntp.orgTime": {
+        "name": "発信時刻",
+        "help": "NTP 発信タイムスタンプ（unix 秒.マイクロ秒）"
+      },
+      "ntp.poll": {
+        "name": "ポーリング",
+        "help": "NTP ポーリング間隔（秒）"
+      },
+      "ntp.precision": {
+        "name": "精度",
+        "help": "NTP クロック精度（ナノ秒）"
+      },
+      "ntp.recTime": {
+        "name": "受信時刻",
+        "help": "NTP 受信タイムスタンプ（unix 秒.マイクロ秒）"
+      },
+      "ntp.ref-id": {
+        "name": "参照 ID",
+        "help": "NTP 参照識別子"
+      },
+      "ntp.refTime": {
+        "name": "参照時刻",
+        "help": "NTP 参照タイムスタンプ（unix 秒.マイクロ秒）"
+      },
+      "ntp.rootDelay": {
+        "name": "ルート遅延",
+        "help": "NTP ルート遅延（マイクロ秒）"
+      },
+      "ntp.rootDispersion": {
+        "name": "ルート分散",
+        "help": "NTP ルート分散（マイクロ秒）"
+      },
+      "ntp.stratum": {
+        "name": "ストラタム",
+        "help": "NTP ストラタム"
+      },
+      "ntp.stratumNum": {
+        "name": "ストラタム番号",
+        "help": "数値としての NTP ストラタム"
+      },
+      "ntp.version": {
+        "name": "バージョン",
+        "help": "NTP バージョン"
+      },
+      "ntp.xmtTime": {
+        "name": "送信時刻",
+        "help": "NTP 送信タイムスタンプ（unix 秒.マイクロ秒）"
+      }
+    },
+    "strings": {
+      "ntp.title": "NTP"
+    }
+  },
+  "ko": {
+    "groups": {
+      "ntp": "NTP"
+    },
+    "fields": {
+      "ntp.extensions": {
+        "name": "확장 필드",
+        "help": "패킷 내 NTP 확장 필드 수"
+      },
+      "ntp.mode": {
+        "name": "모드",
+        "help": "NTP 모드"
+      },
+      "ntp.orgTime": {
+        "name": "원본 시간",
+        "help": "유닉스 초.마이크로초 형식의 NTP 원본 타임스탬프"
+      },
+      "ntp.poll": {
+        "name": "폴링",
+        "help": "NTP 폴링 간격(초)"
+      },
+      "ntp.precision": {
+        "name": "정밀도",
+        "help": "NTP 클록 정밀도(나노초)"
+      },
+      "ntp.recTime": {
+        "name": "수신 시간",
+        "help": "유닉스 초.마이크로초 형식의 NTP 수신 타임스탬프"
+      },
+      "ntp.ref-id": {
+        "name": "참조 ID",
+        "help": "NTP 참조 식별자"
+      },
+      "ntp.refTime": {
+        "name": "참조 시간",
+        "help": "유닉스 초.마이크로초 형식의 NTP 참조 타임스탬프"
+      },
+      "ntp.rootDelay": {
+        "name": "루트 지연",
+        "help": "NTP 루트 지연(마이크로초)"
+      },
+      "ntp.rootDispersion": {
+        "name": "루트 분산",
+        "help": "NTP 루트 분산(마이크로초)"
+      },
+      "ntp.stratum": {
+        "name": "계층",
+        "help": "NTP 계층(stratum)"
+      },
+      "ntp.stratumNum": {
+        "name": "계층 번호",
+        "help": "숫자로 표시한 NTP 계층"
+      },
+      "ntp.version": {
+        "name": "버전",
+        "help": "NTP 버전"
+      },
+      "ntp.xmtTime": {
+        "name": "전송 시간",
+        "help": "유닉스 초.마이크로초 형식의 NTP 전송 타임스탬프"
+      }
+    },
+    "strings": {
+      "ntp.title": "NTP"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "ntp": "NTP"
+    },
+    "fields": {
+      "ntp.extensions": {
+        "name": "Campos de extensão",
+        "help": "Número de campos de extensão NTP em um pacote"
+      },
+      "ntp.mode": {
+        "name": "Modo",
+        "help": "Modo NTP"
+      },
+      "ntp.orgTime": {
+        "name": "Tempo de origem",
+        "help": "Timestamp de origem NTP como segundos.microssegundos unix"
+      },
+      "ntp.poll": {
+        "name": "Poll",
+        "help": "Intervalo de poll NTP em segundos"
+      },
+      "ntp.precision": {
+        "name": "Precisão",
+        "help": "Precisão do relógio NTP em nanossegundos"
+      },
+      "ntp.recTime": {
+        "name": "Tempo de recepção",
+        "help": "Timestamp de recepção NTP como segundos.microssegundos unix"
+      },
+      "ntp.ref-id": {
+        "name": "ID de referência",
+        "help": "Identificador de referência NTP"
+      },
+      "ntp.refTime": {
+        "name": "Tempo de referência",
+        "help": "Timestamp de referência NTP como segundos.microssegundos unix"
+      },
+      "ntp.rootDelay": {
+        "name": "Atraso raiz",
+        "help": "Atraso raiz NTP em microssegundos"
+      },
+      "ntp.rootDispersion": {
+        "name": "Dispersão raiz",
+        "help": "Dispersão raiz NTP em microssegundos"
+      },
+      "ntp.stratum": {
+        "name": "Estrato",
+        "help": "Estrato NTP"
+      },
+      "ntp.stratumNum": {
+        "name": "Número do estrato",
+        "help": "Estrato NTP como número"
+      },
+      "ntp.version": {
+        "name": "Versão",
+        "help": "Versão NTP"
+      },
+      "ntp.xmtTime": {
+        "name": "Tempo de transmissão",
+        "help": "Timestamp de transmissão NTP como segundos.microssegundos unix"
+      }
+    },
+    "strings": {
+      "ntp.title": "NTP"
+    }
+  },
+  "zh": {
+    "groups": {
+      "ntp": "NTP"
+    },
+    "fields": {
+      "ntp.extensions": {
+        "name": "扩展字段",
+        "help": "数据包中 NTP 扩展字段的数量"
+      },
+      "ntp.mode": {
+        "name": "模式",
+        "help": "NTP 模式"
+      },
+      "ntp.orgTime": {
+        "name": "起始时间",
+        "help": "NTP 起始时间戳，格式为 unix 秒.微秒"
+      },
+      "ntp.poll": {
+        "name": "轮询",
+        "help": "NTP 轮询间隔（秒）"
+      },
+      "ntp.precision": {
+        "name": "精度",
+        "help": "NTP 时钟精度（纳秒）"
+      },
+      "ntp.recTime": {
+        "name": "接收时间",
+        "help": "NTP 接收时间戳，格式为 unix 秒.微秒"
+      },
+      "ntp.ref-id": {
+        "name": "参考 ID",
+        "help": "NTP 参考标识符"
+      },
+      "ntp.refTime": {
+        "name": "参考时间",
+        "help": "NTP 参考时间戳，格式为 unix 秒.微秒"
+      },
+      "ntp.rootDelay": {
+        "name": "根延迟",
+        "help": "NTP 根延迟（微秒）"
+      },
+      "ntp.rootDispersion": {
+        "name": "根离散度",
+        "help": "NTP 根离散度（微秒）"
+      },
+      "ntp.stratum": {
+        "name": "层级",
+        "help": "NTP 层级"
+      },
+      "ntp.stratumNum": {
+        "name": "层级编号",
+        "help": "以数字表示的 NTP 层级"
+      },
+      "ntp.version": {
+        "name": "版本",
+        "help": "NTP 版本"
+      },
+      "ntp.xmtTime": {
+        "name": "发送时间",
+        "help": "NTP 发送时间戳，格式为 unix 秒.微秒"
+      }
+    },
+    "strings": {
+      "ntp.title": "NTP"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "ntp": "NTPay"
+    },
+    "fields": {
+      "ntp.extensions": {
+        "name": "Extensionway Ieldsfay",
+        "help": "Umbernay ofway NTPay extensionway ieldsfay inway away acketpay"
+      },
+      "ntp.mode": {
+        "name": "Odemay",
+        "help": "NTPay odemay"
+      },
+      "ntp.orgTime": {
+        "name": "Originway Imetay",
+        "help": "NTPay originway imestamptay asway unixway econdssay.icrosecondsmay"
+      },
+      "ntp.poll": {
+        "name": "Ollpay",
+        "help": "NTPay ollpay intervalway inway econdssay"
+      },
+      "ntp.precision": {
+        "name": "Ecisionpray",
+        "help": "NTPay ockclay ecisionpray inway anosecondsnay"
+      },
+      "ntp.recTime": {
+        "name": "Eceiveray Imetay",
+        "help": "NTPay eceiveray imestamptay asway unixway econdssay.icrosecondsmay"
+      },
+      "ntp.ref-id": {
+        "name": "Eferenceray IDway",
+        "help": "NTPay eferenceray identifierway"
+      },
+      "ntp.refTime": {
+        "name": "Eferenceray Imetay",
+        "help": "NTPay eferenceray imestamptay asway unixway econdssay.icrosecondsmay"
+      },
+      "ntp.rootDelay": {
+        "name": "Ootray Elayday",
+        "help": "NTPay ootray elayday inway icrosecondsmay"
+      },
+      "ntp.rootDispersion": {
+        "name": "Ootray Ispersionday",
+        "help": "NTPay ootray ispersionday inway icrosecondsmay"
+      },
+      "ntp.stratum": {
+        "name": "Atumstray",
+        "help": "NTPay atumstray"
+      },
+      "ntp.stratumNum": {
+        "name": "Atumstray Umbernay",
+        "help": "NTPay atumstray asway away umbernay"
+      },
+      "ntp.version": {
+        "name": "Ersionvay",
+        "help": "NTPay ersionvay"
+      },
+      "ntp.xmtTime": {
+        "name": "Ansmittray Imetay",
+        "help": "NTPay ansmittray imestamptay asway unixway econdssay.icrosecondsmay"
+      }
+    },
+    "strings": {
+      "ntp.title": "NTPay"
+    }
+  }
+}

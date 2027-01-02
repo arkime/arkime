@@ -56,6 +56,10 @@
       "/stylesheets/screen.css"
      ],
      "pathCnt" : 3,
+     "requestBodyLen" : [
+      0
+     ],
+     "requestBodyLenCnt" : 1,
      "requestHeader" : [
       "accept",
       "accept-encoding",
@@ -294,6 +298,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "http2"
+    ],
     "rootId" : "SET",
     "segmentCnt" : 1,
     "server" : {
@@ -474,6 +481,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "http2"
+    ],
     "rootId" : "SET",
     "segmentCnt" : 2,
     "server" : {
@@ -619,6 +629,9 @@
      "tcp"
     ],
     "protocolCnt" : 3,
+    "protocolConfirmed" : [
+     "http2"
+    ],
     "rootId" : "SET",
     "segmentCnt" : 3,
     "server" : {

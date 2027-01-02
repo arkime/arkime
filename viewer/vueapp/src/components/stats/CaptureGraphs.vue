@@ -3,7 +3,7 @@ Copyright Yahoo Inc.
 SPDX-License-Identifier: Apache-2.0
 -->
 <template>
-  <div class="container-fluid">
+  <div class="arkime-container-fluid">
     <arkime-loading v-if="initialLoading && !error" />
 
     <arkime-error
@@ -11,13 +11,15 @@ SPDX-License-Identifier: Apache-2.0
       :message="error" />
 
     <div v-show="!error">
-      <span
+      <v-icon
         id="captureGraphHelp"
-        class="fa fa-lg fa-question-circle-o cursor-help mt-2 pull-right">
-        <BTooltip target="captureGraphHelp">
+        icon="mdi-help-circle-outline"
+        size="small"
+        class="cursor-help mt-2 float-right">
+        <v-tooltip activator="#captureGraphHelp">
           <span v-html="$t('stats.cgraphs.helpTipHtml')" />
-        </BTooltip>
-      </span>
+        </v-tooltip>
+      </v-icon>
 
       <arkime-paging
         v-if="stats"
@@ -36,7 +38,10 @@ SPDX-License-Identifier: Apache-2.0
         class="text-center"
         v-if="!stats || !stats.recordsFiltered">
         <h3>
-          <span class="fa fa-folder-open fa-2x text-muted" />
+          <v-icon
+            icon="mdi-folder-open"
+            size="large"
+            class="text-medium-emphasis" />
         </h3>
         <h5 class="lead">
           {{ $t( cluster ? 'stats.cgraphs.noDataCluster' : 'stats.cgraphs.noData' ) }}
@@ -48,16 +53,20 @@ SPDX-License-Identifier: Apache-2.0
 
 <script>
 import '../../cubismoverrides.css';
+import { themedColor } from '@common/themes/themedColor.js';
 import Utils from '../utils/utils';
-import ArkimePaging from '../utils/Pagination.vue';
+import ArkimePaging from '@common/Pagination.vue';
 import ArkimeError from '../utils/Error.vue';
 import ArkimeLoading from '../utils/Loading.vue';
 import StatsService from './StatsService.js';
+import { drawCapRestarts } from './capRestartMarks.js';
 import { resolveMessage } from '@common/resolveI18nMessage';
 let oldD3, cubism; // lazy load old d3 and cubism
 
 let reqPromise; // promise returned from setInterval for recurring requests
 let initialized; // whether the graph has been initialized
+
+const CAP_RESTARTS_TTL = 60000; // how often to look for new restarts while the graphs are shown
 
 export default {
   name: 'NodeStats',
@@ -93,6 +102,10 @@ export default {
     cluster: {
       type: String,
       default: ''
+    },
+    showCapRestarts: {
+      type: Boolean,
+      default: false
     }
   },
   components: { ArkimePaging, ArkimeError, ArkimeLoading },
@@ -115,15 +128,14 @@ export default {
   computed: {
     colors: function () {
       // build colors array from css variables
-      const styles = window.getComputedStyle(document.body);
-      const primaryLighter = styles.getPropertyValue('--color-primary-light').trim();
-      const primaryLight = styles.getPropertyValue('--color-primary').trim();
-      const primary = styles.getPropertyValue('--color-primary-dark').trim();
-      const primaryDark = styles.getPropertyValue('--color-primary-darker').trim();
-      const secondaryLighter = styles.getPropertyValue('--color-tertiary-light').trim();
-      const secondaryLight = styles.getPropertyValue('--color-tertiary').trim();
-      const secondary = styles.getPropertyValue('--color-tertiary-dark').trim();
-      const secondaryDark = styles.getPropertyValue('--color-tertiary-darker').trim();
+      const primaryLighter = themedColor('primary-light');
+      const primaryLight = themedColor('primary');
+      const primary = themedColor('primary-dark');
+      const primaryDark = themedColor('primary-darker');
+      const secondaryLighter = themedColor('tertiary-light');
+      const secondaryLight = themedColor('tertiary');
+      const secondary = themedColor('tertiary-dark');
+      const secondaryDark = themedColor('tertiary-darker');
       return [primaryDark, primary, primaryLight, primaryLighter, secondaryLighter, secondaryLight, secondary, secondaryDark];
     },
     loading: {
@@ -163,6 +175,9 @@ export default {
       if (this.refreshData) {
         this.loadData();
       }
+    },
+    showCapRestarts: function () {
+      this.updateCapRestarts();
     }
   },
   mounted: function () {
@@ -212,6 +227,7 @@ export default {
         this.loading = false;
         this.initialLoading = false;
         this.stats = response;
+        this.statsFetchedAt = Date.now();
 
         if (!this.stats) { return; }
 
@@ -233,12 +249,16 @@ export default {
         this.makeStatsGraph(metricName, interval);
       } catch (error) {
         console.error('Error loading time series libraries:', error);
-        this.error = 'Error loading time series libraries. Please try again later.';
+        this.error = this.$t('stats.timeSeriesLibError');
       }
     },
     makeStatsGraph (metricName, interval) {
       const self = this;
-      if (self.context) { self.context.stop(); } // Stop old context
+      if (self.context) { // Stop old context
+        self.context.stop();
+        // stop leaves a change that is already scheduled
+        self.context.on('change.capRestarts', null);
+      }
 
       self.context = cubism.context()
         .step(interval * 1000)
@@ -263,7 +283,7 @@ export default {
             return callback(null, response);
           } catch (error) {
             console.log('Error fetching data for node:', nodeName, error);
-            return callback(new Error('Unable to load data'));
+            return callback(new Error(self.$t('errors.loadingFailed')));
           }
         }, nodeName);
       }
@@ -316,8 +336,43 @@ export default {
                 .tickFormat(timeFormat)
                 .focusFormat(timeFormat)
             );
+
+          // after the graphs, on calls the listener right away too
+          context.on('change.capRestarts', () => { self.updateCapRestarts(); });
         }
       });
+    },
+    drawCapRestarts () {
+      if (!this.context) { return; }
+      // the graphs are in the same order as the nodes they were made from
+      document.querySelectorAll('#statsGraph .horizon').forEach((horizon, i) => {
+        const node = this.stats?.data[i];
+        if (!node) { return; }
+        drawCapRestarts(horizon, this.context, this.showCapRestarts ? node.startTimes ?? [node.startTime] : [], {
+          nodeName: node.nodeName,
+          timezone: this.user.settings?.timezone,
+          $t: this.$t
+        });
+      });
+    },
+    // the graphs only ask for the nodes once, so restarts since then are fetched here
+    async updateCapRestarts () {
+      this.drawCapRestarts();
+      if (!this.showCapRestarts || !this.stats || Date.now() - this.statsFetchedAt < CAP_RESTARTS_TTL) { return; }
+
+      this.statsFetchedAt = Date.now();
+      const stats = this.stats;
+      try {
+        const response = await StatsService.getStats(this.query);
+        if (stats !== this.stats) { return; } // the graphs were remade while waiting
+        const nodes = new Map(response.data.map((node) => [node.id, node]));
+        for (const node of stats.data) {
+          node.startTimes = nodes.get(node.id)?.startTimes ?? node.startTimes;
+        }
+        this.drawCapRestarts();
+      } catch (error) {
+        console.log('Error fetching capture restarts:', error);
+      }
     },
     // stop the requests if the user is not looking at the stats page,
     // otherwise start the requests
@@ -336,6 +391,10 @@ export default {
 
     if (this.context) {
       this.context.stop(); // stop cubism context from continuing to issue reqs
+      // stop leaves a change that is already scheduled, and restarts can still be
+      // loading, neither may draw on the graphs of the next visit to this tab
+      this.context.on('change.capRestarts', null);
+      this.context = null;
     }
 
     const wrap = document.getElementById('statsGraph');
@@ -358,11 +417,6 @@ export default {
 </script>
 
 <style scoped>
-.collapsed > .when-opened,
-:not(.collapsed) > .when-closed {
-  display: none;
-}
-
 .node-search {
   max-width: 50%;
 }

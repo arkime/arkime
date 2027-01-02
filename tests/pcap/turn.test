@@ -102,6 +102,9 @@
      "tcp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "stun"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 388

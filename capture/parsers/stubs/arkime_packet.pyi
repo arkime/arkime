@@ -49,13 +49,13 @@ def get(packet: ArkimePacket, field: str) -> Any:
     ...
 def set(packet: ArkimePacket, field: str, value: int) -> None:
     """
-    Set the value of a packet field. Only certain fields can be set.
+    Set the value of a packet field. Only certain fields can be set. Since 7.0 mProtocol can't
+    be set, and an offset or length that is outside of the packet raises ValueError.
 
     Args:
         packet: The packet object from the packetCb.
         field: The string field name to set.
             - etherOffset - Integer - Offset of ethernet header in packet
-            - mProtocol - Integer - The Arkime mProtocol number
             - outerEtherOffset - Integer - Offset of outer ethernet header for tunneled packets
             - outerIpOffset - Integer - Offset of outer IP header for tunneled packets
             - outerv6 - Integer - 1 if outer IP is IPv6, 0 if IPv4

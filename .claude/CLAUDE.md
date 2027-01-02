@@ -136,6 +136,9 @@ viewer/vueapp/
 
 All services follow this pattern. Common components live in common/vueapp/.
 
+### Window Size
+The UI is designed for windows 1280px and wider. Wide data pages such as Stats need about 1440px to show everything.
+
 ### Development Workflow
 - Frontend: Vite dev server with hot reload (port configured in parentapp/vueapp/vite.config.mjs)
 - Backend: nodemon auto-restarts on changes
@@ -304,12 +307,14 @@ Arkime supports languages through Vue i18n. Translation files in common/vueapp/l
 - ja.json (Japanese), ko.json (Korean), zh.json (Chinese)
 - And more...
 
+Field names, field help and session detail view text are in `<name>.i18n.json` beside each parser's/plugin's `.detail.jade` (and `wiseService/source.<name>.i18n.json`, `db/fields.i18n.json`). System dashboards translate through the `i18n` block in each `*.dashboard.json`. Notifier field help is in `common/notifier.<name>.i18n.json` beside each notifier. Each app's Help page is one Vue file per language, `Help.<lang>.vue` beside `Help.en.vue`; a change to the English page is made in every language's file, and `node tests/helpI18n.mjs check` finds where they differ. A new parser, field, view string or dashboard needs its translations in every language; the locale-sync agent has a check script.
+
 See INTERNATIONALIZATION.md for adding/updating translations.
 
 ## Development Notes
 
 ### Node.js Version
-Requires Node 22.15.0 or higher (< 23). Use nvm to manage versions.
+Requires Node 26.x. Use nvm to manage versions.
 
 ### Elasticsearch/OpenSearch
 Local instance required for development. See CHANGELOG for compatible versions.

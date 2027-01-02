@@ -162,29 +162,24 @@
      "port" : 0
     },
     "dstOuterASN" : [
-     "---",
      "---"
     ],
     "dstOuterGEO" : [
-     "---",
      "---"
     ],
     "dstOuterIp" : [
-     "192.168.56.11",
      "192.168.56.12"
     ],
-    "dstOuterIpCnt" : 2,
+    "dstOuterIpCnt" : 1,
     "dstOuterMac" : [
-     "08:00:27:ae:4d:62",
      "08:00:27:f2:1d:8c"
     ],
-    "dstOuterMac-cnt" : 2,
+    "dstOuterMac-cnt" : 1,
     "dstOuterOui" : [
      "PCS Computer Systems GmbH"
     ],
     "dstOuterOuiCnt" : 1,
     "dstOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "dstRIR" : "TEST",
@@ -267,29 +262,24 @@
      "port" : 0
     },
     "srcOuterASN" : [
-     "---",
      "---"
     ],
     "srcOuterGEO" : [
-     "---",
      "---"
     ],
     "srcOuterIp" : [
-     "192.168.56.11",
-     "192.168.56.12"
+     "192.168.56.11"
     ],
-    "srcOuterIpCnt" : 2,
+    "srcOuterIpCnt" : 1,
     "srcOuterMac" : [
-     "08:00:27:ae:4d:62",
-     "08:00:27:f2:1d:8c"
+     "08:00:27:ae:4d:62"
     ],
-    "srcOuterMac-cnt" : 2,
+    "srcOuterMac-cnt" : 1,
     "srcOuterOui" : [
      "PCS Computer Systems GmbH"
     ],
     "srcOuterOuiCnt" : 1,
     "srcOuterRIR" : [
-     "ARIN",
      "ARIN"
     ],
     "srcTTL" : [

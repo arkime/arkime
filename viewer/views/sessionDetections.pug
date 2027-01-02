@@ -1,0 +1,39 @@
+//- Copyright Andy Wick
+//- SPDX-License-Identifier: Apache-2.0
+//-
+//- The Detections card, after General: each rule that raised a detection on
+//- the session with its severity, and with the record it raised, when it can
+//- be read, its name, message and triage status.
+- var sevKeys = { 1: 'High', 2: 'Medium', 3: 'Low', 4: 'Info' }
+- var sevColors = { 1: 'error', 2: 'warning', 3: 'info', 4: 'secondary' }
+- var recordIds = detections.filter((d) => /^[\w-]+$/.test(d.record?.id ?? '')).map((d) => d.record.id)
+- var quote = (v) => '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'
+- var idsHref = (ids) => 'detections?date=-1&detExpression=' + encodeURIComponent('id == ' + (ids.length === 1 ? ids[0] : '[' + ids.join(',') + ']'))
+- var ruleHref = (rule) => 'detections?detView=rules&detExpression=' + encodeURIComponent('status != archived && rule == ' + quote(rule))
++sectionTitle("detection.title", "Detections")
+each d in detections
+  div.session-detection
+    div.session-detection-sev
+      if (sevKeys[d.severity])
+        v-chip(size="x-small", variant="flat", color=sevColors[d.severity], v-text=`$t(${vueStr('detections.severity' + sevKeys[d.severity])})`)
+    div.session-detection-body
+      if (d.record)
+        div.session-detection-head
+          a.session-detection-name(:href=`${vueStr(ruleHref(d.rule) + '&')} + timeQuery()`, target="_blank", v-text=vueStr(d.record.ruleName || d.rule))
+          - var statusText = `$t(${vueStr('detections.status' + d.record.status[0].toUpperCase() + d.record.status.slice(1))})`
+          if (recordIds.includes(d.record.id))
+            a.ms-1(href=idsHref([d.record.id]), target="_blank")
+              v-chip.cursor-pointer(size="x-small", variant="outlined", v-text=statusText)
+          else
+            v-chip.ms-1(size="x-small", variant="outlined", v-text=statusText)
+        if (d.record.message)
+          div.session-detection-message(v-text=vueStr(d.record.message))
+      div.session-detection-rule
+        +clickableValue("detection.rule", d.rule)
+if (recordIds.length > 1)
+  div.mt-1
+    +viewText("detection.openAll", "Open All in Detections")
+    | :&nbsp;
+    a(href=idsHref(recordIds), target="_blank", v-text=`$t('detections.viewRecords') + ' (${recordIds.length})'`)
+    | &nbsp;&middot;&nbsp;
+    a(href=idsHref(recordIds) + '&detView=rules', target="_blank", v-text="$t('detections.viewByRule')")

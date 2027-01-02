@@ -1,0 +1,150 @@
+{
+  "en": {
+    "groups": {
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.ja4": {
+        "name": "JA4"
+      },
+      "tls.ja4_r": {
+        "name": "JA4_r"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.ja4": {
+        "name": "JA4",
+        "help": "SSL/TLS-JA4-Feld"
+      },
+      "tls.ja4_r": {
+        "name": "JA4_r",
+        "help": "SSL/TLS-JA4_r-Feld"
+      }
+    }
+  },
+  "es": {
+    "groups": {
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.ja4": {
+        "name": "JA4",
+        "help": "Campo JA4 de SSL/TLS"
+      },
+      "tls.ja4_r": {
+        "name": "JA4_r",
+        "help": "Campo JA4_r de SSL/TLS"
+      }
+    }
+  },
+  "et": {
+    "groups": {
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.ja4": {
+        "name": "JA4",
+        "help": "SSL/TLS JA4 väli"
+      },
+      "tls.ja4_r": {
+        "name": "JA4_r",
+        "help": "SSL/TLS JA4_r väli"
+      }
+    }
+  },
+  "fr": {
+    "groups": {
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.ja4": {
+        "name": "JA4",
+        "help": "Champ JA4 SSL/TLS"
+      },
+      "tls.ja4_r": {
+        "name": "JA4_r",
+        "help": "Champ JA4_r SSL/TLS"
+      }
+    }
+  },
+  "ja": {
+    "groups": {
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.ja4": {
+        "name": "JA4",
+        "help": "SSL/TLS JA4 フィールド"
+      },
+      "tls.ja4_r": {
+        "name": "JA4_r",
+        "help": "SSL/TLS JA4_r フィールド"
+      }
+    }
+  },
+  "ko": {
+    "groups": {
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.ja4": {
+        "name": "JA4",
+        "help": "SSL/TLS JA4 필드"
+      },
+      "tls.ja4_r": {
+        "name": "JA4_r",
+        "help": "SSL/TLS JA4_r 필드"
+      }
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.ja4": {
+        "name": "JA4",
+        "help": "Campo JA4 do SSL/TLS"
+      },
+      "tls.ja4_r": {
+        "name": "JA4_r",
+        "help": "Campo JA4_r do SSL/TLS"
+      }
+    }
+  },
+  "zh": {
+    "groups": {
+      "tls": "TLS"
+    },
+    "fields": {
+      "tls.ja4": {
+        "name": "JA4",
+        "help": "SSL/TLS JA4 字段"
+      },
+      "tls.ja4_r": {
+        "name": "JA4_r",
+        "help": "SSL/TLS JA4_r 字段"
+      }
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "tls": "TLSay"
+    },
+    "fields": {
+      "tls.ja4": {
+        "name": "Ajay4",
+        "help": "SSLay/TLSay Ajay4 ieldfay"
+      },
+      "tls.ja4_r": {
+        "name": "Ajay4_ray",
+        "help": "SSLay/TLSay Ajay4_ray ieldfay"
+      }
+    }
+  }
+}

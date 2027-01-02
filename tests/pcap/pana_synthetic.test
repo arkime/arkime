@@ -166,6 +166,166 @@
      "_index" : "tests_sessions3-26m02"
     }
    }
+  },
+  {
+   "body" : {
+    "@timestamp" : "SET",
+    "client" : {
+     "bytes" : 84
+    },
+    "destination" : {
+     "as" : {
+      "full" : "AS1 Cool Beans!",
+      "number" : 1,
+      "organization" : {
+       "name" : "Cool Beans!"
+      }
+     },
+     "bytes" : 0,
+     "geo" : {
+      "country_iso_code" : "CA"
+     },
+     "ip" : "10.0.0.2",
+     "mac" : [
+      "94:2a:6f:ee:8c:82"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 0,
+     "port" : 716
+    },
+    "dstRIR" : "TEST",
+    "ethertype" : 2048,
+    "fileId" : [],
+    "firstPacket" : 1770378340000,
+    "ipProtocol" : 17,
+    "lastPacket" : 1770378340200,
+    "length" : 200,
+    "network" : {
+     "bytes" : 210,
+     "community_id" : "1:FgOLhoNF8gv/A2v+1WXeGN4TOMU=",
+     "packets" : 3
+    },
+    "node" : "test",
+    "packetLen" : [
+     74,
+     74,
+     110
+    ],
+    "packetPos" : [
+     446,
+     520,
+     594
+    ],
+    "packetRange" : {
+     "gte" : 1770378340000,
+     "lte" : 1770378340200
+    },
+    "pana" : {
+     "msgType" : [
+      "auth",
+      "client-initiation"
+     ],
+     "msgTypeCnt" : 2,
+     "sessionId" : [
+      "0badf00d"
+     ],
+     "sessionIdCnt" : 1,
+     "user" : [
+      "afterbad@example.com"
+     ],
+     "userCnt" : 1
+    },
+    "protocol" : [
+     "pana",
+     "udp"
+    ],
+    "protocolCnt" : 2,
+    "segmentCnt" : 1,
+    "server" : {
+     "bytes" : 0
+    },
+    "source" : {
+     "as" : {
+      "full" : "AS0 This is neat",
+      "number" : 0,
+      "organization" : {
+       "name" : "This is neat"
+      }
+     },
+     "bytes" : 210,
+     "geo" : {
+      "country_iso_code" : "RU"
+     },
+     "ip" : "10.0.0.1",
+     "mac" : [
+      "6a:70:c5:af:f1:f9"
+     ],
+     "mac-cnt" : 1,
+     "packets" : 3,
+     "port" : 12346
+    },
+    "srcPayload8" : "0000001000000001",
+    "srcTTL" : [
+     64
+    ],
+    "srcTTLCnt" : 1,
+    "tags" : [
+     "dstip",
+     "srcip",
+     "zeek:intel"
+    ],
+    "tagsCnt" : 3,
+    "test" : {
+     "ASN" : [
+      "AS0 This is neat"
+     ],
+     "GEO" : [
+      "RU"
+     ],
+     "RIR" : [
+      ""
+     ],
+     "ip" : [
+      "10.0.0.1"
+     ],
+     "number" : [
+      33554442
+     ],
+     "string.snow" : [
+      "16777226:12346,33554442:716"
+     ]
+    },
+    "totDataBytes" : 84,
+    "zeekintel" : [
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.dst"
+     },
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "ip.src"
+     },
+     {
+      "desc" : "matches 10.0.0.x test traffic",
+      "indicator" : "10.0.0.0/24",
+      "indicator_type" : "subnet",
+      "source" : "arkime-test",
+      "where" : "test.ip"
+     }
+    ],
+    "zeekintelCnt" : 3
+   },
+   "header" : {
+    "index" : {
+     "_index" : "tests_sessions3-26m02"
+    }
+   }
   }
  ]
 }

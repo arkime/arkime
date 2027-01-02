@@ -1,0 +1,83 @@
+{
+  "de": {
+    "teams": {
+      "fields": {
+        "teamsWebhookUrl": {
+          "help": "Microsoft Teams Webhook-URL, erstellt mit einem Power Automate Workflow über die Vorlage \"Post to a channel when a webhook request is received\"."
+        }
+      }
+    }
+  },
+  "es": {
+    "teams": {
+      "fields": {
+        "teamsWebhookUrl": {
+          "help": "URL del webhook de Microsoft Teams, creada con un Workflow de Power Automate usando la plantilla \"Post to a channel when a webhook request is received\"."
+        }
+      }
+    }
+  },
+  "et": {
+    "teams": {
+      "fields": {
+        "teamsWebhookUrl": {
+          "help": "Microsoft Teamsi webhooki URL, loodud Power Automate Workflow'ga malli \"Post to a channel when a webhook request is received\" abil."
+        }
+      }
+    }
+  },
+  "fr": {
+    "teams": {
+      "fields": {
+        "teamsWebhookUrl": {
+          "help": "URL du webhook Microsoft Teams, créée avec un Workflow Power Automate à partir du modèle « Post to a channel when a webhook request is received »."
+        }
+      }
+    }
+  },
+  "ja": {
+    "teams": {
+      "fields": {
+        "teamsWebhookUrl": {
+          "help": "Microsoft Teams の Webhook URL。Power Automate Workflow の \"Post to a channel when a webhook request is received\" テンプレートで作成します。"
+        }
+      }
+    }
+  },
+  "ko": {
+    "teams": {
+      "fields": {
+        "teamsWebhookUrl": {
+          "help": "Microsoft Teams 웹훅 URL. Power Automate Workflow의 \"Post to a channel when a webhook request is received\" 템플릿으로 만듭니다."
+        }
+      }
+    }
+  },
+  "pt-BR": {
+    "teams": {
+      "fields": {
+        "teamsWebhookUrl": {
+          "help": "URL do webhook do Microsoft Teams, criada com um Workflow do Power Automate usando o modelo \"Post to a channel when a webhook request is received\"."
+        }
+      }
+    }
+  },
+  "zh": {
+    "teams": {
+      "fields": {
+        "teamsWebhookUrl": {
+          "help": "Microsoft Teams Webhook URL，使用 Power Automate Workflow 的 \"Post to a channel when a webhook request is received\" 模板创建。"
+        }
+      }
+    }
+  },
+  "x-pl": {
+    "teams": {
+      "fields": {
+        "teamsWebhookUrl": {
+          "help": "Icrosoftmay Eamstay ebhookway URLway, eatedcray ithway away Owerpay Automateway Orkflowway usingway ethay \"Ostpay otay away annelchay enwhay away ebhookway equestray isway eceivedray\" emplatetay."
+        }
+      }
+    }
+  }
+}

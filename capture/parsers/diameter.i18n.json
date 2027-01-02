@@ -1,0 +1,451 @@
+{
+  "en": {
+    "groups": {
+      "diameter": "Diameter",
+      "general": ""
+    },
+    "fields": {
+      "diameter.app": {
+        "name": "Application"
+      },
+      "diameter.cmd": {
+        "name": "Command"
+      },
+      "diameter.dest-host": {
+        "name": "Dest Host"
+      },
+      "diameter.dest-realm": {
+        "name": "Dest Realm"
+      },
+      "diameter.origin-host": {
+        "name": "Origin Host"
+      },
+      "diameter.origin-realm": {
+        "name": "Origin Realm"
+      },
+      "diameter.resultCode": {
+        "name": "Result Code"
+      },
+      "diameter.session-id": {
+        "name": "Session ID"
+      },
+      "diameter.user": {
+        "name": "User"
+      }
+    }
+  },
+  "de": {
+    "groups": {
+      "diameter": "Diameter"
+    },
+    "fields": {
+      "diameter.app": {
+        "name": "Anwendung",
+        "help": "Diameter-Anwendungs-ID"
+      },
+      "diameter.cmd": {
+        "name": "Befehl",
+        "help": "Diameter-Befehlscode"
+      },
+      "diameter.dest-host": {
+        "name": "Ziel-Host",
+        "help": "Diameter-Destination-Host-AVP"
+      },
+      "diameter.dest-realm": {
+        "name": "Ziel-Realm",
+        "help": "Diameter-Destination-Realm-AVP"
+      },
+      "diameter.origin-host": {
+        "name": "Ursprungs-Host",
+        "help": "Diameter-Origin-Host-AVP"
+      },
+      "diameter.origin-realm": {
+        "name": "Ursprungs-Realm",
+        "help": "Diameter-Origin-Realm-AVP"
+      },
+      "diameter.resultCode": {
+        "name": "Ergebniscode",
+        "help": "Diameter-Result-Code-AVP (268): 2xxx Erfolg, 3xxx Protokollfehler, 4xxx vorübergehender Fehler, 5xxx dauerhafter Fehler"
+      },
+      "diameter.session-id": {
+        "name": "Sitzungs-ID",
+        "help": "Diameter-Session-Id-AVP"
+      },
+      "diameter.user": {
+        "name": "Benutzer",
+        "help": "Diameter-User-Name-AVP"
+      }
+    },
+    "strings": {
+      "diameter.title": "DIAMETER"
+    }
+  },
+  "es": {
+    "groups": {
+      "diameter": "Diameter"
+    },
+    "fields": {
+      "diameter.app": {
+        "name": "Aplicación",
+        "help": "ID de aplicación de Diameter"
+      },
+      "diameter.cmd": {
+        "name": "Comando",
+        "help": "Código de comando de Diameter"
+      },
+      "diameter.dest-host": {
+        "name": "Host destino",
+        "help": "AVP Destination-Host de Diameter"
+      },
+      "diameter.dest-realm": {
+        "name": "Reino destino",
+        "help": "AVP Destination-Realm de Diameter"
+      },
+      "diameter.origin-host": {
+        "name": "Host de origen",
+        "help": "AVP Origin-Host de Diameter"
+      },
+      "diameter.origin-realm": {
+        "name": "Reino de origen",
+        "help": "AVP Origin-Realm de Diameter"
+      },
+      "diameter.resultCode": {
+        "name": "Código de resultado",
+        "help": "AVP Result-Code de Diameter (268): 2xxx éxito, 3xxx error de protocolo, 4xxx fallo transitorio, 5xxx fallo permanente"
+      },
+      "diameter.session-id": {
+        "name": "ID de sesión",
+        "help": "AVP Session-Id de Diameter"
+      },
+      "diameter.user": {
+        "name": "Usuario",
+        "help": "AVP User-Name de Diameter"
+      }
+    },
+    "strings": {
+      "diameter.title": "DIAMETER"
+    }
+  },
+  "et": {
+    "groups": {
+      "diameter": "Diameter"
+    },
+    "fields": {
+      "diameter.app": {
+        "name": "Rakendus",
+        "help": "Diameteri rakenduse ID"
+      },
+      "diameter.cmd": {
+        "name": "Käsk",
+        "help": "Diameteri käsukood"
+      },
+      "diameter.dest-host": {
+        "name": "Sihthost",
+        "help": "Diameteri Destination-Host AVP"
+      },
+      "diameter.dest-realm": {
+        "name": "Sihtvaldkond",
+        "help": "Diameteri Destination-Realm AVP"
+      },
+      "diameter.origin-host": {
+        "name": "Lähtehost",
+        "help": "Diameteri Origin-Host AVP"
+      },
+      "diameter.origin-realm": {
+        "name": "Lähtevaldkond",
+        "help": "Diameteri Origin-Realm AVP"
+      },
+      "diameter.resultCode": {
+        "name": "Tulemuskood",
+        "help": "Diameteri Result-Code AVP (268): 2xxx edu, 3xxx protokolliviga, 4xxx ajutine tõrge, 5xxx püsiv tõrge"
+      },
+      "diameter.session-id": {
+        "name": "Seansi ID",
+        "help": "Diameteri Session-Id AVP"
+      },
+      "diameter.user": {
+        "name": "Kasutaja",
+        "help": "Diameteri User-Name AVP"
+      }
+    },
+    "strings": {
+      "diameter.title": "DIAMETER"
+    }
+  },
+  "fr": {
+    "groups": {
+      "diameter": "Diameter"
+    },
+    "fields": {
+      "diameter.app": {
+        "name": "Application",
+        "help": "ID d'application Diameter"
+      },
+      "diameter.cmd": {
+        "name": "Commande",
+        "help": "Code de commande Diameter"
+      },
+      "diameter.dest-host": {
+        "name": "Hôte dest",
+        "help": "AVP Destination-Host Diameter"
+      },
+      "diameter.dest-realm": {
+        "name": "Royaume dest",
+        "help": "AVP Destination-Realm Diameter"
+      },
+      "diameter.origin-host": {
+        "name": "Hôte d'origine",
+        "help": "AVP Origin-Host Diameter"
+      },
+      "diameter.origin-realm": {
+        "name": "Royaume d'origine",
+        "help": "AVP Origin-Realm Diameter"
+      },
+      "diameter.resultCode": {
+        "name": "Code de résultat",
+        "help": "AVP Result-Code Diameter (268) : 2xxx succès, 3xxx erreur de protocole, 4xxx échec temporaire, 5xxx échec permanent"
+      },
+      "diameter.session-id": {
+        "name": "ID de session",
+        "help": "AVP Session-Id Diameter"
+      },
+      "diameter.user": {
+        "name": "Utilisateur",
+        "help": "AVP User-Name Diameter"
+      }
+    },
+    "strings": {
+      "diameter.title": "DIAMETER"
+    }
+  },
+  "ja": {
+    "groups": {
+      "diameter": "Diameter"
+    },
+    "fields": {
+      "diameter.app": {
+        "name": "アプリケーション",
+        "help": "Diameter アプリケーション ID"
+      },
+      "diameter.cmd": {
+        "name": "コマンド",
+        "help": "Diameter コマンドコード"
+      },
+      "diameter.dest-host": {
+        "name": "宛先ホスト",
+        "help": "Diameter Destination-Host AVP"
+      },
+      "diameter.dest-realm": {
+        "name": "宛先レルム",
+        "help": "Diameter Destination-Realm AVP"
+      },
+      "diameter.origin-host": {
+        "name": "発信元ホスト",
+        "help": "Diameter Origin-Host AVP"
+      },
+      "diameter.origin-realm": {
+        "name": "発信元レルム",
+        "help": "Diameter Origin-Realm AVP"
+      },
+      "diameter.resultCode": {
+        "name": "結果コード",
+        "help": "Diameter Result-Code AVP（268）：2xxx 成功、3xxx プロトコルエラー、4xxx 一時的失敗、5xxx 恒久的失敗"
+      },
+      "diameter.session-id": {
+        "name": "セッション ID",
+        "help": "Diameter Session-Id AVP"
+      },
+      "diameter.user": {
+        "name": "ユーザー",
+        "help": "Diameter User-Name AVP"
+      }
+    },
+    "strings": {
+      "diameter.title": "DIAMETER"
+    }
+  },
+  "ko": {
+    "groups": {
+      "diameter": "Diameter"
+    },
+    "fields": {
+      "diameter.app": {
+        "name": "애플리케이션",
+        "help": "Diameter 애플리케이션 ID"
+      },
+      "diameter.cmd": {
+        "name": "명령",
+        "help": "Diameter 명령 코드"
+      },
+      "diameter.dest-host": {
+        "name": "목적지 호스트",
+        "help": "Diameter Destination-Host AVP"
+      },
+      "diameter.dest-realm": {
+        "name": "목적지 영역",
+        "help": "Diameter Destination-Realm AVP"
+      },
+      "diameter.origin-host": {
+        "name": "발신 호스트",
+        "help": "Diameter Origin-Host AVP"
+      },
+      "diameter.origin-realm": {
+        "name": "발신 영역",
+        "help": "Diameter Origin-Realm AVP"
+      },
+      "diameter.resultCode": {
+        "name": "결과 코드",
+        "help": "Diameter Result-Code AVP (268): 2xxx 성공, 3xxx 프로토콜 오류, 4xxx 일시적 실패, 5xxx 영구적 실패"
+      },
+      "diameter.session-id": {
+        "name": "세션 ID",
+        "help": "Diameter Session-Id AVP"
+      },
+      "diameter.user": {
+        "name": "사용자",
+        "help": "Diameter User-Name AVP"
+      }
+    },
+    "strings": {
+      "diameter.title": "DIAMETER"
+    }
+  },
+  "pt-BR": {
+    "groups": {
+      "diameter": "Diameter"
+    },
+    "fields": {
+      "diameter.app": {
+        "name": "Aplicação",
+        "help": "ID da aplicação Diameter"
+      },
+      "diameter.cmd": {
+        "name": "Comando",
+        "help": "Código de comando Diameter"
+      },
+      "diameter.dest-host": {
+        "name": "Host de destino",
+        "help": "AVP Destination-Host do Diameter"
+      },
+      "diameter.dest-realm": {
+        "name": "Realm de destino",
+        "help": "AVP Destination-Realm do Diameter"
+      },
+      "diameter.origin-host": {
+        "name": "Host de origem",
+        "help": "AVP Origin-Host do Diameter"
+      },
+      "diameter.origin-realm": {
+        "name": "Realm de origem",
+        "help": "AVP Origin-Realm do Diameter"
+      },
+      "diameter.resultCode": {
+        "name": "Código de resultado",
+        "help": "AVP Result-Code do Diameter (268): 2xxx sucesso, 3xxx erro de protocolo, 4xxx falha transitória, 5xxx falha permanente"
+      },
+      "diameter.session-id": {
+        "name": "ID da sessão",
+        "help": "AVP Session-Id do Diameter"
+      },
+      "diameter.user": {
+        "name": "Usuário",
+        "help": "AVP User-Name do Diameter"
+      }
+    },
+    "strings": {
+      "diameter.title": "DIAMETER"
+    }
+  },
+  "zh": {
+    "groups": {
+      "diameter": "Diameter"
+    },
+    "fields": {
+      "diameter.app": {
+        "name": "应用",
+        "help": "Diameter 应用 ID"
+      },
+      "diameter.cmd": {
+        "name": "命令",
+        "help": "Diameter 命令代码"
+      },
+      "diameter.dest-host": {
+        "name": "目标主机",
+        "help": "Diameter Destination-Host AVP"
+      },
+      "diameter.dest-realm": {
+        "name": "目标域",
+        "help": "Diameter Destination-Realm AVP"
+      },
+      "diameter.origin-host": {
+        "name": "源主机",
+        "help": "Diameter Origin-Host AVP"
+      },
+      "diameter.origin-realm": {
+        "name": "源域",
+        "help": "Diameter Origin-Realm AVP"
+      },
+      "diameter.resultCode": {
+        "name": "结果代码",
+        "help": "Diameter Result-Code AVP (268)：2xxx 成功，3xxx 协议错误，4xxx 临时失败，5xxx 永久失败"
+      },
+      "diameter.session-id": {
+        "name": "会话 ID",
+        "help": "Diameter Session-Id AVP"
+      },
+      "diameter.user": {
+        "name": "用户",
+        "help": "Diameter User-Name AVP"
+      }
+    },
+    "strings": {
+      "diameter.title": "DIAMETER"
+    }
+  },
+  "x-pl": {
+    "groups": {
+      "diameter": "Iameterday"
+    },
+    "fields": {
+      "diameter.app": {
+        "name": "Applicationway",
+        "help": "Iameterday Applicationway IDway"
+      },
+      "diameter.cmd": {
+        "name": "Ommandcay",
+        "help": "Iameterday Ommandcay Odecay"
+      },
+      "diameter.dest-host": {
+        "name": "Estday Osthay",
+        "help": "Iameterday Estinationday-Osthay AVPway"
+      },
+      "diameter.dest-realm": {
+        "name": "Estday Ealmray",
+        "help": "Iameterday Estinationday-Ealmray AVPway"
+      },
+      "diameter.origin-host": {
+        "name": "Originway Osthay",
+        "help": "Iameterday Originway-Osthay AVPway"
+      },
+      "diameter.origin-realm": {
+        "name": "Originway Ealmray",
+        "help": "Iameterday Originway-Ealmray AVPway"
+      },
+      "diameter.resultCode": {
+        "name": "Esultray Odecay",
+        "help": "Iameterday Esultray-Odecay AVPway (268): 2xxxay uccesssay, 3xxxay otocolpray errorway, 4xxxay ansienttray ailurefay, 5xxxay ermanentpay ailurefay"
+      },
+      "diameter.session-id": {
+        "name": "Essionsay IDway",
+        "help": "Iameterday Essionsay-Idway AVPway"
+      },
+      "diameter.user": {
+        "name": "Userway",
+        "help": "Iameterday Userway-Amenay AVPway"
+      }
+    },
+    "strings": {
+      "diameter.title": "IAMETERday"
+    }
+  }
+}

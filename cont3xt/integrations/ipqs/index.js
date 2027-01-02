@@ -134,7 +134,7 @@ class IPQSIPIntegration extends Integration {
       return response.data;
     } catch (err) {
       const errorMessage = `Unexpected error while fetching IP data: ${err.message}`;
-      console.error('%s: %s', this.name, errorMessage, err);
+      console.error('%s: %s', this.name, errorMessage, err?.message ?? err);
       return {
         _cont3xt: { count: 0 },
         error: errorMessage
@@ -208,7 +208,7 @@ class IPQSEmailIntegration extends Integration {
           console.error(`${this.name}: ${errorMessage}`);
         } else if (axiosError.request) {
           errorMessage = `No response received for ${email}.`;
-          console.error(`${this.name}: ${errorMessage}. Request: ${JSON.stringify(axiosError.request)}`);
+          console.error(`${this.name}: ${errorMessage}: ${axiosError.message}`);
         } else {
           errorMessage = `Error setting up request for ${email}: ${axiosError.message}`;
           console.error(`${this.name}: ${errorMessage}`);
@@ -240,7 +240,7 @@ class IPQSEmailIntegration extends Integration {
       response.data._cont3xt = { count: 1 };
       return response.data;
     } catch (err) {
-      console.error('%s: Unexpected error fetching data for %s:', this.name, email, err);
+      console.error('%s: Unexpected error fetching data for %s:', this.name, email, err?.message ?? err);
       return {
         _cont3xt: { count: 0 },
         error: `Unexpected error occurred while fetching data for ${email}.`
@@ -308,7 +308,7 @@ class IPQSEmailLeakIntegration extends Integration {
           console.error(`${this.name}: Email Leak API request failed for ${email}. Status: ${axiosError.response.status}, Data: ${JSON.stringify(axiosError.response.data)}`);
         } else if (axiosError.request) {
           errorMsg = 'No response received from the Email Leak API.';
-          console.error(`${this.name}: No response received from Email Leak API for ${email}. Request: ${JSON.stringify(axiosError.request)}`);
+          console.error(`${this.name}: No response received from Email Leak API for ${email}: ${axiosError.message}`);
         } else {
           errorMsg = `Request setup failed. Message: ${axiosError.message}`;
           console.error(`${this.name}: Error setting up Email Leak API request for ${email}. Message: ${axiosError.message}`);
@@ -338,7 +338,7 @@ class IPQSEmailLeakIntegration extends Integration {
       response.data._cont3xt = { count: 1 };
       return response.data;
     } catch (err) {
-      console.error('%s: An unexpected error occurred while fetching Email Leak data for %s:', this.name, email, err);
+      console.error('%s: An unexpected error occurred while fetching Email Leak data for %s:', this.name, email, err?.message ?? err);
       return {
         _cont3xt: { count: 0 },
         error: `Unexpected error occurred while fetching data for ${email}.`
@@ -418,7 +418,7 @@ class IPQSUrlIntegration extends Integration {
           console.error(`${this.name}: URL API request failed for ${urlParam}. Status: ${axiosError.response.status}, Data: ${JSON.stringify(axiosError.response.data)}`);
         } else if (axiosError.request) {
           errorMsg = 'No response received from the URL API.';
-          console.error(`${this.name}: No response received from URL API for ${urlParam}. Request: ${JSON.stringify(axiosError.request)}`);
+          console.error(`${this.name}: No response received from URL API for ${urlParam}: ${axiosError.message}`);
         } else {
           errorMsg = `Error setting up URL API request. Message: ${axiosError.message}`;
           console.error(`${this.name}: Error setting up URL API request for ${urlParam}. Message: ${axiosError.message}`);
@@ -449,7 +449,7 @@ class IPQSUrlIntegration extends Integration {
       response.data._cont3xt = { count: 1 };
       return response.data;
     } catch (err) {
-      console.error('%s: An unexpected error occurred while fetching URL data for %s:', this.name, urlParam, err);
+      console.error('%s: An unexpected error occurred while fetching URL data for %s:', this.name, urlParam, err?.message ?? err);
       return {
         _cont3xt: { count: 0 },
         error: `Unexpected error occurred while fetching data for ${urlParam}.`
@@ -533,7 +533,7 @@ class IPQSPhoneIntegration extends Integration {
           console.error(`${this.name}: Phone API request failed for phone ${phone}. Status: ${axiosError.response.status}, Data: ${JSON.stringify(axiosError.response.data)}`);
         } else if (axiosError.request) {
           errorMsg = 'No response received from the Phone API.';
-          console.error(`${this.name}: No response received from Phone API for phone ${phone}. Request: ${JSON.stringify(axiosError.request)}`);
+          console.error(`${this.name}: No response received from Phone API for phone ${phone}: ${axiosError.message}`);
         } else {
           errorMsg = `Error setting up Phone API request. Message: ${axiosError.message}`;
           console.error(`${this.name}: Error setting up Phone API request for phone ${phone}. Message: ${axiosError.message}`);
@@ -564,7 +564,7 @@ class IPQSPhoneIntegration extends Integration {
       response.data._cont3xt = { count: 1 };
       return response.data;
     } catch (err) {
-      console.error('%s: An unexpected error occurred while fetching phone data for phone %s:', this.name, phone, err);
+      console.error('%s: An unexpected error occurred while fetching phone data for phone %s:', this.name, phone, err?.message ?? err);
       return {
         _cont3xt: { count: 0 },
         error: `Unexpected error occurred while fetching data for ${phone}.`

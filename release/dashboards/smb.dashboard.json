@@ -1,0 +1,287 @@
+{
+  "name": "SMB",
+  "description": "SMB sessions: protocols == smb",
+  "data": {
+    "version": 1,
+    "folder": "Protocols",
+    "colorScheme": "rainbow",
+    "expression": "protocols == smb",
+    "widgets": [
+      {
+        "id": "w0",
+        "viewMode": "navigation",
+        "width": 4,
+        "height": 1
+      },
+      {
+        "id": "w1",
+        "viewMode": "timeline",
+        "splitField": "smb.dialect",
+        "splitLength": 5,
+        "barMode": "stacked",
+        "width": 3,
+        "height": 2,
+        "title": "SMB sessions by smb.dialect"
+      },
+      {
+        "id": "w2",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "SMB sessions"
+      },
+      {
+        "id": "w3",
+        "viewMode": "metric",
+        "width": 1,
+        "height": 1,
+        "title": "SMB bytes",
+        "metricType": "bytes"
+      },
+      {
+        "id": "w4",
+        "field": "smb.share",
+        "viewMode": "tagcloud",
+        "width": 2,
+        "height": 2,
+        "length": 20
+      },
+      {
+        "id": "w5",
+        "field": "smb.dialect",
+        "viewMode": "pie",
+        "width": 2,
+        "height": 2,
+        "length": 8,
+        "other": true
+      },
+      {
+        "id": "w6",
+        "field": "smb.fn",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Files"
+      },
+      {
+        "id": "w7",
+        "field": "smb.user",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Users"
+      },
+      {
+        "id": "w8",
+        "field": "smb.os",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Operating systems"
+      },
+      {
+        "id": "w9",
+        "field": "host.smb",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "title": "Hosts"
+      },
+      {
+        "id": "w10",
+        "field": "ip.src",
+        "viewMode": "bar",
+        "width": 2,
+        "height": 3,
+        "length": 15,
+        "title": "Clients"
+      },
+      {
+        "id": "w11",
+        "field": "ip.dst:port",
+        "viewMode": "table",
+        "width": 2,
+        "height": 3,
+        "length": 20,
+        "metrics": [
+          "sessions",
+          "bytes"
+        ],
+        "sortMetric": "sessions",
+        "metricType": "sessions",
+        "title": "Servers"
+      },
+      {
+        "id": "w12",
+        "field": "ip.src",
+        "fields": [
+          "ip.src",
+          "ip.dst"
+        ],
+        "viewMode": "tree",
+        "width": 4,
+        "height": 3,
+        "length": 500,
+        "treeDepth": 3,
+        "title": "SMB tree: who reached what (click a host to re-root)"
+      },
+      {
+        "id": "w13",
+        "field": "stoptime",
+        "fields": [
+          "stoptime",
+          "ip.src",
+          "ip.dst",
+          "smb.user",
+          "smb.share",
+          "smb.fn"
+        ],
+        "viewMode": "sessions",
+        "width": 4,
+        "height": 3,
+        "length": 20
+      }
+    ]
+  },
+  "i18n": {
+    "de": {
+      "SMB": "SMB",
+      "SMB sessions: protocols == smb": "SMB-Sitzungen: protocols == smb",
+      "Protocols": "Protokolle",
+      "SMB sessions by smb.dialect": "SMB-Sitzungen nach smb.dialect",
+      "SMB sessions": "SMB-Sitzungen",
+      "SMB bytes": "SMB-Bytes",
+      "Files": "Dateien",
+      "Users": "Benutzer",
+      "Operating systems": "Betriebssysteme",
+      "Hosts": "Hosts",
+      "Clients": "Clients",
+      "Servers": "Server",
+      "SMB tree: who reached what (click a host to re-root)": "SMB-Baum: wer was erreicht hat (Host anklicken, um ihn zur Wurzel zu machen)"
+    },
+    "es": {
+      "SMB": "SMB",
+      "SMB sessions: protocols == smb": "Sesiones SMB: protocols == smb",
+      "Protocols": "Protocolos",
+      "SMB sessions by smb.dialect": "Sesiones SMB por smb.dialect",
+      "SMB sessions": "Sesiones SMB",
+      "SMB bytes": "Bytes SMB",
+      "Files": "Archivos",
+      "Users": "Usuarios",
+      "Operating systems": "Sistemas operativos",
+      "Hosts": "Hosts",
+      "Clients": "Clientes",
+      "Servers": "Servidores",
+      "SMB tree: who reached what (click a host to re-root)": "Árbol SMB: quién accedió a qué (haz clic en un host para cambiar la raíz)"
+    },
+    "et": {
+      "SMB": "SMB",
+      "SMB sessions: protocols == smb": "SMB-seansid: protocols == smb",
+      "Protocols": "Protokollid",
+      "SMB sessions by smb.dialect": "SMB-seansid smb.dialect järgi",
+      "SMB sessions": "SMB-seansid",
+      "SMB bytes": "SMB-baidid",
+      "Files": "Failid",
+      "Users": "Kasutajad",
+      "Operating systems": "Operatsioonisüsteemid",
+      "Hosts": "Hostid",
+      "Clients": "Kliendid",
+      "Servers": "Serverid",
+      "SMB tree: who reached what (click a host to re-root)": "SMB-puu: kes kuhu jõudis (juure muutmiseks klõpsa hostil)"
+    },
+    "fr": {
+      "SMB": "SMB",
+      "SMB sessions: protocols == smb": "Sessions SMB : protocols == smb",
+      "Protocols": "Protocoles",
+      "SMB sessions by smb.dialect": "Sessions SMB par smb.dialect",
+      "SMB sessions": "Sessions SMB",
+      "SMB bytes": "Octets SMB",
+      "Files": "Fichiers",
+      "Users": "Utilisateurs",
+      "Operating systems": "Systèmes d'exploitation",
+      "Hosts": "Hôtes",
+      "Clients": "Clients",
+      "Servers": "Serveurs",
+      "SMB tree: who reached what (click a host to re-root)": "Arbre SMB : qui a atteint quoi (cliquez sur un hôte pour en faire la racine)"
+    },
+    "ja": {
+      "SMB": "SMB",
+      "SMB sessions: protocols == smb": "SMB セッション: protocols == smb",
+      "Protocols": "プロトコル",
+      "SMB sessions by smb.dialect": "smb.dialect 別 SMB セッション",
+      "SMB sessions": "SMB セッション",
+      "SMB bytes": "SMB バイト",
+      "Files": "ファイル",
+      "Users": "ユーザー",
+      "Operating systems": "OS",
+      "Hosts": "ホスト",
+      "Clients": "クライアント",
+      "Servers": "サーバー",
+      "SMB tree: who reached what (click a host to re-root)": "SMB ツリー: 誰が何に接続したか (ホストをクリックでルート変更)"
+    },
+    "ko": {
+      "SMB": "SMB",
+      "SMB sessions: protocols == smb": "SMB 세션: protocols == smb",
+      "Protocols": "프로토콜",
+      "SMB sessions by smb.dialect": "smb.dialect별 SMB 세션",
+      "SMB sessions": "SMB 세션",
+      "SMB bytes": "SMB 바이트",
+      "Files": "파일",
+      "Users": "사용자",
+      "Operating systems": "운영 체제",
+      "Hosts": "호스트",
+      "Clients": "클라이언트",
+      "Servers": "서버",
+      "SMB tree: who reached what (click a host to re-root)": "SMB 트리: 누가 어디에 접속했는지 (호스트를 클릭해 루트 변경)"
+    },
+    "pt-BR": {
+      "SMB": "SMB",
+      "SMB sessions: protocols == smb": "Sessões SMB: protocols == smb",
+      "Protocols": "Protocolos",
+      "SMB sessions by smb.dialect": "Sessões SMB por smb.dialect",
+      "SMB sessions": "Sessões SMB",
+      "SMB bytes": "Bytes SMB",
+      "Files": "Arquivos",
+      "Users": "Usuários",
+      "Operating systems": "Sistemas operacionais",
+      "Hosts": "Hosts",
+      "Clients": "Clientes",
+      "Servers": "Servidores",
+      "SMB tree: who reached what (click a host to re-root)": "Árvore SMB: quem acessou o quê (clique em um host para torná-lo a raiz)"
+    },
+    "zh": {
+      "SMB": "SMB",
+      "SMB sessions: protocols == smb": "SMB 会话：protocols == smb",
+      "Protocols": "协议",
+      "SMB sessions by smb.dialect": "按 smb.dialect 的 SMB 会话",
+      "SMB sessions": "SMB 会话",
+      "SMB bytes": "SMB 字节",
+      "Files": "文件",
+      "Users": "用户",
+      "Operating systems": "操作系统",
+      "Hosts": "主机",
+      "Clients": "客户端",
+      "Servers": "服务器",
+      "SMB tree: who reached what (click a host to re-root)": "SMB 树：谁访问了什么（点击主机可重设根节点）"
+    },
+    "x-pl": {
+      "SMB": "SMBay",
+      "SMB sessions: protocols == smb": "SMBay essionssay: otocolspray == smbay",
+      "Protocols": "Otocolspray",
+      "SMB sessions by smb.dialect": "SMBay essionssay byay smbay.ialectday",
+      "SMB sessions": "SMBay essionssay",
+      "SMB bytes": "SMBay esbytay",
+      "Files": "Ilesfay",
+      "Users": "Usersway",
+      "Operating systems": "Operatingway emssystay",
+      "Hosts": "Ostshay",
+      "Clients": "Ientsclay",
+      "Servers": "Erverssay",
+      "SMB tree: who reached what (click a host to re-root)": "SMBay eetray: owhay eachedray atwhay (ickclay away osthay otay eray-ootray)"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+# What the WISE config page may point sources at in the tests, wise.t makes
+# /tmp/arkime-wise-trust with links into the checkout
+hosts:
+  - localhost
+  - 127.0.0.1
+  - ::1
+  - "*.trusted.example"
+  - 10.10.0.0/16
+dirs:
+  - /tmp/arkime-wise-trust

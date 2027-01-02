@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include "arkime.h"
+#include "arkimefmt.h"
 
 /*
  * PTP (Precision Time Protocol) - IEEE 1588v2
@@ -74,9 +75,7 @@ LOCAL int ptp_udp_parser(ArkimeSession_t *session, void *UNUSED(uw), const uint8
     if (BSB_REMAINING(bsb) >= 8) {
         const uint8_t *clockId = BSB_WORK_PTR(bsb);
         char clockIdStr[24];
-        snprintf(clockIdStr, sizeof(clockIdStr), "%02x:%02x:%02x:%02x:%02x:%02x:%02x:%02x",
-                 clockId[0], clockId[1], clockId[2], clockId[3],
-                 clockId[4], clockId[5], clockId[6], clockId[7]);
+        arkime_sprint_hex_colon_string(clockIdStr, clockId, 8);
         arkime_field_string_add(clockIdField, session, clockIdStr, -1, TRUE);
     }
 

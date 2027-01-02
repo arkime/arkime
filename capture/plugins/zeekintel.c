@@ -920,7 +920,7 @@ LOCAL void zeekintel_classify_field(const ArkimeFieldInfo_t *info)
         // hashes as distinct indicator types (FILE_HASH/CERT_HASH/PUBKEY_HASH)
         // that must not cross-match; route cert-related fields to their own
         // lists instead of lumping every md5/sha1/sha256 field together.
-        if (strncmp(info->expression, "cert.", 5) == 0) {
+        if (strncmp(info->expression, "cert.", 5) == 0 || strncmp(info->expression, "clientcert.", 11) == 0) {
             if (strstr(info->expression, "pubkey"))
                 zeekintel_field_list_add(pubkeyHashFields, info->pos);
             else
@@ -972,7 +972,7 @@ LOCAL void zeekintel_build_fields()
      */
     static const char *getcbHostExprs[] = {
         "dns.host", "host.dns.nameserver", "host.dns.mailserver",
-        "dns.query.host", "dns.puny", "cert.alt", NULL
+        "dns.query.host", "dns.puny", "cert.alt", "clientcert.alt", NULL
     };
     for (int i = 0; getcbHostExprs[i]; i++)
         zeekintel_field_list_add_exp(domainFields, getcbHostExprs[i]);

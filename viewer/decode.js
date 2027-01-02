@@ -26,6 +26,17 @@ const MAX_BODY_SIZE = 32 * 1024 * 1024;
 const MAX_UNCOMPRESSED_TOTAL = 64 * 1024 * 1024;
 const MAX_UNCOMPRESSED_TOTAL_HEX = 8 * 1024 * 1024;
 const uncompressedLeft = Symbol('uncompressedLeft');
+// Most bytes one decode turns into html across all its items. Hex makes about 6 characters for
+// each byte, up to 11 with escaping, and node can't make a string over 512M characters.
+const MAX_RENDERED_TOTAL = 32 * 1024 * 1024;
+const renderedLeft = Symbol('renderedLeft');
+// The most of a header in a message part that is looked at
+const MAX_MIME_LINE = 64 * 1024;
+// Most bodies one decode has decoders running for at once, each needs about 50KB
+const MAX_RUNNING_BODIES = 10;
+// Most bytes one decode highlights for a find, each can turn into 80 characters of html
+const MAX_FIND_BYTES = 1024 * 1024;
+const findLeft = Symbol('findLeft');
 
 const internals = {
   registry: {},
@@ -39,6 +50,18 @@ function mkname (stream, streamName) {
   if (!mkname.cnt[streamName]) { mkname.cnt[streamName] = 0; }
   mkname.cnt[streamName]++;
   stream.arkimeName = streamName + '-' + mkname.cnt[streamName];
+}
+/// /////////////////////////////////////////////////////////////////////////////
+// The part of the item's data there is still room to turn into html
+function renderData (options, item) {
+  options[renderedLeft] ??= MAX_RENDERED_TOTAL;
+  let data = item.data;
+  if (data.length > options[renderedLeft]) {
+    data = data.subarray(0, options[renderedLeft]);
+    item.truncated = true;
+  }
+  options[renderedLeft] -= data.length;
+  return data;
 }
 /// /////////////////////////////////////////////////////////////////////////////
 class ItemTransform extends Transform {
@@ -132,28 +155,48 @@ class Pcap2ItemStream extends Readable {
 }
 
 /// /////////////////////////////////////////////////////////////////////////////
+// The decoder for a body whose Content-Encoding is deflate, supposed to have the zlib header
+// but some servers send raw deflate. Undefined if it isn't really deflate.
+function createDeflateStream (data) {
+  const header = data[0] % 16 === 8 && data[0] < 0x80 && data.readUInt16BE(0) % 31 === 0;
+  try {
+    (header ? zlib.inflateSync : zlib.inflateRawSync)(data, { finishFlush: zlib.constants.Z_SYNC_FLUSH, maxOutputLength: 0x10000 });
+  } catch (err) {
+    // A start that inflates to more than the limit is fine
+    if (err.code !== 'ERR_BUFFER_TOO_LARGE') { return undefined; }
+  }
+  return header ? zlib.createInflate() : zlib.createInflateRaw();
+}
+
+/// /////////////////////////////////////////////////////////////////////////////
 function createUncompressStream (options, context) {
-  return peek({ newline: false, maxBuffer: 3 }, function (data, swap) {
+  // deflate has no magic number, so it needs enough data to try
+  return peek({ newline: false, maxBuffer: context.contentEncoding === 'deflate' ? 4096 : 4 }, function (data, swap) {
     if (data.length < 3) {
       return swap(null, through());
     }
 
+    // Only the first uncompress of a body removes its Content-Encoding
+    const encoding = context.contentEncoding;
+    context.contentEncoding = undefined;
+
+    let s;
     if (data[0] === 0x1f && data[1] === 0x8b && data[2] === 8) {
-      if (context.headersMap && context.headersMap['content-encoding'] === 'deflate') {
-        context.headersMap['content-encoding'] = 'arkime-gzip';
-      }
-      // The collector counts what an inflated body adds against the decode's total
-      context.uncompressed = true;
-      const s = zlib.createGunzip();
-      return swap(null, s);
+      s = zlib.createGunzip();
+    } else if (encoding === 'deflate') {
+      s = createDeflateStream(data);
+    } else if (encoding === 'zstd' && data.length >= 4 && data.readUInt32LE(0) === 0xfd2fb528) {
+      // RFC 9659 says 8MB is the biggest window for HTTP
+      s = zlib.createZstdDecompress({ params: { [zlib.constants.ZSTD_d_windowLogMax]: 23 } });
     }
 
-    /* if (context.headersMap && context.headersMap["content-encoding"] === "deflate") {
-      context.headersMap["content-encoding"] = "arkime-deflate";
-      return swap(null, zlib.createDeflate());
-    } */
+    if (!s) {
+      return swap(null, through());
+    }
 
-    return swap(null, through());
+    // The collector counts what an inflated body adds against the decode's total
+    context.uncompressed = true;
+    return swap(null, s);
   });
 }
 
@@ -273,6 +316,7 @@ class CollectBodyStream extends Writable {
 
     this.on('finish', function (err) {
       this.collector.bodyDone(item, Buffer.concat(this.buffers, this.length), this.headerInfo);
+      this.collector.bodies.done();
     });
 
     // A decoder error, like a gzip body cut short by missing packets, never ends this stream,
@@ -333,6 +377,51 @@ class CollectBodyStream extends Writable {
 }
 
 /// /////////////////////////////////////////////////////////////////////////////
+// The bodies an item stream finds. Only a few are decoded at once, the others wait as the captured bytes they are.
+class BodyQueue {
+  #collector;
+  #running = 0;
+  #waiting = [];
+
+  constructor (collector) {
+    this.#collector = collector;
+  }
+
+  // Returns the body to write to and end, collector.bodyDone is called once it is decoded
+  add (item, info, order) {
+    const body = { item, info, order, chunks: [], ended: false };
+    body.write = (chunk) => { if (body.stream) { body.stream.write(chunk); } else { body.chunks.push(chunk); } };
+    body.end = () => { body.ended = true; body.stream?.end(); };
+    if (this.#running < MAX_RUNNING_BODIES) {
+      this.#start(body);
+    } else {
+      this.#waiting.push(body);
+    }
+    return body;
+  }
+
+  #start (body) {
+    this.#running++;
+    body.stream = new Stream.PassThrough();
+    mkname(body.stream, 'bufferStream');
+    const pipes = exports.createPipeline(this.#collector.options, body.order, body.stream, body.info);
+    pipes[pipes.length - 1].pipe(new CollectBodyStream(this.#collector, body.item, body.info, pipes));
+    for (const chunk of body.chunks) { body.stream.write(chunk); }
+    body.chunks = [];
+    if (body.ended) { body.stream.end(); }
+  }
+
+  #next = 0;
+  done () {
+    this.#running--;
+    if (this.#next === this.#waiting.length) { return; }
+    const body = this.#waiting[this.#next];
+    this.#waiting[this.#next++] = undefined;
+    this.#start(body);
+  }
+}
+
+/// /////////////////////////////////////////////////////////////////////////////
 class ItemSMTPStream extends ItemTransform {
   static STATES = {
     cmd: 1,
@@ -352,7 +441,9 @@ class ItemSMTPStream extends ItemTransform {
     this.options = options;
     this.bodyNum = 0;
     this.runningStreams = 0;
+    this.bodies = new BodyQueue(this);
     this.itemPos = 0;
+    this.bdat = []; // The message each side is sending in BDAT chunks, line is the start of the next line
   }
 
   _shouldProcess (item) {
@@ -360,184 +451,264 @@ class ItemSMTPStream extends ItemTransform {
   }
 
   _process (item, callback) {
-    const self = this;
-    const lines = item.data.toString('binary').replace(/\r?\n$/, '').split(/\r?\n|\r/);
-    let state = this.states[item.client];
-    let header = '';
-    let mime;
-    let boundaries = {};
-    let matches;
-    let bodyType = 'file';
-    let bodyName = 'unknown';
-    let boundary;
-
     if (internals.debug > 0) {
       console.log('ItemSMTPStream._process', item);
     }
 
-    function addBuffer (newState, mimeData) {
-      if (mimeData) {
-        const headerInfo = { bodyType, bodyName, bodyNum: ++self.bodyNum, itemPos: ++self.itemPos };
-        const bufferStream = new Stream.PassThrough();
-        const order = self.options['ITEM-SMTP'] ? self.options['ITEM-SMTP'].order || [] : [];
-        const pipes = exports.createPipeline(self.options, order, bufferStream, headerInfo);
-        self.runningStreams++;
-        const heb = new CollectBodyStream(self, item, headerInfo, pipes);
-        pipes[pipes.length - 1].pipe(heb);
-        bufferStream.end(Buffer.from(self.buffers.join('\n') + '\n'));
-      } else {
-        const buf = {
-          client: item.client,
-          ts: item.ts,
-          data: Buffer.from(self.buffers.join('\n') + '\n'),
-          itemPos: ++self.itemPos
-        };
+    const mail = ItemSMTPStream.#newMail(this.states[item.client]);
+    this.#lines(item, item.data.toString('binary'), mail, false);
+    this.states[item.client] = mail.state;
 
-        self.push(buf);
+    if (this.buffers.length > 0) {
+      this.#addBuffer(item, mail, mail.state, false);
+    }
+    callback();
+  }
+
+  // What the line machine has to remember, a message sent in BDAT chunks keeps it between them
+  static #newMail (state) {
+    return { state, header: '', mime: undefined, boundaries: Object.create(null), bodyType: 'file', bodyName: 'unknown' };
+  }
+
+  // Take what data has of the current BDAT chunk, returns the position after it
+  #bdatChunk (item, data, pos) {
+    const bdat = this.bdat[item.client];
+    const part = data.substring(pos, pos + bdat.remaining);
+    bdat.remaining -= part.length;
+    if (bdat.remaining === 0 && bdat.last) {
+      bdat.line += part;
+      this.#bdatEnd(item);
+      return pos + part.length;
+    }
+
+    // A chunk can end anywhere, decode the whole lines. A CR at the end can still get its LF.
+    const end = Math.max(part.lastIndexOf('\n'), part.slice(0, -1).lastIndexOf('\r')) + 1;
+    if (end > 0) {
+      const lines = bdat.line + part.substring(0, end);
+      bdat.line = part.substring(end);
+      this.#bdatLines(item, bdat, lines, false);
+    } else {
+      bdat.line += part;
+    }
+    return pos + part.length;
+  }
+
+  // Decode the rest of a BDAT message
+  #bdatEnd (item) {
+    const bdat = this.bdat[item.client];
+    this.bdat[item.client] = undefined;
+    this.#bdatLines(item, bdat, bdat.line, true);
+  }
+
+  // The text of a message is shown where it was sent, only an attachment waits for the next chunk
+  #bdatLines (item, bdat, lines, end) {
+    const { mail } = bdat;
+    if (bdat.attachment) {
+      if (this.buffers.length > 0) {
+        this.#addBuffer(item, mail, mail.state, false);
       }
-      state = newState;
-      self.buffers = [];
+      this.buffers = bdat.attachment;
+      bdat.attachment = undefined;
+    }
+    this.#lines(item, lines, mail, true);
+
+    if (mail.state === ItemSMTPStream.STATES.mimedata && mail.mime?.doit === 1) {
+      if (end) {
+        this.#addBuffer(item, mail, mail.state, true);
+      } else {
+        bdat.attachment = this.buffers;
+        this.buffers = [];
+      }
+    }
+  }
+
+  #addBuffer (item, mail, newState, mimeData) {
+    if (mimeData) {
+      const headerInfo = { bodyType: mail.bodyType, bodyName: mail.bodyName, bodyNum: ++this.bodyNum, itemPos: ++this.itemPos };
+      const order = this.options['ITEM-SMTP'] ? this.options['ITEM-SMTP'].order || [] : [];
+      this.runningStreams++;
+      const body = this.bodies.add(item, headerInfo, order);
+      body.write(Buffer.from(this.buffers.join('\n') + '\n'));
+      body.end();
+    } else {
+      const buf = {
+        client: item.client,
+        ts: item.ts,
+        data: Buffer.from(this.buffers.join('\n') + '\n'),
+        itemPos: ++this.itemPos
+      };
+
+      this.push(buf);
+    }
+    mail.state = newState;
+    this.buffers = [];
+  }
+
+  // Run the lines of data through the machine. chunk is true for the inside of a BDAT message,
+  // which has no . at the end
+  #lines (item, data, mail, chunk) {
+    let matches;
+    let boundary;
+    const eol = /\r?\n|\r/g;
+    let pos = 0;
+    if (!chunk && this.bdat[item.client]?.remaining > 0) {
+      pos = this.#bdatChunk(item, data, pos);
     }
 
     linesloop:
-    for (let l = 0, llen = lines.length; l < llen; l++) {
-      switch (state) {
-      case ItemSMTPStream.STATES.cmd:
-        this.buffers.push(lines[l]);
+    while (pos < data.length) {
+      const start = pos;
+      eol.lastIndex = pos;
+      const end = eol.exec(data);
+      const line = data.substring(pos, end ? end.index : data.length);
+      pos = end ? eol.lastIndex : data.length;
 
-        if (lines[l].toUpperCase() === 'DATA') {
-          state = ItemSMTPStream.STATES.header;
-          header = '';
-          boundaries = {};
-        } else if (lines[l].toUpperCase() === 'STARTTLS') {
-          state = ItemSMTPStream.STATES.starttls;
+      switch (mail.state) {
+      case ItemSMTPStream.STATES.cmd: {
+        const upper = line.toUpperCase();
+        // A new message or login drops one whose last chunk never came, show what there is of it
+        if (this.bdat[item.client] && upper.match(/^(MAIL|RSET|HELO|EHLO|DATA|STARTTLS|QUIT)\b/)) {
+          if (this.buffers.length > 0) {
+            this.#addBuffer(item, mail, ItemSMTPStream.STATES.cmd, false);
+          }
+          this.#bdatEnd(item);
+        }
+        this.buffers.push(line);
+
+        if ((matches = upper.match(/^BDAT +(\d{1,10})( +LAST)? *$/))) {
+          this.bdat[item.client] ??= { mail: ItemSMTPStream.#newMail(ItemSMTPStream.STATES.header), line: '' };
+          this.bdat[item.client].remaining = +matches[1];
+          this.bdat[item.client].ts = item.ts;
+          this.bdat[item.client].last = matches[2] !== undefined;
+          pos = this.#bdatChunk(item, data, pos);
+        } else if (upper === 'DATA') {
+          mail.state = ItemSMTPStream.STATES.header;
+          mail.header = '';
+          mail.boundaries = Object.create(null);
+        } else if (upper === 'STARTTLS') {
+          mail.state = ItemSMTPStream.STATES.starttls;
         }
         break;
+      }
       case ItemSMTPStream.STATES.header:
-        this.buffers.push(lines[l]);
-        if (lines[l][0] === ' ' || lines[l][0] === '\t') {
-          header += lines[l];
+        this.buffers.push(line);
+        if (line[0] === ' ' || line[0] === '\t') {
+          mail.header += line;
           continue;
         }
-        if (header.substr(0, 13).toLowerCase() === 'content-type:') {
-          if ((matches = header.match(/boundary\s*=\s*("?)([^"]*)\1/))) {
-            boundaries[matches[2]] = 1;
+        if (mail.header.substr(0, 13).toLowerCase() === 'content-type:') {
+          if ((matches = mail.header.match(/boundary\s*=\s*("?)([^"]*)\1/))) {
+            mail.boundaries[matches[2]] = 1;
           }
         }
-        if (lines[l] === '') {
-          state = ItemSMTPStream.STATES.data;
+        if (line === '') {
+          mail.state = ItemSMTPStream.STATES.data;
           continue;
         }
-        header = lines[l];
+        mail.header = line;
         break;
       case ItemSMTPStream.STATES.data:
-        this.buffers.push(lines[l]);
-        if (lines[l] === '.') {
-          state = ItemSMTPStream.STATES.cmd;
+        this.buffers.push(line);
+        if (!chunk && line === '.') {
+          mail.state = ItemSMTPStream.STATES.cmd;
           continue;
         }
 
-        if (lines[l][0] === '-') {
-          boundary = lines[l].substr(2);
-          if (boundary.substr(-2) === '--' && boundaries[boundary.slice(0, -2)]) {
-            addBuffer(ItemSMTPStream.STATES.data, false);
-            this.buffers.push(lines[l]);
-            mime = { line: '', base64: 0, doit: 0 };
+        if (line[0] === '-') {
+          boundary = line.substr(2);
+          if (boundary.substr(-2) === '--' && mail.boundaries[boundary.slice(0, -2)]) {
+            this.#addBuffer(item, mail, ItemSMTPStream.STATES.data, false);
+            this.buffers.push(line);
+            mail.mime = { line: '', base64: 0, doit: 0 };
             continue linesloop;
-          } else if (boundaries[boundary]) {
-            addBuffer(ItemSMTPStream.STATES.mime, false);
-            this.buffers.push(lines[l]);
-            mime = { line: '', base64: 0, doit: 0 };
+          } else if (mail.boundaries[boundary]) {
+            this.#addBuffer(item, mail, ItemSMTPStream.STATES.mime, false);
+            this.buffers.push(line);
+            mail.mime = { line: '', base64: 0, doit: 0 };
             continue linesloop;
           }
         }
         break;
       case ItemSMTPStream.STATES.mime:
-        if (lines[l] === '.') {
-          state = ItemSMTPStream.STATES.cmd;
-          this.buffers.push(lines[l]);
+        if (!chunk && line === '.') {
+          mail.state = ItemSMTPStream.STATES.cmd;
+          this.buffers.push(line);
           continue;
         }
 
-        this.buffers.push(lines[l]);
+        this.buffers.push(line);
 
-        if (!mime) {
-          mime = { line: '', base64: 0, doit: 0 };
+        if (!mail.mime) {
+          mail.mime = { line: '', base64: 0, doit: 0 };
         }
-        if (lines[l][0] === ' ' || lines[l][0] === '\t') {
-          mime.line += lines[l];
+        if (line[0] === ' ' || line[0] === '\t') {
+          if (mail.mime.line.length < MAX_MIME_LINE) { mail.mime.line += line.slice(0, MAX_MIME_LINE); }
           continue;
         }
 
-        if (mime.line.substr(0, 13).toLowerCase() === 'content-type:') {
-          if ((matches = mime.line.match(/boundary\s*=\s*("?)([^"]*)\1/))) {
-            boundaries[matches[2]] = 1;
+        if (mail.mime.line.substr(0, 13).toLowerCase() === 'content-type:') {
+          if ((matches = mail.mime.line.match(/boundary\s*=\s*("?)([^"]*)\1/))) {
+            mail.boundaries[matches[2]] = 1;
           }
-          if ((matches = mime.line.match(/name\s*=\s*("?)([^"]*)\1/))) {
-            bodyName = matches[2];
+          if ((matches = mail.mime.line.match(/name\s*=\s*("?)([^"]*)\1/))) {
+            mail.bodyName = matches[2];
           }
 
-          if (mime.line.match(/content-type: image/i)) {
-            bodyType = 'image';
-          } else if (mime.line.match(/content-type: text/i)) {
-            bodyType = 'text';
+          if (mail.mime.line.match(/content-type: image/i)) {
+            mail.bodyType = 'image';
+          } else if (mail.mime.line.match(/content-type: text/i)) {
+            mail.bodyType = 'text';
           } else {
-            bodyType = 'file';
+            mail.bodyType = 'file';
           }
-        } else if (mime.line.match(/content-disposition:/i)) {
-          if ((matches = mime.line.match(/filename\s*=\s*("?)([^"]*)\1/))) {
-            bodyName = matches[2];
+        } else if (mail.mime.line.match(/content-disposition:/i)) {
+          if ((matches = mail.mime.line.match(/filename\s*=\s*("?)([^"]*)\1/))) {
+            mail.bodyName = matches[2];
           }
-        } else if (mime.line.match(/content-transfer-encoding:.*base64/i)) {
-          mime.base64 = 1;
-          mime.doit = 1;
+        } else if (mail.mime.line.match(/^content-transfer-encoding:/i) && mail.mime.line.toLowerCase().includes('base64')) {
+          mail.mime.base64 = 1;
+          mail.mime.doit = 1;
         }
-        if (lines[l] === '') {
-          addBuffer(ItemSMTPStream.STATES.mimedata, false);
+        if (line === '') {
+          this.#addBuffer(item, mail, ItemSMTPStream.STATES.mimedata, false);
           continue;
         }
-        mime.line = lines[l];
+        mail.mime.line = line.slice(0, MAX_MIME_LINE);
         break;
       case ItemSMTPStream.STATES.mimedata:
-        if (lines[l] === '.') {
-          addBuffer(ItemSMTPStream.STATES.cmd, true);
-          this.buffers.push(lines[l]);
+        if (!chunk && line === '.') {
+          this.#addBuffer(item, mail, ItemSMTPStream.STATES.cmd, true);
+          this.buffers.push(line);
           continue;
         }
 
-        if (lines[l][0] === '-') {
-          boundary = lines[l].substr(2);
-          if (boundary.substr(-2) === '--' && boundaries[boundary.slice(0, -2)]) {
-            addBuffer(ItemSMTPStream.STATES.data, mime.doit === 1);
-            this.buffers.push(lines[l]);
-            mime = { line: '', base64: 0, doit: 0 };
+        if (line[0] === '-') {
+          boundary = line.substr(2);
+          if (boundary.substr(-2) === '--' && mail.boundaries[boundary.slice(0, -2)]) {
+            this.#addBuffer(item, mail, ItemSMTPStream.STATES.data, mail.mime.doit === 1);
+            this.buffers.push(line);
+            mail.mime = { line: '', base64: 0, doit: 0 };
             continue linesloop;
-          } else if (boundaries[boundary]) {
-            addBuffer(ItemSMTPStream.STATES.mime, mime.doit === 1);
-            this.buffers.push(lines[l]);
-            mime = { line: '', base64: 0, doit: 0 };
+          } else if (mail.boundaries[boundary]) {
+            this.#addBuffer(item, mail, ItemSMTPStream.STATES.mime, mail.mime.doit === 1);
+            this.buffers.push(line);
+            mail.mime = { line: '', base64: 0, doit: 0 };
             continue linesloop;
           }
         }
 
-        this.buffers.push(lines[l]);
+        this.buffers.push(line);
         break;
       case ItemSMTPStream.STATES.starttls:
-        if (lines[l].startsWith('EHLO ')) {
-          state = ItemSMTPStream.STATES.cmd;
-          l--;
+        if (line.startsWith('EHLO ')) {
+          mail.state = ItemSMTPStream.STATES.cmd;
+          pos = start;
         } else {
-          state = ItemSMTPStream.STATES.ignore;
+          mail.state = ItemSMTPStream.STATES.ignore;
         }
         break;
       }
     }
-    this.states[item.client] = state;
-
-    if (this.buffers.length > 0) {
-      addBuffer(ItemSMTPStream.STATES.cmd, false);
-    }
-    callback();
   }
 
   bodyDone (item, data, headerInfo) {
@@ -549,6 +720,17 @@ class ItemSMTPStream extends ItemTransform {
   }
 
   _finish (callback) {
+    // Messages still missing their last chunk
+    for (const client of [0, 1]) {
+      if (this.bdat[client]) {
+        const { ts, mail } = this.bdat[client];
+        this.#bdatEnd({ client, ts });
+        if (this.buffers.length > 0) {
+          this.#addBuffer({ client, ts }, mail, mail.state, false);
+        }
+      }
+    }
+
     if (this.runningStreams > 0) {
       this.endCb = callback;
     } else {
@@ -579,9 +761,12 @@ class ItemHTTPStream extends ItemTransform {
   contentLength = [];
   transferEncoding = [];
   contentType = ['', ''];
+  contentEncoding = [];
+  filename = [];
   startPos = [0, 0];
   bodyNum = 0;
   runningStreams = 0;
+  bodies = new BodyQueue(this);
   itemPos = 0;
 
   constructor (options) {
@@ -599,6 +784,41 @@ class ItemHTTPStream extends ItemTransform {
   static parseContentLength (str) {
     const len = /^\s*\d+\s*$/.test(str) ? parseInt(str, 10) : 0;
     return Number.isSafeInteger(len) ? len : 0;
+  }
+
+  // The file name in a Content-Disposition header, filename*=charset'language'percent-encoded is
+  // preferred over filename=, RFC 6266. Without any directory, like a browser saves it.
+  static parseFilename (str) {
+    let filename, extended;
+    for (const [, param, value] of str.matchAll(/;\s*([^=;\s]+)\s*=\s*("(?:\\.|[^"\\])*"|[^;]*)/g)) {
+      const key = param.toLowerCase();
+      const plain = value.trim().replace(/^"|"$/g, '');
+      if (key === 'filename') {
+        filename ??= plain.replace(/\\"/g, '"');
+      } else if (key === 'filename*') {
+        const parts = plain.match(/^([^']*)'[^']*'(.*)$/);
+        if (!parts) { continue; }
+        const bytes = Buffer.from(parts[2]).toString('latin1').replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+        extended ??= Buffer.from(bytes, 'latin1').toString(parts[1].toLowerCase() === 'iso-8859-1' ? 'latin1' : 'utf8');
+      }
+    }
+    return (extended || filename)?.split(/[/\\]/).pop().replace(/[\x00-\x1f\x7f]/g, '').substring(0, 1024).toWellFormed();
+  }
+
+  // The headers that matter for the body, the same for requests and responses
+  processHeader (item, line) {
+    const upper = line.toUpperCase();
+    if (upper.startsWith('CONTENT-LENGTH')) {
+      this.contentLength[item.client] = ItemHTTPStream.parseContentLength(upper.substring(15));
+    } else if (upper.startsWith('CONTENT-TYPE')) {
+      this.contentType[item.client] = upper.substring(14);
+    } else if (upper.startsWith('CONTENT-ENCODING:')) {
+      this.contentEncoding[item.client] = line.substring(17).trim().toLowerCase();
+    } else if (upper.startsWith('CONTENT-DISPOSITION:')) {
+      this.filename[item.client] = ItemHTTPStream.parseFilename(line.substring(20));
+    } else if (upper.startsWith('TRANSFER-ENCODING')) {
+      this.transferEncoding[item.client] = upper.substring(19);
+    }
   }
 
   add (item, endPos) {
@@ -631,6 +851,8 @@ class ItemHTTPStream extends ItemTransform {
       upper = line;
       this.contentLength[item.client] = 0;
       this.transferEncoding[item.client] = '';
+      this.contentEncoding[item.client] = undefined;
+      this.filename[item.client] = undefined;
       if (upper.startsWith('CONNECT')) {
         this.states[item.client] = ItemHTTPStream.STATES.req;
         this.method = 'CONNECT';
@@ -660,14 +882,7 @@ class ItemHTTPStream extends ItemTransform {
         this.add(item, endPos + 1);
         break;
       }
-      upper = line.toUpperCase();
-      if (upper.startsWith('CONTENT-LENGTH')) {
-        this.contentLength[item.client] = ItemHTTPStream.parseContentLength(upper.substring(15));
-      } else if (upper.startsWith('CONTENT-TYPE')) {
-        this.contentType[item.client] = upper.substring(14);
-      } else if (upper.startsWith('TRANSFER-ENCODING')) {
-        this.transferEncoding[item.client] = upper.substring(19);
-      }
+      this.processHeader(item, line);
       break;
 
     case ItemHTTPStream.STATES.req_body_chunk:
@@ -700,14 +915,7 @@ class ItemHTTPStream extends ItemTransform {
         this.add(item, endPos + 1);
         break;
       }
-      upper = line.toUpperCase();
-      if (upper.startsWith('CONTENT-LENGTH')) {
-        this.contentLength[item.client] = ItemHTTPStream.parseContentLength(upper.substring(15));
-      } else if (upper.startsWith('CONTENT-TYPE')) {
-        this.contentType[item.client] = upper.substring(14);
-      } else if (upper.startsWith('TRANSFER-ENCODING')) {
-        this.transferEncoding[item.client] = upper.substring(19);
-      }
+      this.processHeader(item, line);
       break;
 
     case ItemHTTPStream.STATES.res_body_chunk:
@@ -742,13 +950,12 @@ class ItemHTTPStream extends ItemTransform {
 
       if (!this.bufferStream) {
         this.runningStreams++;
-        this.bufferStream = new Stream.PassThrough();
-        mkname(this.bufferStream, 'bufferStream');
 
         const info = {
           bodyNum: ++this.bodyNum,
-          bodyName: this.url?.split(/[/?=]/).pop(),
+          bodyName: this.filename[item.client] || this.url?.split(/[/?=]/).pop(),
           bodyType: 'file',
+          contentEncoding: this.contentEncoding[item.client],
           itemPos: ++this.itemPos
         };
 
@@ -763,12 +970,9 @@ class ItemHTTPStream extends ItemTransform {
         }
 
         const order = this.options['ITEM-HTTP'] ? this.options['ITEM-HTTP'].order || [] : [];
-        const pipes = exports.createPipeline(this.options, order, this.bufferStream, info);
-
         item.bodyNum = info.bodyNum;
         item.bodyName = info.bodyName;
-        const heb = new CollectBodyStream(this, item, info, pipes);
-        pipes[pipes.length - 1].pipe(heb);
+        this.bufferStream = this.bodies.add(item, info, order);
       }
 
       this.bufferStream.write(item.data.slice(pos, pos + used));
@@ -835,6 +1039,7 @@ class ItemHexFormatterStream extends Transform {
     super({ objectMode: true });
     mkname(this, 'ItemHexFormatterStream');
     this.showOffsets = options['ITEM-HEX'] ? options['ITEM-HEX'].showOffsets || false : false;
+    this.options = options;
   }
 
   _transform (item, encoding, callback) {
@@ -842,10 +1047,26 @@ class ItemHexFormatterStream extends Transform {
       return callback(null, item);
     }
 
-    let out = '<pre>';
     let i, ilen;
 
-    const input = item.data;
+    const input = renderData(this.options, item);
+
+    // find-in-packets: per-byte hit mask + per-match start byte (for anchoring)
+    let hit = null;
+    let starts = null;
+    if (this.options.find) {
+      const ranges = findMatchRanges(input, this.options);
+      if (ranges.length) {
+        hit = new Uint8Array(input.length);
+        starts = new Uint8Array(input.length);
+        for (const [s, e] of ranges) {
+          if (s < input.length) { starts[s] = 1; }
+          for (let b = s; b < e && b < input.length; b++) { hit[b] = 1; }
+        }
+      }
+    }
+
+    let out = '<pre>';
     for (let pos = 0, poslen = input.length; pos < poslen; pos += 16) {
       const line = input.slice(pos, Math.min(pos + 16, input.length));
       if (this.showOffsets) {
@@ -858,8 +1079,13 @@ class ItemHexFormatterStream extends Transform {
           out += ' ';
         }
         if (i < line.length) {
+          const b = pos + i;
           const paddedLine = line[i].toString(16).padStart(2, '0');
-          out += paddedLine;
+          if (hit && hit[b]) {
+            out += '<span class="find-hit' + (starts[b] ? ' find-hit-start' : '') + '">' + paddedLine + '</span>';
+          } else {
+            out += paddedLine;
+          }
         } else {
           out += '  ';
         }
@@ -868,10 +1094,11 @@ class ItemHexFormatterStream extends Transform {
       out += ' ';
 
       for (i = 0, ilen = line.length; i < ilen; i++) {
-        if (line[i] <= 32 || line[i] > 128) {
-          out += '.';
+        const ch = (line[i] <= 32 || line[i] > 128) ? '.' : ArkimeUtil.safeStr(line.toString('ascii', i, i + 1));
+        if (hit && hit[pos + i]) {
+          out += '<span class="find-hit">' + ch + '</span>';
         } else {
-          out += ArkimeUtil.safeStr(line.toString('ascii', i, i + 1));
+          out += ch;
         }
       }
       out += '\n';
@@ -905,6 +1132,106 @@ function createItemSorterStream (options) {
   stream.items = [];
   return stream;
 }
+/// /////////////////////////////////////////////////////////////////////////////
+// find-in-packets: match on the raw item bytes so a hit highlights in every render
+// mode. find = { search, searchType, regex }.
+
+// Merge sorted [start,end) ranges, collapsing overlaps/adjacency.
+function mergeRanges (ranges) {
+  if (ranges.length < 2) { return ranges; }
+  ranges.sort((a, b) => a[0] - b[0]);
+  const out = [ranges[0]];
+  for (let i = 1; i < ranges.length; i++) {
+    const last = out[out.length - 1];
+    if (ranges[i][0] <= last[1]) {
+      last[1] = Math.max(last[1], ranges[i][1]);
+    } else {
+      out.push(ranges[i]);
+    }
+  }
+  return out;
+}
+
+function findMatchRanges (buf, options) {
+  const spec = options?.find;
+  if (!spec || !spec.search) { return []; }
+  options[findLeft] ??= MAX_FIND_BYTES;
+  const ranges = [];
+  // false once the decode has highlighted as much as it can
+  const add = (start, end) => {
+    end = Math.min(end, start + options[findLeft]);
+    if (end > start) { ranges.push([start, end]); }
+    options[findLeft] -= end - start;
+    return options[findLeft] > 0;
+  };
+  if (options[findLeft] <= 0) { return ranges; }
+  try {
+    switch (spec.searchType) {
+    case 'asciicase':
+    case 'ascii': {
+      const ci = spec.searchType === 'ascii';
+      const hay = ci ? buf.toString('latin1').toLowerCase() : buf.toString('latin1');
+      const needle = ci ? spec.search.toLowerCase() : spec.search;
+      if (!needle) { break; }
+      let i = 0;
+      while ((i = hay.indexOf(needle, i)) !== -1) {
+        if (!add(i, i + needle.length)) { break; }
+        i += needle.length;
+      }
+      break;
+    }
+    case 'hex': {
+      const hay = buf.toString('hex');
+      const needle = spec.search.toLowerCase().replace(/[^0-9a-f]/g, '');
+      if (!needle) { break; }
+      let i = 0;
+      while ((i = hay.indexOf(needle, i)) !== -1) {
+        if (i % 2 === 0 && !add(i / 2, Math.ceil((i + needle.length) / 2))) { break; } // byte-aligned only
+        i += 1;
+      }
+      break;
+    }
+    case 'regex':
+    case 'hexregex': {
+      if (!spec.regex) { break; }
+      const hex = spec.searchType === 'hexregex';
+      const hay = hex ? buf.toString('hex') : buf.toString('latin1');
+      spec.regex.lastIndex = 0;
+      let m;
+      while ((m = spec.regex.exec(hay)) !== null) {
+        if (m[0].length === 0) { spec.regex.lastIndex++; continue; }
+        const more = hex
+          ? add(Math.floor(m.index / 2), Math.ceil((m.index + m[0].length) / 2))
+          : add(m.index, m.index + m[0].length);
+        if (!more) { break; }
+      }
+      break;
+    }
+    }
+  } catch (e) { /* bad search -> no highlights */ }
+  return mergeRanges(ranges);
+}
+
+// The item's escaped text with find matches wrapped in find-hit spans (ascii/utf8/natural).
+function findWrapDecoded (item, options, encoding, naturalBr) {
+  const buf = renderData(options, item);
+  const ranges = findMatchRanges(buf, options);
+  const esc = (a, b) => {
+    const s = ArkimeUtil.safeStr(buf.toString(encoding, a, b));
+    return naturalBr ? s.replace(/\r?\n/g, '<br>') : s;
+  };
+  if (!ranges.length) { return esc(0, buf.length); }
+  let out = '';
+  let pos = 0;
+  for (const [s, e] of ranges) {
+    if (s > pos) { out += esc(pos, s); }
+    out += '<span class="find-hit find-hit-start">' + esc(s, e) + '</span>';
+    pos = e;
+  }
+  out += esc(pos, buf.length);
+  return out;
+}
+
 /// /////////////////////////////////////////////////////////////////////////////
 
 module.exports = exports = {};
@@ -963,19 +1290,19 @@ exports.register('ITEM-PRINTER', through.ctor({ objectMode: true }, function (it
 exports.register('ITEM-HEX', ItemHexFormatterStream);
 exports.register('ITEM-UTF8', through.ctor({ objectMode: true }, function (item, encoding, callback) {
   if (item.html === undefined) {
-    item.html = '<pre>' + ArkimeUtil.safeStr(item.data.toString('utf8')) + '</pre>';
+    item.html = '<pre>' + findWrapDecoded(item, this.options, 'utf8', false) + '</pre>';
   }
   callback(null, item);
 }));
 exports.register('ITEM-ASCII', through.ctor({ objectMode: true }, function (item, encoding, callback) {
   if (item.html === undefined) {
-    item.html = '<pre>' + ArkimeUtil.safeStr(item.data.toString('binary')) + '</pre>';
+    item.html = '<pre>' + findWrapDecoded(item, this.options, 'latin1', false) + '</pre>';
   }
   callback(null, item);
 }));
 exports.register('ITEM-NATURAL', through.ctor({ objectMode: true }, function (item, encoding, callback) {
   if (item.html === undefined) {
-    item.html = ArkimeUtil.safeStr(item.data.toString()).replace(/\r?\n/g, '<br>');
+    item.html = findWrapDecoded(item, this.options, 'utf8', true);
   }
   callback(null, item);
 }));

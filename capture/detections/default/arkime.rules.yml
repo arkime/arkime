@@ -1,0 +1,163 @@
+# Copyright Andy Wick
+# SPDX-License-Identifier: Apache-2.0
+#
+# DO NOT EDIT - arkime.rules.yml is installed by Arkime in
+# /opt/arkime/share/detections and replaced on every upgrade.
+#
+# Detections most networks want, on by default. To turn one off, lower its severity
+# or change it, list it in /opt/arkime/etc/detections.tuning.yml, there is a
+# commented detections.tuning.yml.sample next to it. To turn them all off add
+# arkime.rules.yml to disableDetections.
+#
+# Internal means the $internal system shortcut, your organization's own networks
+# like HOME_NET, and private address space until an admin sets it. Set it to your
+# networks, public ranges included, or exposed-remote-access and smb-to-internet
+# see internal hosts on public addresses as the internet.
+#
+# See https://arkime.com/detections
+version: 1
+rules:
+  - name: "Cleartext credentials"
+    when: "fieldSet"
+    expression: >
+      http.authtype == basic
+      || ldap.authtype == simple
+      || (protocols == [ftp, telnet, pop3, imap] && has(user) && user != [anonymous, ftp] && protocols != ntlm)
+    detect:
+      id: arkime.cleartext-credentials
+      severity: high
+      category: policy-violation
+      scope: pair
+      suppress: 86400
+      mitre: T1040, T1552
+      message: "A login was sent unencrypted: HTTP basic auth, an LDAP simple bind, or an FTP, telnet, POP3 or IMAP user"
+
+  - name: "SMBv1 in use"
+    when: "fieldSet"
+    expression: 'smb.dialect == "NT LM 0.12"'
+    detect:
+      id: arkime.smb1
+      severity: high
+      category: policy-violation
+      scope: pair
+      suppress: 86400
+      mitre: T1210
+      cve: CVE-2017-0144
+      reference: https://learn.microsoft.com/en-us/windows-server/storage/file-server/troubleshoot/detect-enable-and-disable-smbv1-v2-v3
+      message: "A client and server talked SMBv1, which EternalBlue and WannaCry spread over"
+
+  - name: "Remote access reached from the internet"
+    when: "fieldSet"
+    expression: "protocols.confirmed == [smb, rdp, vnc, telnet, winrm] && ip.src != $internal && ip.dst == $internal"
+    detect:
+      id: arkime.exposed-remote-access
+      severity: high
+      category: policy-violation
+      scope: dst
+      suppress: 86400
+      mitre: T1133, T1021
+      reference: https://www.cisa.gov/stopransomware/misconfigurations-and-weaknesses-known-be-used-ransomware-campaigns
+      message: "An internal host answered SMB, RDP, VNC, telnet or WinRM from an internet address"
+
+  - name: "SMB to the internet"
+    when: "fieldSet"
+    expression: "protocols == smb && ip.src == $internal && ip.dst != $internal"
+    detect:
+      id: arkime.smb-to-internet
+      severity: high
+      category: policy-violation
+      scope: pair
+      mitre: T1187
+      cve: CVE-2023-23397
+      message: "An internal host connected to SMB on the internet, which can leak its NTLM hash"
+
+  - name: "Remote service, task or registry save"
+    when: "fieldSet"
+    expression: "dcerpc.call == [svcctl:12, svcctl:24, svcctl:44, svcctl:45, atsvc:0, winreg:20, winreg:31]"
+    detect:
+      id: arkime.remote-execution
+      severity: high
+      category: attempted-admin
+      scope: pair
+      mitre: T1569.002, T1053.002, T1003.002
+      message: "A remote service or scheduled job was created, or a registry hive saved, over DCE/RPC, like PsExec, atexec or secretsdump"
+
+  - name: "Authentication coercion"
+    when: "fieldSet"
+    expression: "dcerpc.interface == [efsrpc, efsr] || dcerpc.call == [dfsnm:12, dfsnm:13]"
+    detect:
+      id: arkime.auth-coercion
+      severity: high
+      category: attempted-admin
+      scope: pair
+      mitre: T1187
+      cve: CVE-2021-36942
+      message: "EFSRPC or DFS namespace calls that PetitPotam and DFSCoerce use to make a server authenticate to an attacker"
+
+  - name: "Cobalt Strike default certificate"
+    when: "fieldSet"
+    # The teamserver script makes a new key with this subject when it has none, the hash is a copy that shipped with one
+    expression: 'cert.sha256 == 87f2085c32b6a2cc709b365f55873e207a9caa10bffecf2fd16d3cf9d94d390c || (cert.subject.cn == "major cobalt strike" && cert.subject.on == cobaltstrike)'
+    detect:
+      id: arkime.cobaltstrike-cert
+      severity: high
+      category: command-and-control
+      scope: pair
+      mitre: T1071.001, T1573.002
+      reference: https://www.elastic.co/guide/en/security/current/default-cobalt-strike-team-server-certificate.html
+      message: "A TLS server used the certificate a Cobalt Strike team server makes by default"
+
+  - name: "Compromised CA"
+    when: "fieldSet"
+    # eMudhra's G3B and G3C intermediates and their Sectigo cross-signs, whose private keys were recovered
+    # from their public keys in October 2026
+    expression: >-
+      cert.sha256 == [42c4accd12c4f59597925e1a08a7a90102608543809308d50ec427e118ba1493,
+      0164d7ceae5bb909c272af151ff44b1177ae9b47d9424b94f1d9558c30934d19,
+      e7568fe6e12331f4fd7de61da4c7559d0f8eb192a218d4741a3ba75184333838,
+      432ec25f0d28de9006d97bf752f17bbb2cd41f669933fcb072d9a1148d0261f3,
+      9e39de2881273acc225a149c72ba3e0f51424963669ab633ee1dc7df5db067b4,
+      4b2460a466f95fd40113bcdcca2ceb29b3b093921de45474da7df48874c630b1,
+      98b896625c0c230adeec3eb2cf6aad5001ecf9156a68644e82374ce5833bc25b,
+      cb6e15165ac802e9b3f993f16c25d41f4e81c21ebde71ae1b012ac00bf9c7c3f,
+      45a883f349aedfd5f3a649b5498ffb121712ba8b448f3f2a91dbc5a766fcddbe,
+      5f1ded4dd590af74631290cf073b122a2aac6a1fa479778a0bd43579bd832699,
+      579480aea166290bd3c643589e795fc0d0e54e86505d180f1dff99efd3199512,
+      62b7f9868263f72f6911fc78ceaf72c1979158b7368bf648683bb2aa39b02e72,
+      7485b51c0ed192878fa1d2f948fb529ae1842cc5086c4b67f7be5b2039de9489,
+      fd9d5c2dbbd4995ab69b8d50c439d9527b00529199c2fd01b2174eb58f07021f,
+      a496e23ac0cab8155fc9b117b97eae368efcbb9041aec8804d5a308d2d01c2d8,
+      84112972b8e59d14560ae7e7119654474aad119990cf3722bfc1e3b91615e1fd] ||
+      cert.subject.cn == ["em dv tls ca - g3b", "em dv tls ca - g3c", "em ev tls ca - g3b", "em ev tls ca - g3c",
+                          "em ov tls ca - g3b", "em ov tls ca - g3c", "em ov cs ca - g3b", "em ov cs ca - g3c"] ||
+      cert.issuer.cn == ["em dv tls ca - g3b", "em dv tls ca - g3c", "em ev tls ca - g3b", "em ev tls ca - g3c",
+                         "em ov tls ca - g3b", "em ov tls ca - g3c", "em ov cs ca - g3b", "em ov cs ca - g3c"]
+    detect:
+      id: arkime.compromised-ca
+      severity: high
+      category: policy-violation
+      scope: pair
+      mitre: T1588.004, T1557
+      reference: https://bugzilla.mozilla.org/show_bug.cgi?id=2083449
+      message: "A certificate from a CA whose private key is public, anyone can forge certificates it signs"
+
+  - name: "Remote access or tunnel service"
+    when: "fieldSet"
+    expression: >
+      host.dns == [anydesk.com, *.anydesk.com, screenconnect.com, *.screenconnect.com, teamviewer.com, *.teamviewer.com,
+                   splashtop.com, *.splashtop.com, atera.com, *.atera.com, rustdesk.com, *.rustdesk.com,
+                   getscreen.me, *.getscreen.me, remotepc.com, *.remotepc.com, *.netsupportsoftware.com,
+                   *.ngrok.io, *.ngrok.app, *.ngrok-free.app, *.ngrok-free.dev, *.trycloudflare.com, *.loca.lt, serveo.net, *.serveo.net]
+      || host.http == [anydesk.com, *.anydesk.com, screenconnect.com, *.screenconnect.com, teamviewer.com, *.teamviewer.com,
+                   splashtop.com, *.splashtop.com, atera.com, *.atera.com, rustdesk.com, *.rustdesk.com,
+                   getscreen.me, *.getscreen.me, remotepc.com, *.remotepc.com, *.netsupportsoftware.com,
+                   *.ngrok.io, *.ngrok.app, *.ngrok-free.app, *.ngrok-free.dev, *.trycloudflare.com, *.loca.lt, serveo.net, *.serveo.net]
+    detect:
+      id: arkime.remote-access-service
+      severity: medium
+      category: policy-violation
+      scope: src
+      suppress: 86400
+      mitre: T1219, T1572
+      reference: https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-025a
+      message: "A host used a remote access tool, like AnyDesk or ScreenConnect, or a tunnel service, like ngrok"

@@ -120,11 +120,11 @@ is($json->{result}->{structuredContent}->{itype}, "ip", "cont3xt_classify detect
 # web ui links use arkimeWebURL from the test config; classify only prefills
 is($json->{result}->{structuredContent}->{uiUrl}, "http://localhost:3218/?b=OC44LjguOA%3D%3D", "cont3xt_classify links to the prefilled search page");
 
-# b is latin1 base64, wider chars have no link
+# b is latin1 base64, or u. and utf8 base64 with wider chars
 $json = callTool("cont3xt_classify", '{"query":"bücher.de"}');
 is($json->{result}->{structuredContent}->{uiUrl}, "http://localhost:3218/?b=YvxjaGVyLmRl", "cont3xt_classify encodes b the way the ui does");
 $json = callTool("cont3xt_classify", '{"query":"例え.jp"}');
-ok(!defined $json->{result}->{structuredContent}->{uiUrl}, "cont3xt_classify has no link for a query the ui cannot encode");
+is($json->{result}->{structuredContent}->{uiUrl}, "http://localhost:3218/?b=u.5L6L44GILmpw", "cont3xt_classify links to a query with wider chars");
 
 $json = callTool("cont3xt_classify", '{"query":"example.com"}');
 is($json->{result}->{structuredContent}->{itype}, "domain", "cont3xt_classify detects a domain");

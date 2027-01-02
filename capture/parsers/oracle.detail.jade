@@ -1,5 +1,5 @@
 if (session.oracle)
-  div.sessionDetailMeta.bold oracle
+  +sectionTitle("oracle.title", "Oracle")
   dl.sessionDetailMeta
     +arrayList(session.oracle, "user", "Users", "oracle.user")
     +arrayList(session.oracle, "host", "Hosts", "oracle.host")

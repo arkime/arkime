@@ -69,7 +69,7 @@ onUpdated(() => { // data is rendered
           color="info"
           size="64"
           indeterminate />
-        <p>Rendering array...</p>
+        <p>{{ $t('cont3xt.card.renderingArray') }}</p>
       </div>
     </v-overlay>
 
@@ -94,7 +94,7 @@ onUpdated(() => { // data is rendered
           variant="text"
           color="primary"
           :disabled="arrayLen <= size">
-          show less...
+          {{ $t('cont3xt.card.showLess') }}
         </v-btn>
         <v-btn
           @click="showAll"
@@ -102,7 +102,7 @@ onUpdated(() => { // data is rendered
           variant="text"
           color="primary"
           :disabled="arrayLen >= arrayData.length">
-          show ALL
+          {{ $t('cont3xt.card.showAll') }}
         </v-btn>
         <v-btn
           @click="showMore"
@@ -110,7 +110,7 @@ onUpdated(() => { // data is rendered
           variant="text"
           color="primary"
           :disabled="arrayLen >= arrayData.length">
-          show more...
+          {{ $t('cont3xt.card.showMore') }}
         </v-btn>
       </div>
     </template>

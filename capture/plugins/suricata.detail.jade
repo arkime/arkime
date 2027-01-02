@@ -1,5 +1,5 @@
 if (session.suricata)
-  div.sessionDetailMeta.bold Suricata
+  +sectionTitle("suricata.title", "Suricata")
   dl.sessionDetailMeta
     +arrayList(session.suricata, "signature", "Signature", "suricata.signature")
     +arrayList(session.suricata, "category", "Category", "suricata.category")
@@ -8,3 +8,7 @@ if (session.suricata)
     +arrayList(session.suricata, "gid", "Gid", "suricata.gid")
     +arrayList(session.suricata, "severity", "Severity", "suricata.severity")
     +arrayList(session.suricata, "signatureId", "Signature Id", "suricata.signatureId")
+    +arrayList(session.suricata, "ndpiProtocol", "nDPI Protocol", "suricata.ndpi.protocol")
+    +arrayList(session.suricata, "ndpiCategory", "nDPI Category", "suricata.ndpi.category")
+    +arrayList(session.suricata, "ndpiBreed", "nDPI Breed", "suricata.ndpi.breed")
+    +arrayList(session.suricata, "ndpiRisk", "nDPI Risk", "suricata.ndpi.risk")

@@ -54,6 +54,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "snmp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 51
@@ -159,6 +162,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "snmp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 52
@@ -263,6 +269,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "snmp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 56
@@ -367,6 +376,9 @@
      "udp"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "snmp"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 56

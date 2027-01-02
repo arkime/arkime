@@ -5,26 +5,74 @@
     "@timestamp" : "SET",
     "cert" : [
      {
+      "exponent" : 65537,
       "hash" : "d5:14:6c:45:45:60:f6:78:1e:67:bb:5a:67:b6:89:d4:98:a2:ec:2e",
       "issuerCN" : [
        "molochftw"
       ],
+      "issuerDN" : "CN=molochftw",
+      "keyLength" : 1024,
       "notAfter" : 1521991598000,
       "notBefore" : 1519399598000,
       "publicAlgorithm" : "rsaEncryption",
       "remainingDays" : 29,
       "remainingSeconds" : 2591473,
       "serial" : "00b27e45d092b4dddf",
+      "sha256" : "a8364f9035b2931c1b14697b7ede7f897e6dcd06553716bebd8b9953e937cb4a",
+      "signatureAlgorithm" : "sha1WithRSAEncryption",
       "subjectCN" : [
        "molochftw"
       ],
+      "subjectDN" : "CN=molochftw",
       "validDays" : 30,
-      "validSeconds" : 2592000
+      "validSeconds" : 2592000,
+      "version" : 3
      }
     ],
     "certCnt" : 1,
     "client" : {
      "bytes" : 1189
+    },
+    "clientCert" : [
+     {
+      "exponent" : 65537,
+      "hash" : "ae:cd:2f:b0:30:0e:e6:08:8e:d6:47:b0:27:b4:68:41:95:01:4d:3f",
+      "issuerCN" : [
+       "mo"
+      ],
+      "issuerDN" : "C=CH,O=LO,CN=MO",
+      "issuerON" : [
+       "LO"
+      ],
+      "keyLength" : 1024,
+      "notAfter" : 1521991500000,
+      "notBefore" : 1519399500000,
+      "publicAlgorithm" : "rsaEncryption",
+      "remainingDays" : 29,
+      "remainingSeconds" : 2591375,
+      "serial" : "00d075a8a00d0454a8",
+      "sha256" : "28ab6f96a4eb1bba1c72fb980c07fc83d5816a6629ee1ebd9613b9e62d4a6805",
+      "signatureAlgorithm" : "sha1WithRSAEncryption",
+      "subjectCN" : [
+       "mo"
+      ],
+      "subjectDN" : "C=CH,O=LO,CN=MO",
+      "subjectON" : [
+       "LO"
+      ],
+      "validDays" : 30,
+      "validSeconds" : 2592000,
+      "version" : 3
+     }
+    ],
+    "clientCertCnt" : 1,
+    "crypto" : {
+     "kex" : [
+      "classical"
+     ],
+     "kexOffer" : [
+      "classical"
+     ]
     },
     "destination" : {
      "bytes" : 6086,
@@ -40,6 +88,9 @@
      64
     ],
     "dstTTLCnt" : 1,
+    "encrypted" : [
+     "tls"
+    ],
     "fileId" : [],
     "firstPacket" : 1519400125658,
     "initRTT" : 0,
@@ -105,6 +156,9 @@
      "tls"
     ],
     "protocolCnt" : 2,
+    "protocolConfirmed" : [
+     "tls"
+    ],
     "segmentCnt" : 1,
     "server" : {
      "bytes" : 5526
@@ -125,9 +179,10 @@
     ],
     "srcTTLCnt" : 1,
     "tags" : [
-     "cert:self-signed"
+     "cert:self-signed",
+     "clientcert:self-signed"
     ],
-    "tagsCnt" : 1,
+    "tagsCnt" : 2,
     "tcpSynAckValidated" : true,
     "tcpSynValidated" : true,
     "tcpflags" : {
@@ -155,6 +210,9 @@
      "cipherCnt" : 1,
      "dstSessionId" : [
       "d8085c19d95282c3729bf84782c55e9464780f2721648365a55ad6be14ede710"
+     ],
+     "handshake" : [
+      "full"
      ],
      "ja3" : [
       "03e697d7655911e630ee3ee8e2a02ba4"
