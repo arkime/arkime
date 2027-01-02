@@ -132,7 +132,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         Die Navigationsleiste oben auf jeder Seite verlinkt die Seiten Arkime, Sitzungen, SPI-Ansicht, SPI-Grafik,
         Jagd, Erkennungen und Featherprint.
-        Die übrigen Seiten befinden sich im Menü „System“ und im Benutzermenü auf der rechten Seite der Leiste.
+        Die übrigen Seiten befinden sich im Menü „System“, dem letzten nach diesen Links, und im Benutzermenü auf der rechten Seite der Leiste.
         Einige Einträge erscheinen nur, wenn Sie Zugriff darauf haben:
         Jagd erfordert die Berechtigung zur Paketsuche, Erkennungen, Featherprint, Dateien und Statistik können pro Benutzer ausgeblendet werden,
         und Hochladen erscheint nur, wenn der Administrator einen Upload-Befehl konfiguriert hat und Sie eine Upload-Rolle besitzen.
@@ -1860,7 +1860,7 @@ SPDX-License-Identifier: Apache-2.0
         Verwaltung
       </h3>
       <p>
-        Der Bereich „Verwaltung“ des Menüs „System“ auf der rechten Seite der Navigationsleiste enthält die Verwaltungsseiten.
+        Der Bereich „Verwaltung“ des Menüs „System“ in der Navigationsleiste enthält die Verwaltungsseiten.
         Jede Seite wird nur den Benutzern angezeigt, die sie verwenden dürfen, und der Bereich ist ausgeblendet, wenn Sie keine davon verwenden dürfen.
       </p>
       <div>

@@ -35,6 +35,14 @@ SPDX-License-Identifier: Apache-2.0
               :class="{'nav-shortcut-active': getShiftKeyHold}">{{ item.parts.key }}</span><span>{{ item.parts.after }}</span>
           </v-btn>
         </template>
+
+        <!-- system menu: the admin pages -->
+        <NavMenu
+          v-if="adminItems.length"
+          :more-items="adminItems"
+          :more-label="$t('navigation.admin')"
+          :label="$t('navigation.system')"
+          :active-pill-style="activePillStyle" />
       </div>
 
       <v-spacer />
@@ -69,15 +77,6 @@ SPDX-License-Identifier: Apache-2.0
             {{ $t('navigation.helpTip') }}
           </v-tooltip>
         </v-btn>
-
-        <!-- system menu: the admin pages -->
-        <NavMenu
-          v-if="adminItems.length"
-          :more-items="adminItems"
-          :more-label="$t('navigation.admin')"
-          :label="$t('navigation.system')"
-          :active-pill-style="activePillStyle"
-          additional-classes="ms-1" />
 
         <!-- user menu: Settings, History and Language -->
         <NavMenu

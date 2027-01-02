@@ -50,6 +50,15 @@ SPDX-License-Identifier: Apache-2.0
             </v-tooltip>
           </v-btn>
         </template>
+
+        <!-- system menu: Files, Stats and Upload, then the admin pages -->
+        <NavMenu
+          v-if="systemItems.length || adminItems.length"
+          :items="systemItems"
+          :more-items="adminItems"
+          :more-label="$t('navigation.admin')"
+          :label="$t('navigation.system')"
+          :active-pill-style="activePillStyle" />
       </div>
 
       <v-spacer />
@@ -82,17 +91,8 @@ SPDX-License-Identifier: Apache-2.0
           <v-tooltip activator="parent">{{ $t('navigation.toggleTopStuffTip') }}</v-tooltip>
         </v-btn>
 
-        <!-- the database health (i) doubles as the System menu's icon -->
+        <!-- database health -->
         <e-s-health class="ms-2" />
-
-        <NavMenu
-          v-if="systemItems.length || adminItems.length"
-          :items="systemItems"
-          :more-items="adminItems"
-          :more-label="$t('navigation.admin')"
-          :label="$t('navigation.system')"
-          :active-pill-style="activePillStyle"
-          additional-classes="ms-1" />
 
         <NavMenu
           :items="accountItems"

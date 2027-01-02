@@ -132,7 +132,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         La barra de navegación en la parte superior de cada página enlaza a las páginas Arkime, Sesiones, Vista SPI, Gráfico SPI,
         Búsqueda, Detecciones y Featherprint.
-        Las demás páginas están en el menú Sistema y en el menú de usuario, en el lado derecho de la barra.
+        Las demás páginas están en el menú Sistema, el último después de estos enlaces, y en el menú de usuario, en el lado derecho de la barra.
         Algunos elementos solo aparecen cuando tienes acceso a ellos:
         Búsqueda requiere el permiso de búsqueda en paquetes, Detecciones, Featherprint, Archivos y Estadísticas se pueden ocultar por usuario,
         y Subir solo aparece cuando el administrador configuró un comando de carga y tienes un rol de carga.
@@ -1860,7 +1860,7 @@ SPDX-License-Identifier: Apache-2.0
         Administración
       </h3>
       <p>
-        La sección Administración del menú Sistema, en el lado derecho de la barra de navegación, contiene las páginas de administración.
+        La sección Administración del menú Sistema, en la barra de navegación, contiene las páginas de administración.
         Cada página solo se lista para los usuarios que pueden usarla, y la sección se oculta si no puedes usar ninguna de ellas.
       </p>
       <div>

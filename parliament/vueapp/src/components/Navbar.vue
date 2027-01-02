@@ -37,6 +37,14 @@ SPDX-License-Identifier: Apache-2.0
           exact>
           {{ $t('navigation.issues') }}
         </v-btn>
+
+        <!-- system menu: parliament's settings and the admin pages -->
+        <NavMenu
+          v-if="adminItems.length"
+          :more-items="adminItems"
+          :more-label="$t('navigation.admin')"
+          :label="$t('navigation.system')"
+          :active-pill-style="activePillStyle" />
       </div>
 
       <v-spacer />
@@ -115,15 +123,6 @@ SPDX-License-Identifier: Apache-2.0
             {{ $t('navigation.helpTip') }}
           </v-tooltip>
         </v-btn>
-
-        <!-- system menu: parliament's settings and the admin pages -->
-        <NavMenu
-          v-if="adminItems.length"
-          :more-items="adminItems"
-          :more-label="$t('navigation.admin')"
-          :label="$t('navigation.system')"
-          :active-pill-style="activePillStyle"
-          additional-classes="ms-1" />
 
         <!-- user menu: Language (parliament has no per-user pages) -->
         <NavMenu

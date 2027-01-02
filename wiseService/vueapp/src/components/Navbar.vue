@@ -36,6 +36,14 @@ SPDX-License-Identifier: Apache-2.0
           class="arkime-nav-btn">
           {{ $t('navigation.query') }}
         </v-btn>
+
+        <!-- system menu: Config, then the admin pages -->
+        <NavMenu
+          :items="systemItems"
+          :more-items="adminItems"
+          :more-label="$t('navigation.admin')"
+          :label="$t('navigation.system')"
+          :active-pill-style="activePillStyle" />
       </div>
 
       <v-spacer />
@@ -70,15 +78,6 @@ SPDX-License-Identifier: Apache-2.0
           hide-details
           class="stats-interval-select ms-2"
           prepend-inner-icon="mdi-refresh" />
-
-        <!-- system menu: Config, then the admin pages -->
-        <NavMenu
-          :items="systemItems"
-          :more-items="adminItems"
-          :more-label="$t('navigation.admin')"
-          :label="$t('navigation.system')"
-          :active-pill-style="activePillStyle"
-          additional-classes="ms-1" />
 
         <!-- user menu: Settings (themes) and Language -->
         <NavMenu

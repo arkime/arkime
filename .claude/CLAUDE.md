@@ -136,6 +136,9 @@ viewer/vueapp/
 
 All services follow this pattern. Common components live in common/vueapp/.
 
+### Window Size
+The UI is designed for windows 1280px and wider. Wide data pages such as Stats need about 1440px to show everything.
+
 ### Development Workflow
 - Frontend: Vite dev server with hot reload (port configured in parentapp/vueapp/vite.config.mjs)
 - Backend: nodemon auto-restarts on changes

@@ -4,7 +4,7 @@ SPDX-License-Identifier: Apache-2.0
 -->
 <template>
   <v-menu
-    location="bottom end"
+    :location="iconOnly ? 'bottom end' : 'bottom start'"
     :eager="eager">
     <template #activator="{ props: activatorProps }">
       <v-btn
@@ -15,7 +15,7 @@ SPDX-License-Identifier: Apache-2.0
         :variant="isActive ? 'flat' : 'text'"
         :style="isActive ? activePillStyle : null"
         append-icon="mdi-menu-down"
-        :class="['arkime-nav-btn', additionalClasses]">
+        :class="['arkime-nav-btn', { 'arkime-nav-btn-icon': iconOnly }]">
         <v-icon
           v-if="icon"
           :start="!iconOnly"
@@ -27,7 +27,7 @@ SPDX-License-Identifier: Apache-2.0
     </template>
     <v-list
       density="compact"
-      class="arkime-nav-list">
+      class="arkime-nav-menu-list">
       <v-list-item
         v-for="item in items"
         :key="item.name"
@@ -98,10 +98,6 @@ export default {
       type: Boolean,
       default: false
     },
-    additionalClasses: {
-      type: String,
-      default: ''
-    },
     // same pill treatment the top-level nav buttons use when active
     activePillStyle: {
       type: Object,
@@ -118,21 +114,21 @@ export default {
 </script>
 
 <style scoped>
-/* dropdowns sit among the right-side icons, so they get less padding
-   than the page links on the left (which use 12px) */
-.v-btn.arkime-nav-btn {
+/* an icon-only dropdown sits among the right-side icons, so it gets less
+   padding than the page links on the left (which use 12px) */
+.v-btn.arkime-nav-btn-icon {
   padding: 0 6px !important;
 }
 /* the same gap after an icon or the language flag, so every row's text
    starts in one column (Vuetify leaves 32px after an icon, less after
    other content) */
-.arkime-nav-list :deep(.v-list-item__spacer) {
+.arkime-nav-menu-list :deep(.v-list-item__spacer) {
   width: 12px !important;
 }
 /* a section heading (Admin) starts where the rows' text does, a size up
    and bold so it reads as a heading; it keeps Vuetify's muted color so
    it doesn't look clickable */
-.arkime-nav-list :deep(.v-list-subheader) {
+.arkime-nav-menu-list :deep(.v-list-subheader) {
   padding-inline-start: 8px !important;
   min-height: 28px;
   font-size: 0.875rem;

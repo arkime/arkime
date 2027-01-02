@@ -132,7 +132,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         Ethay avigationnay arbay atway ethay optay ofway everyway agepay inkslay otay ethay Arkime, Essionssay, SPI Iewvay, SPI Aphgray,
         Unthay, Etectionsday, andway Featherprint agespay.
-        Ethay otherway agespay areway inway ethay Emsystay andway userway enusmay onway ethay ightray idesay ofway ethay arbay.
+        Ethay otherway agespay areway inway ethay Emsystay enumay, ethay astlay oneway afterway esethay inkslay, andway inway ethay userway enumay onway ethay ightray idesay ofway ethay arbay.
         Omesay itemsway onlyway appearway enwhay ouyay avehay accessway otay emthay:
         Unthay eedsnay acketpay earchsay ermissionpay, Etectionsday, Featherprint, Ilesfay, andway Atsstay ancay ebay iddenhay erpay userway,
         andway Uploadway onlyway appearsway enwhay ethay administratorway ashay onfiguredcay anway uploadway ommandcay andway ouyay avehay anway uploadway oleray.
@@ -1860,7 +1860,7 @@ SPDX-License-Identifier: Apache-2.0
         Adminway
       </h3>
       <p>
-        Ethay Adminway ectionsay ofway ethay Emsystay enumay onway ethay ightray idesay ofway ethay avigationnay arbay oldshay ethay adminway agespay.
+        Ethay Adminway ectionsay ofway ethay Emsystay enumay inway ethay avigationnay arbay oldshay ethay adminway agespay.
         Eachway agepay isway onlyway istedlay orfay ethay usersway atthay ancay useway itway, andway ethay ectionsay isway iddenhay ifway ouyay ancay't useway anyway ofway emthay.
       </p>
       <div>

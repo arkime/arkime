@@ -132,7 +132,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         Iga lehe ülaosas asuv navigeerimisriba viib lehtedele Arkime, Seansid, SPI Vaade, SPI Graafik,
         Jaht, Tuvastused ja Featherprint.
-        Ülejäänud lehed on riba paremas servas menüüs Süsteem ja kasutajamenüüs.
+        Ülejäänud lehed on menüüs Süsteem, mis on nende linkide järel viimane, ja riba paremas servas asuvas kasutajamenüüs.
         Mõned üksused kuvatakse ainult siis, kui sul on neile juurdepääs:
         Jaht nõuab paketiotsingu õigust, Tuvastused, Featherprint, Failid ja Statistika saab kasutajate kaupa peita
         ning Laadi üles kuvatakse ainult siis, kui administraator on seadistanud üleslaadimiskäsu ja sul on üleslaadimise roll.
@@ -1860,7 +1860,7 @@ SPDX-License-Identifier: Apache-2.0
         Haldus
       </h3>
       <p>
-        Navigeerimisriba paremas servas asuva menüü Süsteem jaotis Haldus sisaldab halduslehti.
+        Navigeerimisribal asuva menüü Süsteem jaotis Haldus sisaldab halduslehti.
         Iga leht on loetletud ainult neile kasutajatele, kes saavad seda kasutada, ja jaotis on peidetud, kui sa ei saa neist ühtegi kasutada.
       </p>
       <div>

@@ -132,7 +132,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         A barra de navegação no topo de cada página tem links para as páginas Arkime, Sessões, Visualização SPI, Gráfico SPI,
         Caça, Detecções e Featherprint.
-        As demais páginas ficam no menu Sistema e no menu do usuário, no lado direito da barra.
+        As demais páginas ficam no menu Sistema, o último depois desses links, e no menu do usuário, no lado direito da barra.
         Alguns itens só aparecem quando você tem acesso a eles:
         Caça exige permissão de busca de pacotes, Detecções, Featherprint, Arquivos e Estatísticas podem ser ocultados por usuário,
         e Enviar só aparece quando o administrador configurou um comando de upload e você tem uma função de upload.
@@ -1860,7 +1860,7 @@ SPDX-License-Identifier: Apache-2.0
         Administração
       </h3>
       <p>
-        A seção Administração do menu Sistema, no lado direito da barra de navegação, reúne as páginas de administração.
+        A seção Administração do menu Sistema, na barra de navegação, reúne as páginas de administração.
         Cada página só é listada para os usuários que podem usá-la, e a seção fica oculta se você não puder usar nenhuma delas.
       </p>
       <div>

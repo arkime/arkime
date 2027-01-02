@@ -132,7 +132,7 @@ SPDX-License-Identifier: Apache-2.0
       <p>
         The navigation bar at the top of every page links to the Arkime, Sessions, SPI View, SPI Graph,
         Hunt, Detections, and Featherprint pages.
-        The other pages are in the System and user menus on the right side of the bar.
+        The other pages are in the System menu, the last one after these links, and in the user menu on the right side of the bar.
         Some items only appear when you have access to them:
         Hunt needs packet search permission, Detections, Featherprint, Files, and Stats can be hidden per user,
         and Upload only appears when the administrator has configured an upload command and you have an upload role.
@@ -1860,7 +1860,7 @@ SPDX-License-Identifier: Apache-2.0
         Admin
       </h3>
       <p>
-        The Admin section of the System menu on the right side of the navigation bar holds the admin pages.
+        The Admin section of the System menu in the navigation bar holds the admin pages.
         Each page is only listed for the users that can use it, and the section is hidden if you can't use any of them.
       </p>
       <div>
