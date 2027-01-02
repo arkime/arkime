@@ -831,7 +831,7 @@ class StatsAPIs {
   /**
    * GET - /api/estasks
    *
-   * Fetches OpenSearch/Elasticsearch tasks.
+   * Fetches OpenSearch/Elasticsearch tasks. Their description and headers are only returned to dbAdmin users.
    * @name /estasks
    * @param {string} filter - Search text to filter the list of ES tasks by.
    * @param {string} cancellable=false - Whether to return only cancellable tasks. Default is "false".
@@ -856,6 +856,7 @@ class StatsAPIs {
         }
       }
 
+      const isDbAdmin = req.user.hasRole('dbAdmin');
       let rtasks = [];
       for (const key in tasks) {
         const task = tasks[key];
@@ -877,6 +878,12 @@ class StatsAPIs {
           task.user = (parts.length === 1 ? '' : parts[0]);
         } else {
           task.user = '';
+        }
+
+        // the query text, same as getDbQueries
+        if (!isDbAdmin) {
+          delete task.description;
+          delete task.headers;
         }
 
         if (regex && (!task.action.match(regex) && !task.user.match(regex))) { continue; }

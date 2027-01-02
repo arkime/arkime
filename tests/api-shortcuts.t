@@ -1,4 +1,4 @@
-use Test::More tests => 196;
+use Test::More tests => 202;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -520,6 +520,27 @@ SKIP: {
     is($stale, 0, 'every edit is in the local copy once it returns, while syncs race it');
     viewerDeleteToken2("/api/shortcut/$raceId", $token2);
     ok(!esGet("/tests2_lookups/_doc/$raceId")->{found}, 'the delete is in the local copy once it returns');
+}
+
+# a shortcut has a max number of values, and a user a max number of shortcuts
+{
+    viewerGet("/regressionTests/deleteAllShortcuts");
+    my $post = sub { return viewerPostToken("/api/shortcut?arkimeRegressionUser=sac-user2", $_[0], $otherToken); };
+    my $full = join(",", 1..65536);
+    ok($post->(qq({"name":"limit_full","type":"number","value":"$full"}))->{success}, "a shortcut can have 65536 values");
+    is($post->(qq({"name":"limit_over","type":"number","value":"$full,65537"}))->{i18n}, "api.shortcuts.tooManyValues", "but not more");
+    my $created = 0;
+    for (my $i = 0; $i < 99; $i++) { $created++ if ($post->(qq({"name":"limit_$i","type":"number","value":"$i"}))->{success}); }
+    is($created, 99, "can have 100 shortcuts");
+    is($post->('{"name":"limit_100","type":"number","value":"1"}')->{i18n}, "api.shortcuts.tooMany", "can't have more");
+    ok(viewerPostToken("/api/shortcut", '{"name":"limit_admin","type":"number","value":"1"}', $token)->{success}, "another user still can");
+    viewerPostToken("/api/user", '{"userId": "sac-giver", "userName": "giver", "enabled":true, "password":"password", "roles":["arkimeUser"]}', $token);
+    my $giverToken = getTokenCookie("sac-giver");
+    my $give = viewerPostToken("/api/shortcut?arkimeRegressionUser=sac-giver", '{"name":"limit_give","type":"number","value":"1"}', $giverToken);
+    $give = viewerPutToken("/api/shortcut/$give->{shortcut}->{id}?arkimeRegressionUser=sac-giver", '{"name":"limit_give","type":"number","value":"1","userId":"sac-user2"}', $giverToken);
+    is($give->{i18n}, "api.shortcuts.ownerTooMany", "can't give one to a user with 100");
+    viewerDeleteToken("/api/user/sac-giver", $token);
+    viewerGet("/regressionTests/deleteAllShortcuts");
 }
 
 # remove sac-user2

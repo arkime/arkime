@@ -45,8 +45,6 @@ function liveConfig () {
 }
 
 class HuntAPIs {
-  static #processHuntJobsInitialized = false;
-
   // --------------------------------------------------------------------------
   static #runningHuntJob;
   static #publicSortFields = new Set(['created', 'name', 'status', 'size', 'started', 'lastUpdated', 'lastPacketTime', 'totalSessions', 'searchedSessions', 'matchedSessions']);
@@ -199,6 +197,9 @@ class HuntAPIs {
 
   // --------------------------------------------------------------------------
   static async #pauseHuntJobWithError (huntId, hunt, error, node) {
+    // the error is from a run that was already stopped
+    if (!HuntAPIs.#isRunning(hunt)) { return 'paused'; }
+
     let errorMsg = `${hunt.name} (${huntId}) hunt ERROR: ${error.value}.`;
     if (node) {
       errorMsg += ` On ${node} node`;
@@ -230,7 +231,7 @@ class HuntAPIs {
       if (Config.debug) {
         console.log('HUNT - pauseHuntJobWithError - cleared running');
       }
-      HuntAPIs.#runningHuntJob = undefined;
+      HuntAPIs.#runEnded(hunt);
       HuntAPIs.processHuntJobs();
     } catch (err) {
       console.log('ERROR - pauseHuntJobWithError - could not update hunt with errors:', util.inspect(err, false, 50));
@@ -249,7 +250,20 @@ ${Config.arkimeWebURL()}hunt
   }
 
   // --------------------------------------------------------------------------
+  // Each run of a hunt has its own hunt object. One that was paused, deleted or played again while it was still
+  // going isn't the running one anymore, it has to stop and leave the hunt to the new run.
+  static #isRunning (hunt) {
+    return HuntAPIs.#runningHuntJob === hunt;
+  }
+
+  static #runEnded (hunt) {
+    if (HuntAPIs.#isRunning(hunt)) { HuntAPIs.#runningHuntJob = undefined; }
+  }
+
+  // --------------------------------------------------------------------------
   static async #updateHuntStats (hunt, huntId, session, searchedSessions) {
+    if (!HuntAPIs.#isRunning(hunt)) { return 'paused'; }
+
     // Configurable throttle for testing hunt progress in dev environments
     if (huntThrottleMs > 0) {
       await ArkimeUtil.yield(huntThrottleMs);
@@ -268,6 +282,7 @@ ${Config.arkimeWebURL()}hunt
         const huntDoc = await Db.getHunt(huntId);
 
         if (!huntDoc) { return 'undefined'; }
+        if (!HuntAPIs.#isRunning(hunt)) { return 'paused'; }
 
         hunt.status = huntDoc.status;
         hunt.searchedSessions = searchedSessions || hunt.searchedSessions;
@@ -343,6 +358,8 @@ ${Config.arkimeWebURL()}hunt
   // if we couldn't retrieve the session, skip it but add it to failedSessionIds
   // so that we can go back and search for it at the end of the hunt
   static async #continueHuntSkipSession (hunt, huntId, session, sessionId, searchedSessions) {
+    if (!HuntAPIs.#isRunning(hunt)) { return 'paused'; }
+
     if (!hunt.failedSessionIds) {
       hunt.failedSessionIds = [sessionId];
     } else {
@@ -366,9 +383,9 @@ ${Config.arkimeWebURL()}hunt
   static async #updateHuntStatus (req, res, huntStatus, successText, errorText, successI18n, errorI18n) {
     try {
       const hunt = await Db.getHunt(req.params.id, req.query.cluster);
-      // don't let a user play a hunt job if one is already running
-      if (huntStatus === 'running' && HuntAPIs.#runningHuntJob) {
-        return res.serverError(403, 'You cannot start a new hunt until the running job completes or is paused.', 'api.hunts.cannotStartWhileRunning');
+      // playing a hunt that is already going would start it again
+      if (huntStatus === 'queued' && (hunt.status === 'running' || hunt.status === 'queued')) {
+        return res.serverError(403, 'This hunt is already running or queued.', 'api.hunts.alreadyRunning');
       }
 
       // if hunt is finished, don't allow pause
@@ -376,16 +393,19 @@ ${Config.arkimeWebURL()}hunt
         return res.serverError(403, 'You cannot pause a completed hunt.', 'api.hunts.cannotPauseCompleted');
       }
 
-      // clear the running hunt job if this is it
-      if (HuntAPIs.#runningHuntJob && HuntAPIs.#runningHuntJob.id === req.params.id) {
-        HuntAPIs.#runningHuntJob = undefined;
-      }
+      // stop the running hunt job if this is it, and let no other start until the new status is saved
+      const wasRunning = HuntAPIs.#runningHuntJob?.id === req.params.id;
+      if (wasRunning) { HuntAPIs.#runningHuntJob = true; }
 
       try {
         const fields = { status: huntStatus };
         // A live hunt that fell behind gets to catch up before it is checked again
         if (huntStatus === 'queued' && hunt.live) { fields.caughtUp = 0; }
-        await Db.updateHunt(req.params.id, fields, req.query.cluster);
+        try {
+          await Db.updateHunt(req.params.id, fields, req.query.cluster);
+        } finally {
+          if (wasRunning) { HuntAPIs.#runningHuntJob = undefined; }
+        }
         res.json({ success: true, text: successText, i18n: successI18n });
         HuntAPIs.processHuntJobs();
       } catch (err) {
@@ -470,13 +490,14 @@ ${Config.arkimeWebURL()}hunt
       });
     }, (err) => { // done running a pass of the failed sessions
       delete hunt.retrying;
+      if (!HuntAPIs.#isRunning(hunt)) { return; }
       async function continueProcess () {
         try {
           await HuntAPIs.#updateHuntInfo(huntId, hunt);
           if (Config.debug) {
             console.log('HUNT - huntFailedSessions - cleared running');
           }
-          HuntAPIs.#runningHuntJob = undefined;
+          HuntAPIs.#runEnded(hunt);
           HuntAPIs.processHuntJobs(); // start new hunt
         } catch (err) {
           console.log(`ERROR - huntFailedSessions - could not update hunt (${huntId})`, util.inspect(err, false, 50));
@@ -507,8 +528,6 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
       } else if (hunt.failedSessionIds && hunt.failedSessionIds.length > 0 && changesSearchingFailedSessions) {
         // there are still failed sessions, but there were also changes,
         // so keep going
-        // uninitialize hunts so that the running job with failed sessions will kick off again
-        HuntAPIs.#processHuntJobsInitialized = false;
         return continueProcess();
       } else if (!changesSearchingFailedSessions) {
         options.searchingFailedSessions = false; // no longer searching failed sessions
@@ -538,6 +557,10 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
     }
 
     Db.searchSessions(Db.getSessionIndices(true), query, { scroll: internals.esScrollTimeout }, function getMoreUntilDone (err, result) {
+      if (!HuntAPIs.#isRunning(hunt)) {
+        if (result?._scroll_id) { Db.clearScroll({ body: { scroll_id: result._scroll_id } }); }
+        return;
+      }
       if (err || result.error) {
         HuntAPIs.#pauseHuntJobWithError(huntId, hunt, { value: `Hunt error searching sessions: ${err}` });
         return;
@@ -645,7 +668,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
           if (Config.debug) {
             console.log('HUNT - runHuntJob - cleared running', huntId, hunt.name);
           }
-          HuntAPIs.#runningHuntJob = undefined;
+          HuntAPIs.#runEnded(hunt);
           return;
         }
 
@@ -664,6 +687,8 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
 
         Db.clearScroll({ body: { scroll_id: result._scroll_id } });
 
+        if (!HuntAPIs.#isRunning(hunt)) { return; }
+
         hunt.searchedSessions = hunt.totalSessions;
 
         // A live hunt has caught up, it retries the sessions it couldn't reach then waits for its interval
@@ -678,7 +703,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
           } catch (err) {
             console.log(`ERROR - runHuntJob - updating hunt (${huntId})`, util.inspect(err, false, 50));
           }
-          HuntAPIs.#runningHuntJob = undefined;
+          HuntAPIs.#runEnded(hunt);
           await Db.refresh('sessions*');
           HuntAPIs.processHuntJobs();
           return;
@@ -691,7 +716,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
             console.log(`ERROR - runHuntJob - updating hunt (${huntId})`, util.inspect(err, false, 50));
           }
 
-          HuntAPIs.#runningHuntJob = undefined;
+          HuntAPIs.#runEnded(hunt);
           if (Config.debug) {
             console.log('HUNT - runHuntJob - cleared running', huntId, hunt.name);
           }
@@ -701,8 +726,6 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
 
         // the hunt is not actually finished, need to go through the failed session ids
         if (hunt.failedSessionIds && hunt.failedSessionIds.length) {
-          // uninitialize hunts so that the running job with failed sessions will kick off again
-          HuntAPIs.#processHuntJobsInitialized = false;
           return continueProcess();
         }
 
@@ -788,7 +811,7 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&stopTime=${hunt.qu
       console.log(`ERROR - runHuntJob - updating hunt (${huntId})`, util.inspect(err, false, 50));
     }
     HuntAPIs.#yielded = huntId;
-    HuntAPIs.#runningHuntJob = undefined;
+    HuntAPIs.#runEnded(hunt);
     HuntAPIs.processHuntJobs();
   }
 
@@ -892,6 +915,8 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&startTime=${hunt.q
         console.log('HUNT -', hunt.name, hunt.userId, '- start:', new Date(hunt.lastPacketTime || hunt.query.startTime * 1000), 'stop:', new Date(hunt.query.stopTime * 1000));
       }
 
+      if (!HuntAPIs.#isRunning(hunt)) { return; }
+
       // do sessions query
       HuntAPIs.#runHuntJob(hunt.id, hunt, query, user);
     } catch (err) {
@@ -966,13 +991,9 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&startTime=${hunt.q
         const hunt = hit.doc;
         hunt.id = hit.id;
 
-        // there is a job already running
         if (hunt.status === 'running') {
-          if (!HuntAPIs.#processHuntJobsInitialized) {
-            HuntAPIs.#processHuntJobsInitialized = true;
-            // restart the abandoned or incomplete hunt
-            Db.asJob('hunt', hunt.userId, () => HuntAPIs.#processHuntJob(hunt));
-          }
+          // nothing is running, so restart the abandoned or incomplete hunt
+          Db.asJob('hunt', hunt.userId, () => HuntAPIs.#processHuntJob(hunt));
           return;
         } else if (hunt.status === 'queued') { // get the first queued hunt
           hunt.status = 'running'; // update the hunt job
@@ -982,10 +1003,10 @@ ${Config.arkimeWebURL()}sessions?expression=huntId==${huntId}&startTime=${hunt.q
       }
 
       // Made to the end without starting a job
-      HuntAPIs.#processHuntJobsInitialized = true;
       HuntAPIs.#runningHuntJob = undefined;
     } catch (err) {
       console.log('ERROR - processHuntJobs - fetching hunt jobs', util.inspect(err, false, 50));
+      if (HuntAPIs.#runningHuntJob === true) { HuntAPIs.#runningHuntJob = undefined; }
     }
   }
 

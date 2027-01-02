@@ -1,5 +1,5 @@
 # ESProxy
-use Test::More tests => 539;
+use Test::More tests => 555;
 use ArkimeTest;
 use Cwd;
 use URI::Escape;
@@ -65,6 +65,17 @@ $req->header('Content-Type' => 'application/x-ndjson');
 $req->content($bulk_valid);
 $response = $ArkimeTest::userAgent->request($req);
 is ($response->code, 200, "bulk with valid prefixed sessions3 index");
+
+# Bulk - a session can replace the sensor's own by _id, not another node's
+esPut("/tests_sessions3-esproxyown/_doc/other?refresh=true", '{"node":"other","field":"before"}');
+foreach my $field ("first", "second") {
+    $response = bulkPost("test", qq({"index":{"_index":"tests_sessions3-esproxyown","_id":"own"}}\n{"node":"test","field":"$field"}\n{"index":{"_index":"tests_sessions3-esproxyown","_id":"other"}}\n{"node":"test","field":"$field"}\n));
+    is ($response->code, 200, "bulk replacing sessions answered");
+    is (esGet("/tests_sessions3-esproxyown/_doc/own")->{_source}->{field}, $field, "own session written");
+    my $other = esGet("/tests_sessions3-esproxyown/_doc/other")->{_source};
+    is ("$other->{node} $other->{field}", "other before", "other node's session unchanged");
+}
+esDelete("/tests_sessions3-esproxyown");
 
 # Bulk - _index must be a single sessions index name, same check as the _search and _doc paths
 foreach my $test (
@@ -168,7 +179,7 @@ my $protoStats = esGet("/tests_stats/_doc/test");
 $response = bulkPost("test", qq({"update":{"_index":"tests_fields","_id":"node"}}\n{"doc":{"dbField2":"esproxyhack"}}\n));
 is ($response->code, 200, "bulk field update of only dbField2 answered");
 like ($response->content, qr/"items":\[\]/, "bulk field update of only dbField2 not applied");
-$response = bulkPost("test", qq({"update":{"_index":"tests_fields","_id":"node"}}\n{"doc":{"help":"esproxy test help","transform":"utf8ToHex"}}\n));
+$response = bulkPost("test", qq({"update":{"_index":"tests_fields","_id":"node"}}\n{"doc":{"help":"esproxy test help","transform":"utf8ToHex","aliases":["zz.port"]}}\n));
 is ($response->code, 200, "bulk field update keeps allowed keys");
 $response = bulkPost("test", qq({"index":{"_index":"tests_fields","_id":"node"}}\n{"friendlyName":"x","group":"general","help":"x","type":"termfield","dbField2":"esproxyhack"}\n), 1);
 like ($response->content, qr/"errors":\s*true/, "bulk field index of existing field not applied");
@@ -177,6 +188,9 @@ my $nodeAfter = esGet("/tests_fields/_doc/node")->{_source};
 is ($nodeAfter->{dbField2}, "node", "existing field dbField2 unchanged");
 ok (!exists $nodeAfter->{transform}, "existing field transform unchanged");
 is ($nodeAfter->{help}, "esproxy test help", "existing field help updated");
+ok (!grep({ $_ eq "zz.port" } @{$nodeAfter->{aliases} // []}), "existing field aliases not updated");
+$response = bulkPost("test", qq({"update":{"_index":"tests_fields","_id":"node"}}\n{"doc":{"aliases":["zz.port"]}}\n));
+like ($response->content, qr/"items":\[\]/, "bulk field update of only aliases not applied");
 esPut("/tests_fields/_doc/node?refresh=true", to_json($nodeField));
 
 # capture's first add of a field goes through with every key, only later changes are limited
@@ -275,6 +289,8 @@ foreach my $test (
     ['"dbField2":"esproxycollide","fieldECS":"source.ip"', "fieldECS of ip.src"],
     ['"dbField2":"esproxycollide","dbField":"srcIp"', "dbField2 of ip.src as dbField"],
     ['"dbField2":"esproxycollide","aliases":["esproxy.alias"],"dbField":"node"', "dbField2 of node as dbField"],
+    ['"dbField2":"esproxycollide","aliases":["source.ip"]', "fieldECS of ip.src as an alias"],
+    ['"dbField2":"esproxycollide","aliases":["http.host"]', "alias of host.http as an alias"],
 ) {
     $response = bulkPost("test", qq({"index":{"_index":"tests_fields","_id":"esproxy.collide"}}\n{"friendlyName":"x","group":"general","help":"x","type":"termfield",$test->[0]}\n));
     is ($response->code, 200, "bulk field index with $test->[1] answered");
@@ -282,6 +298,13 @@ foreach my $test (
 }
 esGet("/_refresh");
 ok (!esGet("/tests_fields/_doc/esproxy.collide")->{found}, "colliding field not created");
+
+# Or have an ECS name or alias of one as its id, an expression would then mean the new field
+foreach my $id ("source.ip", "http.host") {
+    $response = bulkPost("test", qq({"index":{"_index":"tests_fields","_id":"$id"}}\n{"friendlyName":"x","group":"general","help":"x","type":"termfield","dbField2":"esproxycollide"}\n));
+    like ($response->content, qr/"items":\[\]/, "bulk field index with id $id not applied");
+    ok (!esGet("/tests_fields/_doc/$id")->{found}, "field with id $id not created");
+}
 
 # Unrelated db names in the same bulk still go through
 $response = bulkPost("test", qq({"index":{"_index":"tests_fields","_id":"esproxy.collide"}}\n{"friendlyName":"x","group":"general","help":"x","type":"termfield","dbField2":"srcIp"}\n{"index":{"_index":"tests_fields","_id":"esproxy.nocollide"}}\n{"friendlyName":"x","group":"general","help":"x","type":"termfield","dbField2":"esproxynocollide"}\n));

@@ -1,4 +1,4 @@
-use Test::More tests => 95;
+use Test::More tests => 99;
 use Cwd;
 use ArkimeTest;
 use JSON;
@@ -298,6 +298,21 @@ ok($json->{query}->{lpValue} >= $now && $json->{query}->{lpValue} <= time() + 1,
 foreach my $startKey (@startKeys) {
   viewerDeleteToken("/api/cron/$startKey", $token);
 }
+
+# a query that can't run doesn't stop the ones after it, they run oldest first
+my $deep = ("!" x 5000) . "(ip.src == 1.2.3.4)";
+$json = viewerPostToken("/api/cron", to_json({name => "toodeep", since => -1, query => $deep, action => "tag", tags => "deep$suffix"}), $token);
+ok($json->{success}, "too deep: query created");
+my $deepKey = $json->{query}->{key};
+sleep(1);
+$json = viewerPostToken("/api/cron", qq({"name":"afterdeep","since":-1,"query":"protocols == tls && $files","action":"tag","tags":"deep$suffix"}), $token);
+ok($json->{success}, "too deep: query after it created");
+my $afterKey = $json->{query}->{key};
+viewerGet("/regressionTests/processCronQueries");
+my %ran = map { $_->{key} => $_ } @{viewerGetToken("/api/crons", $token)};
+ok(!defined $ran{$deepKey}->{lastCount}, "too deep: it didn't run");
+ok(defined $ran{$afterKey}->{lastCount}, "too deep: the one after it did");
+viewerDeleteToken("/api/cron/$_", $token) foreach ($deepKey, $afterKey);
 
 # cleanup
 $json = viewerDeleteToken("/api/cron/$key2?arkimeRegressionUser=sac-test1", $test1Token);

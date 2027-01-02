@@ -682,13 +682,20 @@ class Pcap {
           readBuffer.copy(newBuffer, 16, 6, packetLen + 6);
           return newBuffer;
         }
-        return readBuffer.slice(0, headerLen + packetLen);
+        return Pcap.ownPacket(readBuffer.subarray(0, headerLen + packetLen));
       }
 
       return null;
     } catch (err) {
       return undefined;
     }
+  }
+
+  // --------------------------------------------------------------------------
+  // A packet that is part of a file block keeps the whole block in memory for as long as the packet is used.
+  // A small one is copied so it doesn't, a big one isn't worth the copy.
+  static ownPacket (packet) {
+    return packet.length < 0x4000 ? Buffer.from(packet) : packet;
   }
 
   // --------------------------------------------------------------------------

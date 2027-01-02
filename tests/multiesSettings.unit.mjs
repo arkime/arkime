@@ -36,7 +36,7 @@ function fakeDb (db) {
       if (req.method === 'HEAD') { return res.end(); }
       if (urlPath === '/' && req.method === 'GET') { return res.end(JSON.stringify({ version: { distribution: 'opensearch', number: '2.19.0' } })); }
       if (urlPath.endsWith('/_search')) {
-        return res.end(JSON.stringify({ hits: { total: 1, hits: [{ _index: decodeURIComponent(urlPath.split('/')[1]), _id: '1', _source: { node: 'n', num: 7 } }] } }));
+        return res.end(JSON.stringify({ hits: { total: body.includes('toomany') ? 20000 : 1, hits: [{ _index: decodeURIComponent(urlPath.split('/')[1]), _id: '1', _source: { node: 'n', num: 7 } }] } }));
       }
       if (urlPath.endsWith('/_msearch')) {
         const index = JSON.parse(body.split('\n')[0]).index;
@@ -286,8 +286,14 @@ describe('multiESNodes settings', () => {
     for (const [cluster, lookup, search] of [['prefix', 'main /p_files/_search', 'main /p_sessions3-1/_search'], ['everything', 'third /c_files/_search', 'second /p_sessions3-1/_search']]) {
       const { got, body } = await asks('POST', `/MULTIPREFIX_sessions3-1/_search?cluster=${cluster}`, { size: 1, query: { fileand: 'x.pcap' } });
       assert.deepEqual(got, [lookup, search]);
-      assert.deepEqual(JSON.parse(body[1]).query, { bool: { should: [{ bool: { filter: [{ term: { node: 'n' } }, { term: { fileId: 7 } }] } }] } });
+      assert.deepEqual(JSON.parse(body[1]).query, { bool: { should: [{ bool: { filter: [{ term: { node: 'n' } }, { terms: { fileId: [7] } }] } }] } });
     }
+  });
+
+  test('more files than can be searched is an error, not a search of some of them', async () => {
+    const { got, answer } = await asks('POST', '/MULTIPREFIX_sessions3-1/_search?cluster=prefix', { size: 1, query: { bool: { must_not: { fileand: 'toomany*' } } } });
+    assert.deepEqual(got, ['main /p_files/_search']);
+    assert.equal(answer.hits?.hits?.length ?? 0, 0);
   });
 
   test('the shortcuts of a query have the entry\'s prefix', async () => {

@@ -17,6 +17,11 @@ const { QueryError } = arkimeparser;
 const util = require('util');
 const internals = require('./internals');
 
+// The values of a terms, there can be many and none is a query
+function isValueList (obj) {
+  return Array.isArray(obj) && typeof obj[0] !== 'object';
+}
+
 class BuildQuery {
 
   // --------------------------------------------------------------------------
@@ -178,6 +183,7 @@ class BuildQuery {
       query = query.bool.should[0];
     }
 
+    if (isValueList(query)) { return; }
     for (const prop in query) {
       if (prop === 'bool') {
         if (query.bool?.must_not?.bool?.should) {
@@ -329,6 +335,7 @@ class BuildQuery {
     }
 
     async function convert (obj) {
+      if (isValueList(obj)) { return; }
       for (const item in obj) {
         await doProcess(obj, item);
       }
@@ -349,7 +356,7 @@ class BuildQuery {
    * @returns {object} - the ES query, throws if the expression doesn't compile
    */
   static parse (expression, yy) {
-    arkimeparser.parser.yy = yy;
+    arkimeparser.parser.yy = { ...yy, cost: { total: 0 } }; // the views in it count too
     return arkimeparser.parse(expression);
   }
 

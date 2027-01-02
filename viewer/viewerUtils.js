@@ -23,6 +23,95 @@ const PacketPortal = require('./packetPortal');
 const MAX_NODE_ANSWER = 4 * 1024 * 1024;
 
 class ViewerUtils {
+  // --------------------------------------------------------------------------
+  // What a user can save. Shortcuts only hold lists of values, so they get more room: OpenSearch
+  // looks up at most 65,536 from one in a search, and the request can be 1MB.
+  static MAX_SAVED = 100; // of each kind
+  static MAX_SAVED_BYTES = 256 * 1024; // a layout, dashboard or view
+  static MAX_SHORTCUT_VALUES = 65536;
+
+  static #saving = new Map();
+  // --------------------------------------------------------------------------
+  /**
+   * Save a new item when its user has fewer than MAX_SAVED, one at a time for each user so many at once can't get past it
+   * @ignore
+   * @param {object} req - the request, an arkimeAdmin has no limit
+   * @param {string} key - the user and kind of item
+   * @param {function} count - resolves with how many the user has
+   * @param {function} save - saves it
+   * @returns {Promise} - what save resolves with, or undefined when the user has too many
+   */
+  static async saveNew (req, key, count, save) {
+    if (req.user.hasRole('arkimeAdmin')) { return save(); }
+    const before = ViewerUtils.#saving.get(key);
+    const mine = (async () => {
+      await before?.catch(() => {});
+      return await count() < ViewerUtils.MAX_SAVED ? save() : undefined;
+    })();
+    ViewerUtils.#saving.set(key, mine);
+    try {
+      return await mine;
+    } finally {
+      if (ViewerUtils.#saving.get(key) === mine) { ViewerUtils.#saving.delete(key); }
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  /**
+   * Save an item that may have a new owner, who has to have room for it like they would to create it
+   * @ignore
+   * @param {object} req - the request, an arkimeAdmin has no limit
+   * @param {string} kind - the kind of item, the same one saveNew's key has
+   * @param {string} owner - who owns it now
+   * @param {string} oldOwner - who did
+   * @param {function} count - resolves with how many a user has
+   * @param {function} save - saves it
+   * @returns {Promise<boolean>} - false when it wasn't saved, the new owner has too many
+   */
+  static async saveOwned (req, kind, owner, oldOwner, count, save) {
+    const saveIt = async () => { await save(); return true; };
+    if (owner === oldOwner) { return saveIt(); }
+    return await ViewerUtils.saveNew(req, `${kind} ${owner}`, () => count(owner), saveIt) ?? false;
+  }
+
+  // --------------------------------------------------------------------------
+  /**
+   * The pages of a database iterator, always with the next one being read. A scroll expires when it
+   * isn't read for 2 minutes, so while a page takes long to handle more are read.
+   * @ignore
+   * @param {AsyncIterator} iterator - what to read
+   * @param {number} ms - how long a page can take before another is read
+   */
+  static async * readAhead (iterator, ms = 45 * 1000) {
+    const pages = [];
+    let reading = false;
+    const readMore = () => {
+      reading = true;
+      const page = iterator.next().finally(() => { reading = false; });
+      page.catch(() => {}); // whoever gets to this page sees the error
+      pages.push(page);
+    };
+    readMore();
+    const timer = setInterval(() => { if (!reading) { readMore(); } }, ms);
+    try {
+      while (true) {
+        const page = await pages.shift();
+        if (page.done) { return; }
+        if (!pages.length) { readMore(); }
+        yield page.value;
+      }
+    } finally {
+      clearInterval(timer);
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // Whether an item is too big to save, one that already was can still be changed when it doesn't grow
+  static tooBigToSave (item, old) {
+    const size = Buffer.byteLength(JSON.stringify(item) ?? '');
+    return size > ViewerUtils.MAX_SAVED_BYTES && (old === undefined || size > Buffer.byteLength(JSON.stringify(old) ?? ''));
+  }
+
   // a percentile's metricAgg name -> the percent it asks for (p50 is the median)
   static PERCENTILE_AGGS = { p50: 50, p90: 90, p95: 95, p99: 99 };
   static METRIC_AGGS = ['sum', 'avg', 'min', 'max', 'cardinality', ...Object.keys(ViewerUtils.PERCENTILE_AGGS)];

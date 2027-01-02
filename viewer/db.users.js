@@ -53,6 +53,10 @@ class DbUsersImpl {
     return this.#views.count(viewsWhere(params));
   }
 
+  async numberOfViewsBy (user) {
+    return this.#views.count({ user });
+  }
+
   async getView (id) {
     return this.#getOrThrow(this.#views, id, 'View');
   }
@@ -116,6 +120,10 @@ class DbUsersImpl {
     return this.#shareables.count(shareablesWhere(params));
   }
 
+  async numberOfShareablesBy (creator, type) {
+    return this.#shareables.count(type === undefined ? { creator } : { creator, type });
+  }
+
   async getShareable (id) {
     return this.#getOrThrow(this.#shareables, id, 'Shareable');
   }
@@ -155,6 +163,10 @@ class DbUsersImpl {
 
   async numberOfShortcuts (params) {
     return this.#shortcuts.count(shortcutsWhere(params));
+  }
+
+  async numberOfShortcutsBy (userId) {
+    return this.#shortcuts.count({ userId });
   }
 
   async getShortcut (id) {

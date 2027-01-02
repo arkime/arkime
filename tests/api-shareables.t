@@ -1,4 +1,4 @@
-use Test::More tests => 269;
+use Test::More tests => 273;
 use ArkimeTest;
 use JSON;
 use Test::Differences;
@@ -830,4 +830,21 @@ SKIP: {
             viewerDeleteToken("/api/shareable/$item->{id}?arkimeRegressionUser=sac-test1", $token);
         }
     }
+}
+
+# an item has a max size, and a user a max number of each type
+{
+    viewerGet("/regressionTests/deleteAllShareables");
+    my $limitToken = getTokenCookie('sac-limit');
+    viewerPostToken("/api/user", '{"userId": "sac-limit", "userName": "sac-limit", "enabled":true, "password":"password", "roles":["arkimeUser"]}', getTokenCookie());
+    my $post = sub { return viewerPostToken("/api/shareable?arkimeRegressionUser=sac-limit", $_[0], $limitToken); };
+    my $big = "x" x 300000;
+    is($post->(qq({"name":"big","type":"limita","data":{"x":"$big"}}))->{i18n}, "api.shareables.tooLarge", "shareable too large");
+    my $created = 0;
+    for (my $i = 0; $i < 100; $i++) { $created++ if ($post->(qq({"name":"many$i","type":"limita","data":{"x":1}}))->{success}); }
+    is($created, 100, "can have 100 of a type");
+    is($post->('{"name":"over","type":"limita","data":{"x":1}}')->{i18n}, "api.shareables.tooMany", "can't have more");
+    ok($post->('{"name":"other","type":"limitb","data":{"x":1}}')->{success}, "another type has its own limit");
+    viewerGet("/regressionTests/deleteAllShareables");
+    viewerDeleteToken("/api/user/sac-limit", getTokenCookie());
 }

@@ -913,6 +913,9 @@ function facetAdd (obj1, obj2) {
   }
 }
 
+// The most files a file expression can match, the same as Db.fileNameToFiles
+const MAX_FILES = 10000;
+
 function fixQuery (node, body, doneCb) {
   try {
     body = JSON.parse(body);
@@ -958,12 +961,23 @@ function fixQuery (node, body, doneCb) {
         query = { query: { term: { name: qName } } };
       }
       // A failed lookup fails the cluster, no files inside a negated file term would match everything
-      const filesDone = (err, files) => {
+      const filesDone = (err, files, total) => {
         outstanding--;
+        // Without all of them a negated file term would match the rest
+        if (!err && total > files.length) {
+          err = new Error(`File '${qName}' matches ${total} files, only ${files.length} can be searched`);
+          console.log("ERROR - multies files lookup for cluster '%s':", node.name, ArkimeUtil.sanitizeLine(err.message));
+        }
         outerErr ??= err;
-        obj.bool = { should: [] };
+        // A node's files are one terms, a clause per file runs into the db's clause limit
+        const nums = new Map();
         for (const file of files) {
-          obj.bool.should.push({ bool: { filter: [{ term: { node: file.node } }, { term: { fileId: file.num } }] } });
+          if (!nums.has(file.node)) { nums.set(file.node, []); }
+          nums.get(file.node).push(file.num);
+        }
+        obj.bool = { should: [] };
+        for (const [fileNode, fileIds] of nums) {
+          obj.bool.should.push({ bool: { filter: [{ term: { node: fileNode } }, { terms: { fileId: fileIds } }] } });
         }
         if (obj.bool.should.length === 0) {
           // An empty should matches everything, no files must match nothing
@@ -974,26 +988,26 @@ function fixQuery (node, body, doneCb) {
         }
       };
       if (node.clusterDb?.viewer) {
-        node.clusterDb.viewer.clusterDb('files', 'search', undefined, {}, JSON.stringify({ ...query, size: 500 }))
-          .then((result) => filesDone(null, result.hits.hits.map(h => h._source)))
+        node.clusterDb.viewer.clusterDb('files', 'search', undefined, {}, JSON.stringify({ ...query, size: MAX_FILES }))
+          .then((result) => filesDone(null, result.hits.hits.map(h => h._source), result.hits.total?.value ?? result.hits.total))
           .catch((err) => {
             console.log("ERROR - multies viewer files lookup for cluster '%s':", node.name, ArkimeUtil.sanitizeLine(err.message));
             filesDone(err, []);
           });
       } else if (node.clusterDb?.conn) {
-        node.clusterDb.conn.collection('files', DbClusterImpl.collectionOptions('files')).find({ where: ESConnection.decompile(query.query), size: 500 })
-          .then(({ data }) => filesDone(null, data.map(h => h.doc)))
+        node.clusterDb.conn.collection('files', DbClusterImpl.collectionOptions('files')).find({ where: ESConnection.decompile(query.query), size: MAX_FILES })
+          .then(({ data, total }) => filesDone(null, data.map(h => h.doc), total))
           .catch((err) => {
             console.log("ERROR - multies cluster db files lookup for cluster '%s':", node.name, ArkimeUtil.sanitizeLine(err.message));
             filesDone(err, []);
           });
       } else {
-        (node.clusterDb?.client ?? node.client).search({ index: node.clusterPrefix + 'files', size: 500, body: query }, (err, result) => {
+        (node.clusterDb?.client ?? node.client).search({ index: node.clusterPrefix + 'files', size: MAX_FILES, track_total_hits: true, body: query }, (err, result) => {
           if (err) {
             console.log("ERROR - multies files lookup for cluster '%s':", node.name, ArkimeUtil.sanitizeLine(err.message));
             return filesDone(err, []);
           }
-          filesDone(null, result.body.hits.hits.map(h => h._source));
+          filesDone(null, result.body.hits.hits.map(h => h._source), result.body.hits.total?.value ?? result.body.hits.total);
         });
       }
     } else if (typeof obj[item] === 'object') {
@@ -1418,7 +1432,15 @@ app.post(['/:index/:type/:id/_update', '/:index/_update/:id'], async (req, res) 
   }
 });
 
-app.post(['/:index/history', '/*history*/_doc'], clusterDbOp('history'), simpleGatherFirst);
+// An error when no cluster saved it, like an unknown one, so the viewer knows to try again
+app.post(['/:index/history', '/*history*/_doc'], clusterDbOp('history'), (req, res) => {
+  simpleGather(req, res, null, (err, results) => {
+    if (err || results.every(result => result.arkime_failed || result.error)) {
+      return res.status(502).send({ error: 'No cluster saved the history' });
+    }
+    res.send(results.find(result => !result.arkime_failed && !result.error));
+  });
+});
 
 app.post('/:index/:type/_msearch', msearch);
 app.post('/_msearch', msearch);

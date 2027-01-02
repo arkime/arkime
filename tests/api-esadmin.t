@@ -1,4 +1,4 @@
-use Test::More tests => 77;
+use Test::More tests => 80;
 use Cwd;
 use URI::Escape;
 use ArkimeTest;
@@ -72,6 +72,13 @@ use strict;
 
     $json = viewerPostToken("/api/esindices/tests_users/optimize?arkimeRegressionUser=sac-esadmin-db", "", $token);
     is($json->{success}, 1, "esindices optimize dbAdmin success");
+
+# Only dbAdmin sees what the tasks are searching for
+    $json = viewerGet("/api/estasks?arkimeRegressionUser=sac-esadmin-db");
+    ok((grep { exists $_->{description} } @{$json->{data}}), "estasks dbAdmin has the description");
+    $json = viewerGet("/api/estasks?arkimeRegressionUser=sac-esadmin-arkime");
+    cmp_ok(scalar @{$json->{data}}, ">", 0, "estasks arkimeAdmin has tasks");
+    ok(!(grep { exists $_->{description} || exists $_->{headers} } @{$json->{data}}), "estasks arkimeAdmin has no description");
 
 # Missing token
     $json = viewerPost("/api/esadmin/set?arkimeRegressionUser=sac-esadmin-db");

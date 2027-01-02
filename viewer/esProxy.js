@@ -1006,8 +1006,9 @@ function isSessionsDocPath (path, action) {
 
 // Field definitions control how every viewer compiles queries, including users'
 // forced expressions, so a sensor may add new fields but not redefine existing ones:
-// index becomes create, and an update may only change these display keys.
-const fieldsUpdateKeys = ['category', 'friendlyName', 'help', 'aliases'];
+// index becomes create, and an update may only change these display keys. Not aliases,
+// expressions find fields by them too.
+const fieldsUpdateKeys = ['category', 'friendlyName', 'help'];
 
 // Capture's session action lines only have _index and _id, others like version,
 // version_type, pipeline or routing could pin a session or change it in es.
@@ -1026,27 +1027,104 @@ function fieldNames (source) {
   return fieldNameProps.map(prop => source?.[prop]).filter(dbName => ArkimeUtil.isString(dbName));
 }
 
-// Drop the creates whose db names an existing field with another id already has
+// Expressions find a field by its id, and then by these. An id wins over them, so a new field can't have
+// the ECS name or alias of an existing one as its id or as one of its own.
+function fieldAliases (source) {
+  return [source?.fieldECS, ...[source?.aliases ?? []].flat()].filter(alias => ArkimeUtil.isString(alias));
+}
+
 // What every session has and every sessions db reads and orders by, defined by db.pl and never by a sensor
 const sessionsReservedFields = new Set(['_id', 'index', 'node', 'lastPacket', 'firstPacket']);
 
+// All the hits of a fields search, throws when it can't have them all
+async function searchFields (search) {
+  const { statusCode, body } = await esRequestJson('POST', `/${prefix}fields/_search`, { size: 10000, track_total_hits: true, ...search });
+  if (statusCode !== 200 || !Array.isArray(body?.hits?.hits)) { throw new Error(`fields search status ${statusCode}`); }
+  const total = body.hits.total?.value ?? body.hits.total;
+  if (search.size !== 0 && total > body.hits.hits.length) { throw new Error(`fields search only returned ${body.hits.hits.length} of ${total}`); }
+  return { total, hits: body.hits.hits };
+}
+
+// Sets create.dropped on the creates with a name an existing field with another id already has
 async function dropFieldCollisions (creates) {
   const names = [...new Set(creates.flatMap(create => create.names))];
-  if (names.length === 0) { return; }
-  const { statusCode, body } = await esRequestJson('POST', `/${prefix}fields/_search`, {
-    size: 10000,
-    _source: fieldNameProps,
-    query: { bool: { should: fieldNameProps.map(prop => ({ terms: { [prop]: names } })), minimum_should_match: 1 } }
-  });
-  if (statusCode !== 200 || !Array.isArray(body?.hits?.hits)) { throw new Error(`fields search status ${statusCode}`); }
-  const takenBy = new Map();
-  for (const hit of body.hits.hits) {
-    for (const dbName of fieldNames(hit._source)) {
-      (takenBy.get(dbName) ?? takenBy.set(dbName, new Set()).get(dbName)).add(hit._id);
-    }
+  const aliases = [...new Set(creates.flatMap(create => create.aliases))];
+  const should = [
+    ...fieldNameProps.map(prop => ({ terms: { [prop]: names } })),
+    ...['fieldECS', 'aliases'].map(prop => ({ terms: { [prop]: aliases } }))
+  ];
+  const { hits } = await searchFields({ _source: [...fieldNameProps, 'aliases'], query: { bool: { should, minimum_should_match: 1 } } });
+  const namesBy = new Map();
+  const aliasesBy = new Map();
+  const add = (map, key, id) => { (map.get(key) ?? map.set(key, new Set()).get(key)).add(id); };
+  for (const hit of hits) {
+    for (const dbName of fieldNames(hit._source)) { add(namesBy, dbName, hit._id); }
+    for (const alias of fieldAliases(hit._source)) { add(aliasesBy, alias, hit._id); }
   }
   for (const create of creates) {
-    create.dropped = create.names.some(dbName => [...(takenBy.get(dbName) ?? [])].some(id => id !== create.id));
+    const taken = (map, key) => [...(map.get(key) ?? [])].some(id => id !== create.id);
+    create.dropped = create.names.some(dbName => taken(namesBy, dbName)) || create.aliases.some(alias => taken(aliasesBy, alias));
+  }
+}
+
+// Sets create.exists on the creates of a field that is already there, es refuses those
+async function findExistingFields (creates) {
+  const { statusCode, body } = await esRequestJson('POST', '/_mget', {
+    docs: creates.map(create => ({ _index: `${prefix}fields`, _id: create.id, _source: ['type'] }))
+  });
+  if (statusCode !== 200 || body?.docs?.length !== creates.length) { throw new Error(`fields mget status ${statusCode}`); }
+  creates.forEach((create, i) => { create.exists = body.docs[i].found === true; });
+}
+
+// Most fields there can be for a sensor to still add one. Viewers and capture load 10000.
+const MAX_FIELDS = 5000;
+// id => when, the new fields let through that the search for the total may not count yet
+const recentFields = new Map();
+async function dropFieldsOverLimit (creates) {
+  const wanted = creates.filter(create => !create.dropped && !create.exists);
+  if (wanted.length === 0) { return 0; }
+  const { total } = await searchFields({ size: 0, query: { match_all: {} } });
+  const now = Date.now();
+  for (const [id, at] of recentFields) {
+    if (at < now - 60000) { recentFields.delete(id); }
+  }
+  let dropped = 0;
+  for (const create of wanted) {
+    if (recentFields.has(create.id)) { continue; }
+    if (total + recentFields.size >= MAX_FIELDS) {
+      create.dropped = true;
+      dropped++;
+    } else {
+      recentFields.set(create.id, now);
+    }
+  }
+  return dropped;
+}
+
+// A session sent with an _id replaces the one stored with it, like when a pcap is processed again.
+// Sets dropped on the ones where that is another node's. Throws when it can't tell.
+async function dropOthersSessions (node, items) {
+  let docs;
+  for (let tries = 3; docs === undefined; tries--) {
+    const { statusCode, body } = await esRequestJson('POST', '/_mget', {
+      docs: items.map(({ op }) => ({ _index: op._index, _id: op._id, _source: ['node'] }))
+    });
+    if (statusCode === 200 && body?.docs?.length === items.length) {
+      docs = body.docs;
+    } else if (tries > 1) { // capture doesn't send the bulk again, so a busy es gets another chance
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    } else {
+      throw new Error(`sessions mget status ${statusCode}`);
+    }
+  }
+  items.forEach((item, i) => {
+    const doc = docs[i];
+    // No index yet is the same as no session yet, for any other error es won't be able to write it either
+    item.dropped = doc.error ? doc.error.type !== 'index_not_found_exception' : doc.found === true && doc._source?.node !== node;
+  });
+  const dropped = items.filter(item => item.dropped);
+  if (dropped.length > 0) {
+    console.log(`Bulk dropping ${dropped.length} sessions with an _id it can't replace node: ${node}`, ArkimeUtil.sanitizeStr(dropped[0].op._id));
   }
 }
 
@@ -1098,6 +1176,8 @@ async function validateBulk (req) {
   const detectionUpdates = [];
   // [operation, doc line] of the sessions, for the ClickHouse tee
   const sessions = [];
+  // The sessions that would replace one with the same _id
+  const sessionIndexes = [];
   let rewrote = false;
   for (let i = 0; i < lines.length; i++) {
     // ES allows blank lines between pairs of meta/object
@@ -1147,7 +1227,7 @@ async function validateBulk (req) {
           }
           // A delete then create of the same id would redefine it
           if (deletedFields.has(id)) { continue; }
-          const create = { id, source, names: fieldNames(source), lines: [JSON.stringify({ create: json.index }), lines[i]] };
+          const create = { id, source, names: fieldNames(source), aliases: [id, ...fieldAliases(source)], lines: [JSON.stringify({ create: json.index }), lines[i]] };
           fieldCreates.push(create);
           out.push(create);
           continue;
@@ -1237,30 +1317,39 @@ async function validateBulk (req) {
     if (json.delete) {
       out.push(lines[i]);
     } else {
-      if (sessionsTees.length && lines[i + 1] !== undefined) { sessions.push([json.index ?? json.create, lines[i + 1]]); }
-      out.push(lines[i], lines[i + 1]);
+      const item = { op: json.index ?? json.create, lines: [lines[i], lines[i + 1]] };
+      if (sessionsTees.length && lines[i + 1] !== undefined) { sessions.push(item); }
+      if (json.index?._id !== undefined) { sessionIndexes.push(item); }
+      out.push(item);
       i++;
     }
   }
 
   if (fieldCreates.length > 0) {
     try {
-      await dropFieldCollisions(fieldCreates);
+      await Promise.all([dropFieldCollisions(fieldCreates), findExistingFields(fieldCreates)]);
       for (const create of fieldCreates) {
         if (create.dropped) { console.log(`Bulk dropping field with a db name in use node: ${req.sensor.node}`, ArkimeUtil.sanitizeStr(create.lines[0])); }
       }
+      const over = await dropFieldsOverLimit(fieldCreates);
+      if (over > 0) { console.log(`Bulk dropping ${over} new fields, there are already ${MAX_FIELDS} node: ${req.sensor.node}`); }
     } catch (err) {
       // Can't tell which are safe, drop the new fields but keep everything else
       console.log(`Bulk dropping new fields, error checking them node: ${req.sensor.node}`, ArkimeUtil.sanitizeStr(err?.message ?? String(err)));
       for (const create of fieldCreates) { create.dropped = true; }
     }
-    const created = fieldCreates.filter(create => !create.dropped);
+    const created = fieldCreates.filter(create => !create.dropped && !create.exists);
     if (created.length > 0) { req.teeFieldsCreated = created; }
   }
 
   await checkDetectionUpdates(req.sensor.node, detectionUpdates, detectionCreates);
 
-  if (sessions.length > 0) { req.teeSessions = sessions; }
+  if (sessionIndexes.length > 0) {
+    await dropOthersSessions(req.sensor.node, sessionIndexes);
+    if (sessionIndexes.some(item => item.dropped)) { rewrote = true; }
+  }
+
+  if (sessions.length > 0) { req.teeSessions = sessions.filter(item => !item.dropped).map(item => [item.op, item.lines[1]]); }
 
   if (rewrote) {
     const final = out.flatMap(item => typeof item === 'string' ? [item] : (item.dropped ? [] : item.lines));

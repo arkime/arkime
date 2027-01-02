@@ -340,10 +340,26 @@ function getFieldInfo (yy, field) {
   return info;
 }
 
+/* The most work a parse, with the views in it, can make. A value in a terms is 1, each
+ * other clause CLAUSE_COST. Lists of 65,536, the most OpenSearch takes, fit even on every ip field.
+ */
+const MAX_COST = 4000000;
+const CLAUSE_COST = 10;
+function addCost (yy, cost) {
+  yy.cost ??= { total: 0 };
+  yy.cost.total += cost;
+  if (yy.cost.total > MAX_COST) { throw queryError('Expression has too many values, use shorter lists', 'tooManyValues'); }
+}
+
 /* Build a list of all the field infos for ip field types.
  * Can specify if a port field needs to be available for the type or not
  */
 function getIpInfoList (yy, needPort) {
+  yy.ipInfos ??= {};
+  return (yy.ipInfos[needPort] ??= makeIpInfoList(yy, needPort));
+}
+
+function makeIpInfoList (yy, needPort) {
   const ors = [];
   const completed = {};
 
@@ -374,6 +390,12 @@ function getIpInfoList (yy, needPort) {
 }
 
 function getRegexInfoList (yy, info) {
+  yy.regexInfos ??= new Map();
+  if (!yy.regexInfos.has(info.regex)) { yy.regexInfos.set(info.regex, makeRegexInfoList(yy, info)); }
+  return yy.regexInfos.get(info.regex);
+}
+
+function makeRegexInfoList (yy, info) {
   const regex = new RegExp(info.regex);
   const ors = [];
   const completed = [];
@@ -406,6 +428,7 @@ function parseIpPort (yy, field, ipPortStr) {
   // Have just a single ip, create obj for it
   function parseSingleIp (exp, singleDbField, singleIp, singlePort) {
     let singleObj;
+    addCost(yy, 1);
 
     if (singlePort !== -1 && !(/^\d+$/.test(String(singlePort)) && +singlePort <= 65535)) {
       throw queryError(singlePort + ' not a valid port', 'invalidPort', { port: singlePort });
@@ -445,6 +468,7 @@ function parseIpPort (yy, field, ipPortStr) {
   // Special case of ip=
   function parseAllIp (allIp, allPort) {
     const infos = getIpInfoList(yy, allPort !== -1);
+    addCost(yy, infos.length * CLAUSE_COST);
 
     const ors = [];
     for (const info of infos) {
@@ -464,16 +488,6 @@ function parseIpPort (yy, field, ipPortStr) {
   // We really have a list of them
   if (isArrayFull(ipPortStr)) {
     if (ListToArray(ipPortStr).some(item => item === '')) { throw queryError(ipPortStr + ' not a valid ip', 'invalidIp', { ip: ipPortStr }); }
-    const listAND = ListToArrayMap(ipPortStr, str => parseIpPort(yy, field, str));
-
-    // Optimize 1 item in array
-    if (listAND.length === 1) {
-      return listAND[0]
-    }
-
-    if (isArrayAND(ipPortStr)) {
-      return { bool: { filter: listAND } };
-    }
 
     // Optimize OR by combining term into terms when we can. An item on every ip
     // field (ip == [a,b]) is itself the ors of those fields, combined per field too
@@ -495,20 +509,63 @@ function parseIpPort (yy, field, ipPortStr) {
       }
       terms[key].push(l.term[key]);
     };
+
+    // On every ip field the items without a port are the same values, so those terms share one list
+    if (dbField === 'ipall' && !isArrayAND(ipPortStr)) {
+      const infos = getIpInfoList(yy, false);
+      const items = ListToArray(ipPortStr);
+      if (items.length > 1 && infos.length > 0) {
+        let values;
+        for (const item of items) {
+          const { ip, port } = splitIpPort(item);
+          if (port !== -1) {
+            combine(parseAllIp(ip, port));
+            continue;
+          }
+          if (values === undefined) {
+            values = [];
+            for (const info of infos) { listOR.push({ terms: { [info.dbField]: values } }); }
+          }
+          addCost(yy, infos.length);
+          values.push(parseSingleIp(infos[0].exp, 'ip', ip, -1).term.ip);
+        }
+        return { bool: { should: listOR } };
+      }
+    }
+
+    const listAND = ListToArrayMap(ipPortStr, str => parseIpPort(yy, field, str));
+
+    // Optimize 1 item in array
+    if (listAND.length === 1) {
+      return listAND[0]
+    }
+
+    if (isArrayAND(ipPortStr)) {
+      return { bool: { filter: listAND } };
+    }
+
     listAND.forEach(combine);
 
     return { bool: { should: listOR } };
   }
 
+  const { ip, port } = splitIpPort(ipPortStr);
+  if (dbField !== 'ipall') {
+    return parseSingleIp(field, dbField, ip, port);
+  } else {
+    return parseAllIp(ip, port);
+  }
+}
+
+/* One ip, port or both as { ip, port }, ip is undefined when there is none and port -1 */
+function splitIpPort (ipPortStr) {
+  ipPortStr = ipPortStr.trim();
+
   // Support ':80' and '.80'
   if ((ipPortStr[0] === ':' && ipPortStr[1] !== ':') ||
       (ipPortStr[0] === '.')) {
     if (!/^\d+$/.test(ipPortStr.slice(1))) { throw queryError(ipPortStr.slice(1) + ' not a valid port', 'invalidPort', { port: ipPortStr.slice(1) }); }
-    if (dbField !== 'ipall') {
-      return parseSingleIp(field, dbField, undefined, +ipPortStr.slice(1));
-    } else {
-      return parseAllIp(undefined, +ipPortStr.slice(1));
-    }
+    return { ip: undefined, port: +ipPortStr.slice(1) };
   }
 
   // Support ip4: '10.10.10.10' '10.10.10/16:80' '10.10.10:80' '10.10.10/16'
@@ -622,11 +679,7 @@ function parseIpPort (yy, field, ipPortStr) {
   // Nothing to search for (an empty ip, /16 alone) used to be a query matching everything
   if (ip === undefined && port === -1) { throw queryError(ipPortStr + ' not a valid ip', 'invalidIp', { ip: ipPortStr }); }
 
-  if (dbField !== 'ipall') {
-    return parseSingleIp(field, dbField, ip, port);
-  } else {
-    return parseAllIp(ip, port);
-  }
+  return { ip, port };
 }
 
 function stripQuotes (str) {
@@ -846,6 +899,7 @@ function formatShortcutsQuery (yy, field, op, value, shortcutParent) {
 function formatNormalQuery (yy, field, op, value, completed) {
   let obj;
   const info = getFieldInfo(yy, field);
+  addCost(yy, CLAUSE_COST);
 
   if (info.regex) {
     const infos = getRegexInfoList(yy, info);
@@ -863,7 +917,13 @@ function formatNormalQuery (yy, field, op, value, completed) {
     }
   }
 
-  switch (info.type2 || info.type) {
+  const type = info.type2 || info.type;
+  if (type !== 'ip' && isArrayStart(value)) { // parseIpPort counts its own
+    const items = value.split(',').length;
+    addCost(yy, items * (isArrayAND(value) || type === 'date' || info.type.includes('textfield') ? CLAUSE_COST : 1));
+  }
+
+  switch (type) {
   case 'ip':
     if (value[0] === '/') { throw queryError(value + ' - Regex not supported for ip queries', 'regexNotForIp', { value }); }
 
@@ -1064,6 +1124,7 @@ function stringQuery (yy, field, str) {
 
         item = { regexp: {} };
         item.regexp[rawField] = astr.substring(1, astr.length - 1);
+        addCost(yy, CLAUSE_COST);
         items.push(item);
       } else if (typeof astr === 'string' && astr.indexOf('*') !== -1) {
         if (astr === '*') {
@@ -1077,6 +1138,7 @@ function stringQuery (yy, field, str) {
 
         item = { wildcard: {} };
         item.wildcard[rawField] = cleanStr;
+        addCost(yy, CLAUSE_COST);
         items.push(item);
       } else {
         let cleanStr = astr;

@@ -149,3 +149,17 @@ describe('featherprint records', () => {
     assert.equal(record.names[0].name, 'mac');
   });
 });
+
+describe('featherprint bad values', () => {
+  test('values of the wrong type are left out', () => {
+    const r = Classify.classifyIp(PC, [session({
+      source: { ip: PC, mac: [7] },
+      destination: { ip: PRINTER },
+      arp: { ip: [PC], mac: [5, 'AA:BB:CC:00:00:05'] },
+      nbns: { ip: [PC], host: [6, { a: 1 }, 'PC6'] },
+      ssdp: { nt: [8], server: [9], usn: [10] }
+    })], null, {});
+    assert.equal(r.mac.value, 'aa:bb:cc:00:00:05');
+    assert.deepEqual(names(r), ['PC6|nbns']);
+  });
+});

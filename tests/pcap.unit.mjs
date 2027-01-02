@@ -530,7 +530,9 @@ describe('Pcap.scrubPacket', () => {
       const pcap = new Pcap(file);
       pcap.openReadWrite({ name: file });
       const obj = {};
-      pcap.decode(await pcap.readPacket(24), obj);
+      const packet = await pcap.readPacket(24);
+      assert.ok(packet.buffer.byteLength < 128 * 1024, 'a small packet does not keep its file block');
+      pcap.decode(packet, obj);
       check?.(obj);
       pcap.scrubPacket(obj, 24, Buffer.alloc(65536, 0xee), false);
       fs.closeSync(pcap.fd);

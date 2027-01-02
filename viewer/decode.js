@@ -26,6 +26,17 @@ const MAX_BODY_SIZE = 32 * 1024 * 1024;
 const MAX_UNCOMPRESSED_TOTAL = 64 * 1024 * 1024;
 const MAX_UNCOMPRESSED_TOTAL_HEX = 8 * 1024 * 1024;
 const uncompressedLeft = Symbol('uncompressedLeft');
+// Most bytes one decode turns into html across all its items. Hex makes about 6 characters for
+// each byte, up to 11 with escaping, and node can't make a string over 512M characters.
+const MAX_RENDERED_TOTAL = 32 * 1024 * 1024;
+const renderedLeft = Symbol('renderedLeft');
+// The most of a header in a message part that is looked at
+const MAX_MIME_LINE = 64 * 1024;
+// Most bodies one decode has decoders running for at once, each needs about 50KB
+const MAX_RUNNING_BODIES = 10;
+// Most bytes one decode highlights for a find, each can turn into 80 characters of html
+const MAX_FIND_BYTES = 1024 * 1024;
+const findLeft = Symbol('findLeft');
 
 const internals = {
   registry: {},
@@ -39,6 +50,18 @@ function mkname (stream, streamName) {
   if (!mkname.cnt[streamName]) { mkname.cnt[streamName] = 0; }
   mkname.cnt[streamName]++;
   stream.arkimeName = streamName + '-' + mkname.cnt[streamName];
+}
+/// /////////////////////////////////////////////////////////////////////////////
+// The part of the item's data there is still room to turn into html
+function renderData (options, item) {
+  options[renderedLeft] ??= MAX_RENDERED_TOTAL;
+  let data = item.data;
+  if (data.length > options[renderedLeft]) {
+    data = data.subarray(0, options[renderedLeft]);
+    item.truncated = true;
+  }
+  options[renderedLeft] -= data.length;
+  return data;
 }
 /// /////////////////////////////////////////////////////////////////////////////
 class ItemTransform extends Transform {
@@ -293,6 +316,7 @@ class CollectBodyStream extends Writable {
 
     this.on('finish', function (err) {
       this.collector.bodyDone(item, Buffer.concat(this.buffers, this.length), this.headerInfo);
+      this.collector.bodies.done();
     });
 
     // A decoder error, like a gzip body cut short by missing packets, never ends this stream,
@@ -353,6 +377,51 @@ class CollectBodyStream extends Writable {
 }
 
 /// /////////////////////////////////////////////////////////////////////////////
+// The bodies an item stream finds. Only a few are decoded at once, the others wait as the captured bytes they are.
+class BodyQueue {
+  #collector;
+  #running = 0;
+  #waiting = [];
+
+  constructor (collector) {
+    this.#collector = collector;
+  }
+
+  // Returns the body to write to and end, collector.bodyDone is called once it is decoded
+  add (item, info, order) {
+    const body = { item, info, order, chunks: [], ended: false };
+    body.write = (chunk) => { if (body.stream) { body.stream.write(chunk); } else { body.chunks.push(chunk); } };
+    body.end = () => { body.ended = true; body.stream?.end(); };
+    if (this.#running < MAX_RUNNING_BODIES) {
+      this.#start(body);
+    } else {
+      this.#waiting.push(body);
+    }
+    return body;
+  }
+
+  #start (body) {
+    this.#running++;
+    body.stream = new Stream.PassThrough();
+    mkname(body.stream, 'bufferStream');
+    const pipes = exports.createPipeline(this.#collector.options, body.order, body.stream, body.info);
+    pipes[pipes.length - 1].pipe(new CollectBodyStream(this.#collector, body.item, body.info, pipes));
+    for (const chunk of body.chunks) { body.stream.write(chunk); }
+    body.chunks = [];
+    if (body.ended) { body.stream.end(); }
+  }
+
+  #next = 0;
+  done () {
+    this.#running--;
+    if (this.#next === this.#waiting.length) { return; }
+    const body = this.#waiting[this.#next];
+    this.#waiting[this.#next++] = undefined;
+    this.#start(body);
+  }
+}
+
+/// /////////////////////////////////////////////////////////////////////////////
 class ItemSMTPStream extends ItemTransform {
   static STATES = {
     cmd: 1,
@@ -372,6 +441,7 @@ class ItemSMTPStream extends ItemTransform {
     this.options = options;
     this.bodyNum = 0;
     this.runningStreams = 0;
+    this.bodies = new BodyQueue(this);
     this.itemPos = 0;
     this.bdat = []; // The message each side is sending in BDAT chunks, line is the start of the next line
   }
@@ -455,13 +525,11 @@ class ItemSMTPStream extends ItemTransform {
   #addBuffer (item, mail, newState, mimeData) {
     if (mimeData) {
       const headerInfo = { bodyType: mail.bodyType, bodyName: mail.bodyName, bodyNum: ++this.bodyNum, itemPos: ++this.itemPos };
-      const bufferStream = new Stream.PassThrough();
       const order = this.options['ITEM-SMTP'] ? this.options['ITEM-SMTP'].order || [] : [];
-      const pipes = exports.createPipeline(this.options, order, bufferStream, headerInfo);
       this.runningStreams++;
-      const heb = new CollectBodyStream(this, item, headerInfo, pipes);
-      pipes[pipes.length - 1].pipe(heb);
-      bufferStream.end(Buffer.from(this.buffers.join('\n') + '\n'));
+      const body = this.bodies.add(item, headerInfo, order);
+      body.write(Buffer.from(this.buffers.join('\n') + '\n'));
+      body.end();
     } else {
       const buf = {
         client: item.client,
@@ -574,7 +642,7 @@ class ItemSMTPStream extends ItemTransform {
           mail.mime = { line: '', base64: 0, doit: 0 };
         }
         if (line[0] === ' ' || line[0] === '\t') {
-          mail.mime.line += line;
+          if (mail.mime.line.length < MAX_MIME_LINE) { mail.mime.line += line.slice(0, MAX_MIME_LINE); }
           continue;
         }
 
@@ -597,7 +665,7 @@ class ItemSMTPStream extends ItemTransform {
           if ((matches = mail.mime.line.match(/filename\s*=\s*("?)([^"]*)\1/))) {
             mail.bodyName = matches[2];
           }
-        } else if (mail.mime.line.match(/content-transfer-encoding:.*base64/i)) {
+        } else if (mail.mime.line.match(/^content-transfer-encoding:/i) && mail.mime.line.toLowerCase().includes('base64')) {
           mail.mime.base64 = 1;
           mail.mime.doit = 1;
         }
@@ -605,7 +673,7 @@ class ItemSMTPStream extends ItemTransform {
           this.#addBuffer(item, mail, ItemSMTPStream.STATES.mimedata, false);
           continue;
         }
-        mail.mime.line = line;
+        mail.mime.line = line.slice(0, MAX_MIME_LINE);
         break;
       case ItemSMTPStream.STATES.mimedata:
         if (!chunk && line === '.') {
@@ -698,6 +766,7 @@ class ItemHTTPStream extends ItemTransform {
   startPos = [0, 0];
   bodyNum = 0;
   runningStreams = 0;
+  bodies = new BodyQueue(this);
   itemPos = 0;
 
   constructor (options) {
@@ -881,8 +950,6 @@ class ItemHTTPStream extends ItemTransform {
 
       if (!this.bufferStream) {
         this.runningStreams++;
-        this.bufferStream = new Stream.PassThrough();
-        mkname(this.bufferStream, 'bufferStream');
 
         const info = {
           bodyNum: ++this.bodyNum,
@@ -903,12 +970,9 @@ class ItemHTTPStream extends ItemTransform {
         }
 
         const order = this.options['ITEM-HTTP'] ? this.options['ITEM-HTTP'].order || [] : [];
-        const pipes = exports.createPipeline(this.options, order, this.bufferStream, info);
-
         item.bodyNum = info.bodyNum;
         item.bodyName = info.bodyName;
-        const heb = new CollectBodyStream(this, item, info, pipes);
-        pipes[pipes.length - 1].pipe(heb);
+        this.bufferStream = this.bodies.add(item, info, order);
       }
 
       this.bufferStream.write(item.data.slice(pos, pos + used));
@@ -975,7 +1039,7 @@ class ItemHexFormatterStream extends Transform {
     super({ objectMode: true });
     mkname(this, 'ItemHexFormatterStream');
     this.showOffsets = options['ITEM-HEX'] ? options['ITEM-HEX'].showOffsets || false : false;
-    this.find = options.find;
+    this.options = options;
   }
 
   _transform (item, encoding, callback) {
@@ -985,13 +1049,13 @@ class ItemHexFormatterStream extends Transform {
 
     let i, ilen;
 
-    const input = item.data;
+    const input = renderData(this.options, item);
 
     // find-in-packets: per-byte hit mask + per-match start byte (for anchoring)
     let hit = null;
     let starts = null;
-    if (this.find) {
-      const ranges = findMatchRanges(input, this.find);
+    if (this.options.find) {
+      const ranges = findMatchRanges(input, this.options);
       if (ranges.length) {
         hit = new Uint8Array(input.length);
         starts = new Uint8Array(input.length);
@@ -1088,9 +1152,19 @@ function mergeRanges (ranges) {
   return out;
 }
 
-function findMatchRanges (buf, spec) {
+function findMatchRanges (buf, options) {
+  const spec = options?.find;
   if (!spec || !spec.search) { return []; }
+  options[findLeft] ??= MAX_FIND_BYTES;
   const ranges = [];
+  // false once the decode has highlighted as much as it can
+  const add = (start, end) => {
+    end = Math.min(end, start + options[findLeft]);
+    if (end > start) { ranges.push([start, end]); }
+    options[findLeft] -= end - start;
+    return options[findLeft] > 0;
+  };
+  if (options[findLeft] <= 0) { return ranges; }
   try {
     switch (spec.searchType) {
     case 'asciicase':
@@ -1101,7 +1175,7 @@ function findMatchRanges (buf, spec) {
       if (!needle) { break; }
       let i = 0;
       while ((i = hay.indexOf(needle, i)) !== -1) {
-        ranges.push([i, i + needle.length]);
+        if (!add(i, i + needle.length)) { break; }
         i += needle.length;
       }
       break;
@@ -1112,7 +1186,7 @@ function findMatchRanges (buf, spec) {
       if (!needle) { break; }
       let i = 0;
       while ((i = hay.indexOf(needle, i)) !== -1) {
-        if (i % 2 === 0) { ranges.push([i / 2, Math.ceil((i + needle.length) / 2)]); } // byte-aligned only
+        if (i % 2 === 0 && !add(i / 2, Math.ceil((i + needle.length) / 2))) { break; } // byte-aligned only
         i += 1;
       }
       break;
@@ -1126,11 +1200,10 @@ function findMatchRanges (buf, spec) {
       let m;
       while ((m = spec.regex.exec(hay)) !== null) {
         if (m[0].length === 0) { spec.regex.lastIndex++; continue; }
-        if (hex) {
-          ranges.push([Math.floor(m.index / 2), Math.ceil((m.index + m[0].length) / 2)]);
-        } else {
-          ranges.push([m.index, m.index + m[0].length]);
-        }
+        const more = hex
+          ? add(Math.floor(m.index / 2), Math.ceil((m.index + m[0].length) / 2))
+          : add(m.index, m.index + m[0].length);
+        if (!more) { break; }
       }
       break;
     }
@@ -1139,9 +1212,10 @@ function findMatchRanges (buf, spec) {
   return mergeRanges(ranges);
 }
 
-// Escaped text with find matches wrapped in find-hit spans (ascii/utf8/natural).
-function findWrapDecoded (buf, spec, encoding, naturalBr) {
-  const ranges = findMatchRanges(buf, spec);
+// The item's escaped text with find matches wrapped in find-hit spans (ascii/utf8/natural).
+function findWrapDecoded (item, options, encoding, naturalBr) {
+  const buf = renderData(options, item);
+  const ranges = findMatchRanges(buf, options);
   const esc = (a, b) => {
     const s = ArkimeUtil.safeStr(buf.toString(encoding, a, b));
     return naturalBr ? s.replace(/\r?\n/g, '<br>') : s;
@@ -1216,19 +1290,19 @@ exports.register('ITEM-PRINTER', through.ctor({ objectMode: true }, function (it
 exports.register('ITEM-HEX', ItemHexFormatterStream);
 exports.register('ITEM-UTF8', through.ctor({ objectMode: true }, function (item, encoding, callback) {
   if (item.html === undefined) {
-    item.html = '<pre>' + findWrapDecoded(item.data, this.options?.find, 'utf8', false) + '</pre>';
+    item.html = '<pre>' + findWrapDecoded(item, this.options, 'utf8', false) + '</pre>';
   }
   callback(null, item);
 }));
 exports.register('ITEM-ASCII', through.ctor({ objectMode: true }, function (item, encoding, callback) {
   if (item.html === undefined) {
-    item.html = '<pre>' + findWrapDecoded(item.data, this.options?.find, 'latin1', false) + '</pre>';
+    item.html = '<pre>' + findWrapDecoded(item, this.options, 'latin1', false) + '</pre>';
   }
   callback(null, item);
 }));
 exports.register('ITEM-NATURAL', through.ctor({ objectMode: true }, function (item, encoding, callback) {
   if (item.html === undefined) {
-    item.html = findWrapDecoded(item.data, this.options?.find, 'utf8', true);
+    item.html = findWrapDecoded(item, this.options, 'utf8', true);
   }
   callback(null, item);
 }));
