@@ -104,6 +104,7 @@ Layout:
   - ntp_v5 (1 session, a draft NTPv5 request and response with Server Information)
   - ids_gaps (30 sessions, parser fixes and fields for gaps in what Arkime decoded)
   - pki_bodies (9 sessions, certificates, CRLs and OCSP over plain HTTP for http.bodymagic)
+  - number_limits (2 sessions, an SMTP BDAT size over 32 bits and NTP precisions too small to shift by)
 
 Run from the tests directory:  python3 gen/gen_arkime_synthetic.py
 main() shifts every section after the legacy() blob so file timestamps never run backwards
@@ -10722,6 +10723,28 @@ def sec_pki_bodies():
     return _records_step(pkts, TS_START, 0.01)
 
 
+def sec_number_limits():
+    # Append numbers too big for where they are kept (Ethernet linktype, 10.9.234.x):
+    #   1. 10.9.234.1:50870 -> 10.9.234.2:25 SMTP BDAT with a size of 2^32 + 10, which is 10 in
+    #      32 bits. Expect the smtp:bad-bdat tag and no email.subject
+    #   2. 10.9.234.3:40126 -> 10.9.234.4:123 NTP with a precision of 2^-128 seconds, the reply
+    #      has 2^-64. Expect ntp.precision 0
+    CLI_MAC = bytes.fromhex('02aa00023401')
+    SRV_MAC = bytes.fromhex('02aa00023402')
+    smtp = _tcp_session('10.9.234.1', '10.9.234.2', 50870, 25, 1766500000.0, [
+        ('s', b'220 mail.example ESMTP\r\n'), ('c', b'EHLO client.example\r\n'), ('s', b'250 CHUNKING\r\n'),
+        ('c', b'MAIL FROM:<big@example.com>\r\n'), ('s', b'250 Ok\r\n'),
+        ('c', b'RCPT TO:<rcpt@example.com>\r\n'), ('s', b'250 Ok\r\n'),
+        ('c', b'BDAT %d LAST\r\nSubject: wrapped\r\n\r\nbody\r\n' % (2**32 + 10)), ('s', b'552 Too big\r\n'),
+        ('c', b'QUIT\r\n'), ('s', b'221 Bye\r\n'),
+    ])
+    ntp = _records([
+        _udp4('10.9.234.3', '10.9.234.4', CLI_MAC, SRV_MAC, 40126, 123, _ntp(0, 4, 3, precision=-128)),
+        _udp4('10.9.234.4', '10.9.234.3', SRV_MAC, CLI_MAC, 123, 40126, _ntp(0, 4, 4, stratum=2, precision=-64)),
+    ], 1766500010.0)
+    return smtp + ntp
+
+
 def _after(blob, tmax):
     # Shift a section's records so they start after tmax, keeping their relative spacing.
     # Sections were written with independent clocks; without this the file runs backwards in
@@ -10848,6 +10871,7 @@ def main():
         sec_confirm_wrong_side(),
         sec_ids_gaps(),
         sec_pki_bodies(),
+        sec_number_limits(),
     ]:
         if isinstance(blob, float):
             # A section moved to another pcap, keep the time it took so the sections after it don't move

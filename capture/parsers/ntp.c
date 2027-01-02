@@ -183,6 +183,7 @@ LOCAL int ntp_udp_parser(ArkimeSession_t *session, void *uw, const uint8_t *data
     // Poll and precision are power of two exponents, stored as whole seconds and nanoseconds since
     // integer fields are unsigned, delay and dispersion are 16.16 seconds stored as microseconds
     uint64_t pollSecs = poll >= 0 ? 1ULL << MIN(poll, 31) : 0;
+    precision = MAX(precision, -63); // already rounds to 0
     uint64_t precisionNs = precision >= 0 ? 1000000000ULL << MIN(precision, 20) : (1000000000ULL + (1ULL << (-precision - 1))) >> -precision;
     arkime_field_int_add(pollField, session, (int)MIN(pollSecs, (uint64_t)INT32_MAX));
     arkime_field_int_add(precisionField, session, (int)MIN(precisionNs, (uint64_t)INT32_MAX));
